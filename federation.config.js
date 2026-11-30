@@ -23,7 +23,7 @@ module.exports = withNativeFederation({
       strictVersion: false,
       requiredVersion: '^21.2.0',
     },
-    '@khalilrebhiitec/daf360': { singleton: true, strictVersion: false, requiredVersion: '^5.22.0' },
+    '@khalilrebhiitec/daf360': { singleton: true, strictVersion: false, requiredVersion: '^5.23.0' },
     '@ngrx/store': { singleton: true, strictVersion: false, requiredVersion: '^21.1.0' },
     '@ngrx/effects': { singleton: true, strictVersion: false, requiredVersion: '^21.1.0' },
     '@ngx-translate/core': {
@@ -33,4 +33,10 @@ module.exports = withNativeFederation({
     },
   },
   skip: ['rxjs/ajax', 'rxjs/fetch', 'rxjs/testing', 'rxjs/webSocket'],
+
+  // The only tsconfig path is '@public/*' (the i18n JSON imported inline). It is not a library
+  // to share between remotes: by default every path mapping is shared, which logged
+  // « Internal lib '@public/assets' does not contain an entryPoint » on each start.
+  // [] = share no mapping; the alias is still resolved by TypeScript / esbuild as before.
+  sharedMappings: [],
 });
