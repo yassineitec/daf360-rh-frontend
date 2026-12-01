@@ -17,6 +17,7 @@ import { resolveInitialLang } from '../core/language-preference';
 import { HelpCenterComponent } from '../shared/guide/help-center.component';
 import { HelpChatComponent } from '../shared/guide/help-chat.component';
 import { GuideHintComponent } from '../shared/guide/guide-hint.component';
+import { PROFILE_ACCESS } from '../modules/profiles/profile-access';
 interface AppNavDef {
   id: string;
   /** i18n key under NAV.*, resolved in `navItems` — never a literal label. */
@@ -48,7 +49,7 @@ interface AppNavDef {
 
 const APP_NAV_DEFS: AppNavDef[] = [
   { id: 'accueil', labelKey: 'NAV.ACCUEIL', icon: 'home', route: 'accueil', permissions: [] },
-  { id: 'profiles', labelKey: 'NAV.PROFILES', icon: 'account_circle', route: 'profiles', permissions: [] },
+  { id: 'profiles', labelKey: 'NAV.PROFILES', icon: 'account_circle', route: 'profiles', permissions: [...PROFILE_ACCESS.PROFILE] },
   // « Journal d'audit » has no entry any more: it is a card of Administration (tab `audit`).
   //
   // « Pipeline RH » — the lifecycle board across every process (candidature, IT, onboarding,

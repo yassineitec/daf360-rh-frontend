@@ -1,3 +1,5 @@
+import { PROFILE_ACCESS } from '../../modules/profiles/profile-access';
+
 /**
  * A page that has a guide, as listed by the « Centre d'aide » (/rh/aide).
  * `guideKey` is the `storageKey` of the page's `rh-page-guide`; `route` is where to go
@@ -35,9 +37,9 @@ export interface GuidePageDef {
 
 /** A new page with a guide adds one line here. Sub-pages first: they are matched first. */
 export const GUIDE_PAGES: GuidePageDef[] = [
-  { guideKey: 'profile-new', labelKey: 'GUIDE.PAGES.PROFILE_NEW', icon: 'person_add', route: 'profiles', permissions: [],
+  { guideKey: 'profile-new', labelKey: 'GUIDE.PAGES.PROFILE_NEW', icon: 'person_add', route: 'profiles', permissions: [...PROFILE_ACCESS.PROFILE],
     helpTab: 'profiles', pattern: /(^|\/)profiles\/user\/\d+$/ },
-  { guideKey: 'profile-detail', labelKey: 'GUIDE.PAGES.PROFILE_DETAIL', icon: 'badge', route: 'profiles', permissions: [],
+  { guideKey: 'profile-detail', labelKey: 'GUIDE.PAGES.PROFILE_DETAIL', icon: 'badge', route: 'profiles', permissions: [...PROFILE_ACCESS.PROFILE],
     helpTab: 'profiles', pattern: /(^|\/)profiles\/\d+$/ },
   { guideKey: 'candidate-list', labelKey: 'GUIDE.PAGES.CANDIDATE_LIST', icon: 'table_rows', route: 'candidates/list',
     permissions: ['VIEW_CANDIDATES', 'HR_ONBOARDING', 'EDIT_CANDIDATE', 'CREATE_CANDIDATE'], helpTab: 'candidates' },
@@ -114,7 +116,7 @@ export const GUIDE_PAGES: GuidePageDef[] = [
   { guideKey: 'admin-contract-alerts', labelKey: 'ADMIN.shell.tabs.contractAlerts', icon: 'event_upcoming', route: 'admin',
     permissions: ['ADMIN_ROLES'], helpTab: 'admin', group: 'DOCS', query: { tab: 'contract-alerts' } },
   { guideKey: 'home', labelKey: 'NAV.ACCUEIL', icon: 'home', route: 'accueil', permissions: [] },
-  { guideKey: 'profiles', labelKey: 'NAV.PROFILES', icon: 'account_circle', route: 'profiles', permissions: [] },
+  { guideKey: 'profiles', labelKey: 'NAV.PROFILES', icon: 'account_circle', route: 'profiles', permissions: [...PROFILE_ACCESS.PROFILE] },
   { guideKey: 'recruitment', labelKey: 'NAV.PIPELINE', icon: 'analytics', route: 'recrutement', permissions: ['VIEW_CANDIDATES', 'HR_ONBOARDING', 'EDIT_CANDIDATE'] },
   { guideKey: 'candidates', labelKey: 'NAV.CANDIDATES', icon: 'group_add', route: 'candidates', permissions: ['VIEW_CANDIDATES', 'HR_ONBOARDING', 'EDIT_CANDIDATE', 'CREATE_CANDIDATE'] },
   // Same order as the menu: « Provisioning IT » comes after « Candidats ».

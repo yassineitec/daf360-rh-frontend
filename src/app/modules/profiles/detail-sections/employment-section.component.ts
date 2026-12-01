@@ -100,7 +100,8 @@ import { asNumber, asText, fmtDate, fromDate, toDate } from './field-bridges';
         }
       </rh-section-card>
 
-      <!-- ── Prétentions & rémunération ── -->
+      <!-- ── Prétentions & rémunération ── (salary readers only, see profile-access SALARY) -->
+      @if (canViewSalary()) {
       <rh-section-card
         [title]="'PROFILES.SECTIONS.COMPENSATION' | translate" icon="payments" tone="text-tertiary"
         accent="tertiary">
@@ -143,6 +144,7 @@ import { asNumber, asText, fmtDate, fromDate, toDate } from './field-bridges';
           </div>
         }
       </rh-section-card>
+      }
     </div>
 
     <!-- Values the design's two cards don't carry, kept visible without changing
@@ -183,6 +185,8 @@ export class EmploymentSectionComponent {
   readonly contractTypesEmpty = input(false);
   /** Display label of the profile's contract type, resolved by the parent from the admin list. */
   readonly contractTypeLabel = input<string | null>(null);
+  /** False → the « Prétentions & rémunération » card is not rendered (profile-access SALARY). */
+  readonly canViewSalary = input(false);
 
   readonly patch = output<Partial<ProfileUpdateDto>>();
 

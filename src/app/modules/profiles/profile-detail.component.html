@@ -79,6 +79,7 @@
                   [contractTypeOptions]="contractTypeOptions()"
                   [contractTypesEmpty]="contractTypesEmpty()"
                   [contractTypeLabel]="p.contractType ? contractTypeLabel(p.contractType) : null"
+                  [canViewSalary]="canViewSalary()"
                   (patch)="patch($event)" />
 
                 <rh-position-section

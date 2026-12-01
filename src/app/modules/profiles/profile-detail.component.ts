@@ -24,6 +24,7 @@ import {
 } from '@khalilrebhiitec/daf360';
 
 import { ProfileService } from './profile.service';
+import { SENSITIVE_DOCUMENT_TYPES, canReadSection, type ProfileSection } from './profile-access';
 import {
   DOCUMENT_TYPE_CODES,
   DocumentTypeOption,
@@ -298,23 +299,31 @@ export class ProfileDetailComponent implements OnInit {
     if (this.canViewSensitive()) {
       items.push({ id: 'bancaire', label: t('PROFILES.SECTIONS.BANK'), marker: dirty.has('bancaire') });
     }
-    items.push(
+    // Each tab below carries its own read permission (profile-access.ts); without it the tab
+    // is not offered at all, rather than opening on an empty list or a 403.
+    if (this.canViewContracts()) {
       // Count is the lifecycle contracts, not the historique rows: those are the ones with a
       // state machine, a trial period and a préavis.
-      { id: 'historique', label: t('PROFILES.SECTIONS.CONTRACTS'), count: this.lcContracts().length || null },
+      items.push({ id: 'historique', label: t('PROFILES.SECTIONS.CONTRACTS'), count: this.lcContracts().length || null });
+    }
+    if (this.canViewItAssets()) {
       // Count is what the employee holds TODAY, not the whole ledger: the badge answers
       // 'how much hardware is out with this person', which is the operational question.
-      { id: 'materiel',   label: t('PROFILES.SECTIONS.IT_ASSETS'), count: this.currentAssetCount() || null },
+      items.push({ id: 'materiel', label: t('PROFILES.SECTIONS.IT_ASSETS'), count: this.currentAssetCount() || null });
+    }
+    if (this.canViewDocuments()) {
       // documentRows(), not documents(): the badge counted uploaded pieces only while the tab
       // listed both sources, so a dossier with six attestations and no upload showed no badge
       // and six rows.
-      { id: 'documents',  label: t('PROFILES.SECTIONS.DOCUMENTS'), count: this.documentRows().length || null },
+      items.push({ id: 'documents', label: t('PROFILES.SECTIONS.DOCUMENTS'), count: this.documentRows().length || null });
+    }
+    if (this.canViewRemuneration()) {
       // Payroll-backed, self-contained like 'historique'/'materiel' — no dirty marker, since
       // it never touches editForm/TAB_FIELDS (see the RemunerationSectionComponent's own
       // header comment).
-      { id: 'remuneration', label: t('PROFILES.SECTIONS.REMUNERATION') },
-    );
-    // Same gate as 'bancaire': the SharePoint dossier includes the payroll tree.
+      items.push({ id: 'remuneration', label: t('PROFILES.SECTIONS.REMUNERATION') });
+    }
+    // The SharePoint dossier holds the payroll tree (every payslip): sensitive rule.
     if (this.canViewSensitive()) {
       items.push({ id: 'docs-history', label: t('PROFILES.DOC_HISTORY.TAB') });
     }
@@ -429,7 +438,20 @@ export class ProfileDetailComponent implements OnInit {
    */
   readonly canEdit          = computed(() =>
     this.userStore.hasPermission('HR_UPDATE_PROFILE') || this.userStore.isAdmin());
-  readonly canViewSensitive = computed(() => this.userStore.isHrManager() || this.userStore.isAdmin());
+  /**
+   * One flag per section, from `profile-access.ts` — the same lists rh-service enforces
+   * (security/ProfileAccess, V142). A tab whose flag is false is filtered out, and its data is
+   * never requested. `canViewSensitive` used to be `isHrManager() || isAdmin()`, which showed
+   * the Bancaire tab to leave and role-admin codes the server then answered with masked fields.
+   */
+  private readonly can = (s: ProfileSection) =>
+    canReadSection(s, code => this.userStore.hasPermission(code));
+  readonly canViewSensitive    = computed(() => this.can('SENSITIVE'));
+  readonly canViewDocuments    = computed(() => this.can('DOCUMENTS'));
+  readonly canViewContracts    = computed(() => this.can('CONTRACTS'));
+  readonly canViewItAssets     = computed(() => this.can('IT_ASSETS'));
+  readonly canViewRemuneration = computed(() => this.can('REMUNERATION'));
+  readonly canViewSalary       = computed(() => this.can('SALARY'));
   readonly canTransition    = computed(() =>
     this.profile() !== null && this.allowedTransitions().length > 0 && this.userStore.isHrManager(),
   );
@@ -623,7 +645,12 @@ export class ProfileDetailComponent implements OnInit {
    * both services.
    */
   readonly documentRows = computed<ProfileDocumentRow[]>(() => {
-    const uploaded: ProfileDocumentRow[] = this.documents().map(d => ({
+    // CIN, passport, RIB, CNSS… only for RH_VIEW_PROFILE_SENSITIVE: the server refuses to
+    // open them for anyone else (2026-12-01), so the rows are not offered either.
+    const sensitiveOk = this.canViewSensitive();
+    const uploaded: ProfileDocumentRow[] = this.documents()
+      .filter(d => sensitiveOk || !SENSITIVE_DOCUMENT_TYPES.includes((d.documentType ?? '').toUpperCase()))
+      .map(d => ({
       source: 'UPLOADED',
       id: d.id,
       documentType: d.documentType,
@@ -782,11 +809,17 @@ export class ProfileDetailComponent implements OnInit {
     // Types are fetched with the documents, not on drawer open: the upload control lives in the
     // tab itself, so an empty list at that moment would show a dropdown with nothing in it.
     // A failure degrades to the compiled-in list (see docTypeOptions) rather than blocking.
+    // No documents read right → the three document calls are not made at all (the server
+    // would refuse them, V142); the tab and the n/3 tile simply have nothing to show.
+    const docsAllowed = this.canViewDocuments();
     forkJoin({
       profile: this.svc.getById(this.profileId).pipe(catchError(() => of(null))),
-      docs:    this.svc.listDocuments(this.profileId).pipe(catchError(() => of([] as EmployeeDocument[]))),
-      types:   this.svc.listDocumentTypes(this.profileId)
-        .pipe(catchError(() => of([] as DocumentTypeOption[]))),
+      docs:    docsAllowed
+        ? this.svc.listDocuments(this.profileId).pipe(catchError(() => of([] as EmployeeDocument[])))
+        : of([] as EmployeeDocument[]),
+      types:   docsAllowed
+        ? this.svc.listDocumentTypes(this.profileId).pipe(catchError(() => of([] as DocumentTypeOption[])))
+        : of([] as DocumentTypeOption[]),
     }).subscribe(({ profile, docs, types }) => {
       this.docTypes.set(types);
       // Loaded up front, not on edit: the header badges and the read-mode row need labels too.
@@ -804,8 +837,10 @@ export class ProfileDetailComponent implements OnInit {
 
       if (profile) {
         this.loadResolvedRegime(profile.id);
-        this.pdfSvc.generateDocument('/api/hr/documents/by-profile/' + profile.id, null)
-          .subscribe({ next: (d: any) => this.generatedDocs.set(d), error: () => {} });
+        if (docsAllowed) {
+          this.pdfSvc.generateDocument('/api/hr/documents/by-profile/' + profile.id, null)
+            .subscribe({ next: (d: any) => this.generatedDocs.set(d), error: () => {} });
+        }
         if (this.openInEditMode) {
           this.openInEditMode = false;
           this.startEdit();
