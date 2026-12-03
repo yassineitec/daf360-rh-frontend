@@ -477,6 +477,15 @@ export class ProfileDetailComponent implements OnInit {
   readonly canViewItAssets     = computed(() => this.can('IT_ASSETS'));
   readonly canViewRemuneration = computed(() => this.can('REMUNERATION'));
   readonly canViewSalary       = computed(() => this.can('SALARY'));
+  /**
+   * « Activité » panel — exactly the codes rh-service's ProfileHistoryController accepts
+   * (GET /profiles/{id}/historique). NOT canViewSensitive: the button was wired to it when
+   * that flag still meant « HR manager or admin »; once V142 made it RH_VIEW_PROFILE_SENSITIVE
+   * (bank data) the button vanished for roles the endpoint does serve (merge of 2026-12-03).
+   */
+  readonly canViewActivity     = computed(() =>
+    ['HR_UPDATE_PROFILE', 'HR_CREATE_PROFILE', 'HR_ADMIN_ROLES', 'ADMIN_ROLES']
+      .some(code => this.userStore.hasPermission(code)));
   readonly canTransition    = computed(() =>
     this.profile() !== null && this.allowedTransitions().length > 0 && this.userStore.isHrManager(),
   );
