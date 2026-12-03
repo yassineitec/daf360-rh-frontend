@@ -14,8 +14,10 @@ import {
 import {
   BreadcrumbItem, ButtonComponent, CardComponent, SelectOption,
   PageComponent, PageHeaderBadge, PageHeaderComponent,
-  StepperComponent, StepperConfig, StepperStep,
+  StepperComponent, StepperConfig, StepperStep, DrawerComponent,
 } from '@khalilrebhiitec/daf360';
+import type { DrawerConfig } from '@khalilrebhiitec/daf360';
+import { ActivityFeedComponent } from '../../shared/history/activity-feed.component';
 import { statusBadge } from '../../shared/status-badge.utils';
 import { ModalComponent }       from '../../shared/modal.component';
 import { ConfigurableListService } from '../../core/lists/configurable-list.service';
@@ -68,7 +70,7 @@ const GUIDE_STEPS: GuideStep[] = [
     WizardStepCardComponent,
     StepIdentityComponent, StepMs365Component, StepHardwareComponent,
     StepLicensesComponent, StepAdComponent, StepNotesComponent,
-    PageGuideComponent,
+    PageGuideComponent, DrawerComponent, ActivityFeedComponent,
   ],
   templateUrl: './it-provisioning-form.component.html',
 })
@@ -80,6 +82,24 @@ export class ItProvisioningFormComponent implements OnInit, HasUnsavedChanges {
 
   // ── Page state ────────────────────────────────────────────────────────────
   prov            = signal<ProvisioningDetail | null>(null);
+
+  /** Panneau « Activité ». */
+  readonly activityLogOpen = signal(false);
+  readonly activityLogConfig = computed<DrawerConfig>(() => {
+    this.translate.currentLang();
+    return {
+      title:      this.translate.instant('IT_PROVISIONING.ACTIVITY.TITLE'),
+      icon:       'history',
+      side:       'right',
+      width:      '760px',
+      closeLabel: this.translate.instant('IT_PROVISIONING.ACTIVITY.BUTTON'),
+      showToggle: false,
+    };
+  });
+
+  readonly activityBadges = { SUIVI: 'primary', MATERIEL: 'teal', LICENCES: 'info', COMPTES: 'secondary', NOTES: 'neutral' } as const;
+  readonly activityOrder  = ['SUIVI', 'MATERIEL', 'LICENCES', 'COMPTES', 'NOTES'];
+  readonly loadActivity = () => this.service.getActivity(this.provId);
   /**
    * Whole-page skeleton — first load only (UI-PLAYBOOK §5). `load()` also runs
    * after "Marquer comme terminé", and binding `daf-page [loading]` to the

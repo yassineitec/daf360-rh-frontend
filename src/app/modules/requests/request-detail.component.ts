@@ -1,3 +1,4 @@
+import { BodyPortalDirective } from '../../shared/body-portal.directive';
 import {
   Component, computed, inject, OnInit, signal,
 } from '@angular/core';
@@ -5,9 +6,11 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { SlicePipe } from '@angular/common';
 import { catchError, of } from 'rxjs';
 import {
-  AvatarComponent, BadgeOptions, BreadcrumbItem, ButtonComponent, CardComponent,
+  AvatarComponent, BadgeOptions, BreadcrumbItem, ButtonComponent, CardComponent, DrawerComponent,
   FormFieldComponent, PageComponent, PageHeaderBadge, PageHeaderComponent,
 } from '@khalilrebhiitec/daf360';
+import type { DrawerConfig } from '@khalilrebhiitec/daf360';
+import { RequestActivityComponent } from './request-activity.component';
 
 import { RequestsService }      from './requests.service';
 import { EmployeeRequest, GeneratedDocument, requestTypeName } from './models/request.model';
@@ -59,10 +62,11 @@ const GUIDE_STEPS: GuideStep[] = [
   selector: 'app-request-detail',
   standalone: true,
   imports: [
+    BodyPortalDirective,
     RouterLink, SlicePipe, PdfDownloadButtonComponent,
     AvatarComponent, ButtonComponent, CardComponent, FormFieldComponent, PageComponent,
     PageHeaderComponent, TranslatePipe,
-    PageGuideComponent,
+    PageGuideComponent, DrawerComponent, RequestActivityComponent,
   ],
   template: `
     <!-- Same daf-page/daf-page-header scaffold as the other detail pages (candidates,
@@ -151,9 +155,24 @@ const GUIDE_STEPS: GuideStep[] = [
                     {{ 'REQUESTS.DETAIL.VIEW_FULL_PROFILE' | translate }}
                   </a>
                 }
-                <!-- Extra bottom space — the card otherwise ends right at the last row,
-                     which read as too short next to the tall right column. -->
-                <div class="h-8"></div>
+                <!-- Activité : tout ce qui est arrivé à la demande, en panneau latéral (même
+                     place et même geste que sur la fiche collaborateur). Lecture seule. -->
+                <div class="-mx-2 mt-4 border-t border-outline-variant/30 pt-3">
+                  <button type="button"
+                          class="group flex w-full items-center justify-between gap-2 rounded-lg px-2 py-2 text-[14px]
+                                 font-semibold text-on-surface-variant transition-colors
+                                 hover:bg-surface-container-high hover:text-on-surface
+                                 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                          data-guide="activity"
+                          (click)="activityLogOpen.set(true)">
+                    <span class="flex items-center gap-1.5">
+                      <span class="material-symbols-outlined text-[18px]">history</span>
+                      {{ 'REQUESTS.ACTIVITY.BUTTON' | translate }}
+                    </span>
+                    <span class="material-symbols-outlined text-[18px] text-outline transition-transform duration-200
+                                 group-hover:translate-x-0.5">chevron_right</span>
+                  </button>
+                </div>
               </daf-card>
 
               <!-- Action panel (officer, processable) — right under the Requérant card. -->
@@ -369,6 +388,13 @@ const GUIDE_STEPS: GuideStep[] = [
     </daf-page>
 
     <rh-page-guide storageKey="request-detail" [steps]="guideSteps" />
+
+    <!-- ══ Panneau « Activité » de la demande (position: fixed) ; rechargé à chaque ouverture. ══ -->
+    <daf-drawer rhBodyPortal [(open)]="activityLogOpen" [config]="activityLogConfig()">
+      @if (activityLogOpen() && requestId) {
+        <rh-request-activity [requestId]="requestId" />
+      }
+    </daf-drawer>
   `,
 })
 export class RequestDetailComponent implements OnInit {
@@ -383,6 +409,20 @@ export class RequestDetailComponent implements OnInit {
   private translate = inject(TranslateService);
 
   requestId    = 0;
+
+  /** Panneau « Activité » de la demande. */
+  readonly activityLogOpen = signal(false);
+  readonly activityLogConfig = computed<DrawerConfig>(() => {
+    this.translate.currentLang();
+    return {
+      title:      this.translate.instant('REQUESTS.ACTIVITY.TITLE'),
+      icon:       'history',
+      side:       'right',
+      width:      '760px',
+      closeLabel: this.translate.instant('REQUESTS.ACTIVITY.BUTTON'),
+      showToggle: false,
+    };
+  });
   loading      = signal(true);
   saving       = signal(false);
   generating   = signal(false);

@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, untracked, viewChild } from '@angular/core';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
-  BadgeCell, DafCellDirective, DataTableComponent, TableColumn, TableConfig, TableRow,
+  BadgeCell, DafCellDirective, DataTableComponent, StatusBadgeComponent, TableColumn, TableConfig, TableRow,
 } from '@khalilrebhiitec/daf360';
 
 import { Mission } from '../../missions/mission.model';
@@ -63,7 +63,7 @@ export function sortBilleterie(items: Mission[], sort: BilleterieSort | null): M
   selector: 'rh-billeterie-table-section',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DataTableComponent, DafCellDirective, TranslatePipe],
+  imports: [DataTableComponent, DafCellDirective, TranslatePipe, StatusBadgeComponent],
   host: { class: 'block' },
   template: `
     <daf-data-table [columns]="columns()" [rows]="rows()" [config]="config()"
@@ -82,6 +82,19 @@ export function sortBilleterie(items: Mission[], sort: BilleterieSort | null): M
             {{ 'MISSIONS.CARD.IN_DAYS' | translate:{ days: row['untilDays'] } }}
           </p>
         }
+      </ng-template>
+
+      <!-- L'état chiffré / non chiffré, plus la demande de modification du collaborateur :
+           la carte la signale (pastille rouge), le tableau l'écrit comme /rh/missions. -->
+      <ng-template dafCell="priced" let-row>
+        <div class="flex flex-wrap items-center gap-2">
+          <daf-badge [label]="row['priced'].label" [options]="row['priced'].options" />
+          @if (row['_source'].pendingChangeRequest) {
+            <daf-badge
+              [label]="'MISSIONS.LIST.CHANGE_REQUESTED' | translate"
+              [options]="{ variant: 'warning', size: 'sm', dot: true }" />
+          }
+        </div>
       </ng-template>
 
       <ng-template dafCell="total" let-row>
@@ -120,7 +133,7 @@ export class BilleterieTableSectionComponent {
       { key: 'employee',    label: t('MISSIONS.LIST.COL_EMPLOYEE'), type: 'avatar', sortable: true },
       { key: 'destination', label: t('MISSIONS.LIST.COL_DESTINATION'), sortable: true },
       { key: 'period',      label: t('MISSIONS.LIST.COL_PERIOD'), sortable: true },
-      { key: 'priced',      label: t('BILLETERIE.COL_STATE'), type: 'badge', sortable: true },
+      { key: 'priced',      label: t('BILLETERIE.COL_STATE'), type: 'custom', sortable: true },
       { key: 'total',       label: t('BILLETERIE.COL_TOTAL'), align: 'right', sortable: true },
     ];
   });

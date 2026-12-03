@@ -1,10 +1,13 @@
+import { BodyPortalDirective } from '../../../shared/body-portal.directive';
 import { Component, OnInit, computed, effect, inject, output, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import {
   StatusBadgeComponent, PaginationComponent, SearchToolbarComponent,
   DataTableComponent, DafCellDirective, SortDirection, TableColumn, TableConfig, TableRow,
   PageComponent, PageHeaderComponent, BreadcrumbItem,
+  ButtonComponent, DrawerComponent, type DrawerConfig,
 } from '@khalilrebhiitec/daf360';
+import { ActivityFeedComponent } from '../../../shared/history/activity-feed.component';
 import { NotificationEventTypeWithRule } from './notification-routing.model';
 import { NotificationRoutingService } from './notification-routing.service';
 import { RoutingRuleEditorComponent } from './routing-rule-editor.component';
@@ -45,10 +48,11 @@ const EVENT_TYPE_SORT: Record<string, (t: NotificationEventTypeWithRule) => stri
   selector: 'app-notification-routing',
   standalone: true,
   imports: [
+    BodyPortalDirective,
     FormsModule, RoutingRuleEditorComponent,
     StatusBadgeComponent, PaginationComponent, PageComponent, PageHeaderComponent,
     DataTableComponent, DafCellDirective, SearchToolbarComponent,
-    TranslatePipe, PageGuideComponent,
+    TranslatePipe, PageGuideComponent, ButtonComponent, DrawerComponent, ActivityFeedComponent,
   ],
   templateUrl: './notification-routing.component.html',
   styleUrl: './notification-routing.component.scss',
@@ -66,6 +70,25 @@ export class NotificationRoutingComponent implements OnInit {
 
   eventTypes = signal<NotificationEventTypeWithRule[]>([]);
   selectedType = signal<NotificationEventTypeWithRule | null>(null);
+
+  /** Panneau « Activité » : de tous les réglages (liste) ou de l'événement ouvert (détail). */
+  readonly activityLogOpen = signal(false);
+  readonly activityLogConfig = computed<DrawerConfig>(() => {
+    this.translate.currentLang();
+    const t = this.selectedType();
+    return {
+      title:      t ? this.translate.instant('ADMIN.notifications.ACTIVITY.EVENT_TITLE', { event: this.label(t) })
+                    : this.translate.instant('ADMIN.notifications.ACTIVITY.TITLE'),
+      icon:       'history',
+      side:       'right',
+      width:      '760px',
+      closeLabel: this.translate.instant('ADMIN.notifications.ACTIVITY.BUTTON'),
+      showToggle: false,
+    };
+  });
+  readonly activityBadges = { REGLE: 'primary', DESTINATAIRES: 'teal', EVENEMENT: 'warning' } as const;
+  readonly activityOrder  = ['REGLE', 'DESTINATAIRES', 'EVENEMENT'];
+  readonly loadActivity = () => this.svc.activity(this.selectedType()?.id ?? null);
   loadingTypes = signal(true);
   error = signal<string | null>(null);
   searchQuery = signal('');

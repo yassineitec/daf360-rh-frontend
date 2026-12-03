@@ -16,7 +16,6 @@ import ar from '@public/assets/i18n/ar.json';
 import { resolveInitialLang } from '../core/language-preference';
 import { HelpCenterComponent } from '../shared/guide/help-center.component';
 import { HelpChatComponent } from '../shared/guide/help-chat.component';
-import { GuideHintComponent } from '../shared/guide/guide-hint.component';
 interface AppNavDef {
   id: string;
   /** i18n key under NAV.*, resolved in `navItems` — never a literal label. */
@@ -334,7 +333,7 @@ const APP_NAV_DEFS: AppNavDef[] = [
 @Component({
   selector: 'app-hr-shell',
   standalone: true,
-  imports: [RouterOutlet, SideNavComponent, CountryPickerComponent, HelpCenterComponent, HelpChatComponent, GuideHintComponent],
+  imports: [RouterOutlet, SideNavComponent, CountryPickerComponent, HelpCenterComponent, HelpChatComponent],
   templateUrl: './hr-shell.component.html',
   styleUrl: './hr-shell.component.scss',
   host: { style: 'display:block;height:100%' },
@@ -350,6 +349,21 @@ export class HrShellComponent implements OnInit {
   private translate = inject(TranslateService);
   /** Sélecteur de pays du bas de la barre latérale (lib 5.19.0). */
   readonly countryPicker = inject(CountryPickerService);
+
+  /**
+   * Libellés du sélecteur de pays, traduits ICI avec le TranslateService ENFANT du RH (il a les
+   * clés RH) — CountryPickerService est `providedIn: 'root'` et reçoit celui du shell, qui ne
+   * les a pas : « Tous les pays » et « 2 pays » restaient en français en anglais (2026-11-27).
+   */
+  readonly allCountriesLabel = computed<string | undefined>(() => {
+    this.translate.currentLang();
+    return this.countryPicker.multiCountry() ? this.translate.instant('HOME.ALL_COUNTRIES') : undefined;
+  });
+  /** « 2 pays » / « 2 countries » — la lib a un défaut français (`n => `${n} pays``), sans i18n. */
+  readonly severalLabel = computed<(n: number) => string>(() => {
+    this.translate.currentLang();
+    return (n: number) => this.translate.instant('HOME.COUNTRIES_SELECTED', { n });
+  });
 
   constructor() {
     // Populate the RH translation store. The shell route now provides an ISOLATED

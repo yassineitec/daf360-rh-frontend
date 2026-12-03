@@ -1,3 +1,4 @@
+import { BodyPortalDirective } from '../../../shared/body-portal.directive';
 import { NgTemplateOutlet } from '@angular/common';
 import { Component, TemplateRef, computed, inject, input, OnInit, signal, untracked, viewChild } from '@angular/core';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -8,7 +9,10 @@ import {
   FormFieldComponent, SortDirection, TableColumn, TableConfig, TableRow, StatusBadgeComponent,
   PaginationComponent, PaginationConfig, ModalService, ModalRef,
   SearchToolbarComponent, SelectComponent, type SelectOption, TabsComponent, type TabItem,
+  type FilterField, type FilterResult, type SearchToolbarFilterConfig,
+  DrawerComponent, type DrawerConfig,
 } from '@khalilrebhiitec/daf360';
+import { ActivityFeedComponent } from '../../../shared/history/activity-feed.component';
 import { ConfigurableListService } from '../../../core/lists/configurable-list.service';
 import {
   ContractTypeDecisionRules, CreateListValueRequest, ListType, ListValue, UpdateListValueRequest,
@@ -19,6 +23,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { TableSort, searchRows, sortByColumn, toTableSort } from '../../../shared/table-sort.utils';
 import { adminLabel } from '../../../shared/utils/admin-label.utils';
 import { rememberAdminState } from '../admin-section-state';
+import { activeOptions, adminFilterConfig, filterValue, matchesBool, seedSelect, yesNoOptions } from '../admin-filters';
 import { PageGuideComponent } from '../../../shared/guide/page-guide.component';
 import { GuideStep } from '../../../shared/guide/page-guide.types';
 
@@ -93,10 +98,11 @@ const LIST_VALUE_SORT: Record<string, (v: ListValue) => string | number | null> 
   selector: 'app-list-manager',
   standalone: true,
   imports: [
+    BodyPortalDirective,
     FormsModule, ReactiveFormsModule, DataTableComponent, DafCellDirective,
     ButtonComponent, FormFieldComponent, CheckboxComponent, StatusBadgeComponent,
     PaginationComponent, SearchToolbarComponent, SelectComponent, TabsComponent, TranslatePipe, PageGuideComponent,
-    NgTemplateOutlet,
+    NgTemplateOutlet, DrawerComponent, ActivityFeedComponent,
   ],
   templateUrl: './list-manager.component.html',
   styleUrl: './list-manager.component.scss',
@@ -140,11 +146,33 @@ export class ListManagerComponent implements OnInit {
 
   listTypes       = signal<ListType[]>([]);
   selectedType    = signal<ListType | null>(null);
+
+  /** Panneau « Activité » de la liste ouverte. */
+  readonly activityLogOpen = signal(false);
+  readonly activityLogConfig = computed<DrawerConfig>(() => {
+    this.translate.currentLang();
+    const t = this.selectedType();
+    return {
+      title:      this.translate.instant('ADMIN.data.lists.ACTIVITY.TITLE', { list: t ? this.typeLabel(t) : '' }),
+      icon:       'history',
+      side:       'right',
+      width:      '760px',
+      closeLabel: this.translate.instant('ADMIN.data.lists.ACTIVITY.BUTTON'),
+      showToggle: false,
+    };
+  });
+  readonly activityBadges = { AJOUT: 'success', MODIFICATION: 'info', SUPPRESSION: 'danger', ORDRE: 'secondary' } as const;
+  readonly activityOrder  = ['AJOUT', 'MODIFICATION', 'SUPPRESSION', 'ORDRE'];
+  readonly loadActivity = () => this.listService.activity(this.selectedType()!.id);
   values          = signal<ListValue[]>([]);
   loadingTypes    = signal(true);
   loadingValues   = signal(false);
   /** Search over the selected list's values (toolbar above the table). */
   searchQuery     = signal('');
+  /** « Filtrer » panel: '' = no filter, 'true' / 'false' for the two booleans, 'all' / 'pays' for the scope. */
+  activeFilter    = signal('');
+  systemFilter    = signal('');
+  scopeFilter     = signal('');
   editingId       = signal<number | null>(null);
   error           = signal<string | null>(null);
   successMsg      = signal<string | null>(null);
@@ -190,11 +218,52 @@ export class ListManagerComponent implements OnInit {
     return this.values().filter(v => v.paysId === pays || v.paysId === null);
   });
 
-  /** Searches what the row shows: code, both labels, and the translated status badges. */
+  /** The « Filtrer » panel's fields — the scope one only where the list is split by entity. */
+  readonly filterFields = computed<FilterField[]>(() => {
+    this.translate.currentLang();
+    const t = (k: string) => this.translate.instant(k);
+    return [
+      { name: 'active', label: t('ADMIN.data.lists.COL_ACTIVE'), type: 'select',
+        placeholder: t('ADMIN.filters.all'), options: activeOptions(this.translate) },
+      { name: 'system', label: t('ADMIN.data.lists.COL_SYSTEM'), type: 'select',
+        placeholder: t('ADMIN.filters.all'), options: yesNoOptions(this.translate) },
+      ...(this.isPerPaysView() ? [{
+        name: 'scope', label: t('ADMIN.data.lists.COL_SCOPE'), type: 'select' as const,
+        placeholder: t('ADMIN.filters.allFem'),
+        options: [
+          { value: 'all',  label: t('ADMIN.data.lists.SCOPE_ALL') },
+          { value: 'pays', label: t('ADMIN.data.lists.SCOPE_PAYS') },
+        ],
+      }] : []),
+    ];
+  });
+
+  readonly filterConfig = computed<SearchToolbarFilterConfig>(() => {
+    this.translate.currentLang();
+    return adminFilterConfig(this.translate, {
+      active: seedSelect(this.activeFilter()),
+      system: seedSelect(this.systemFilter()),
+      scope:  seedSelect(this.scopeFilter()),
+    });
+  });
+
+  applyFilters(r: FilterResult): void {
+    this.activeFilter.set(filterValue(r['active']));
+    this.systemFilter.set(filterValue(r['system']));
+    this.scopeFilter.set(filterValue(r['scope']));
+    this.currentPage.set(0);
+  }
+
+  /** Panel filters first, then the search over what the row shows: code, both labels, and the translated status badges. */
   readonly filteredValues = computed(() => {
     this.translate.currentLang();
     const t = (k: string) => this.translate.instant(k);
-    return searchRows(this.scopedValues(), this.searchQuery(), v => [
+    const active = this.activeFilter(), system = this.systemFilter();
+    const scope = this.isPerPaysView() ? this.scopeFilter() : '';
+    const list = this.scopedValues().filter(v =>
+      matchesBool(v.isActive, active) && matchesBool(v.isSystem, system)
+      && (!scope || (scope === 'all') === (v.paysId === null)));
+    return searchRows(list, this.searchQuery(), v => [
       v.valueCode, v.labelFr, v.labelEn,
       t(v.isActive ? 'ADMIN.data.lists.ACTIVE' : 'ADMIN.data.lists.INACTIVE'),
       v.isSystem ? t('ADMIN.data.lists.SYSTEM') : null,
@@ -230,6 +299,7 @@ export class ListManagerComponent implements OnInit {
   /** Liste ouverte, recherche, tri et page gardés tant qu'on reste dans /rh/admin (voir `rememberAdminState`). */
   private readonly memory = rememberAdminState('lists', {
     selectedType: this.selectedType, searchQuery: this.searchQuery, currentPage: this.currentPage, sort: this.sort,
+    activeFilter: this.activeFilter, systemFilter: this.systemFilter, scopeFilter: this.scopeFilter,
   });
 
   readonly totalPages = computed(() => Math.max(1, Math.ceil(this.filteredValues().length / PAGE_SIZE)));

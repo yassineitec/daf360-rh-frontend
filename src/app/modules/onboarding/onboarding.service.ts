@@ -3,6 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { OnboardingListItem, OnboardingFormData, OnboardingProfileDto, CompletionResult, OnboardingKpiStats } from './onboarding.model';
+import type { HistoryEntry } from '../../shared/history/history-table.component';
 
 @Injectable({ providedIn: 'root' })
 export class OnboardingService {
@@ -17,6 +18,11 @@ export class OnboardingService {
   /** `pays` : drapeaux de la navbar (`179,64`) ; absent = tout le périmètre du rôle. */
   getPendingList(pays?: string): Observable<OnboardingListItem[]> {
     return this.http.get<OnboardingListItem[]>(`${this.base}/pending`, { params: pays ? { paysId: pays } : {} });
+  }
+
+  /** « Activité » du dossier : candidature, entretiens, offre, dotation IT, dossier RH. */
+  getActivity(candidateId: number): Observable<HistoryEntry[]> {
+    return this.http.get<HistoryEntry[]>(`${this.base}/${candidateId}/historique`);
   }
 
   getOnboardingForm(candidateId: number): Observable<OnboardingFormData> {

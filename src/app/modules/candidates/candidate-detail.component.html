@@ -47,6 +47,8 @@
             [genderText]="readLabels().gender"
             (toggleEdit)="toggleEdit()"
             (previewCv)="openCv()"
+            [canViewActivity]="!interviewerView()"
+            (openActivity)="activityLogOpen.set(true)"
             (patch)="patch($event)" />
           </div>
         </div>
@@ -202,6 +204,14 @@
 
 <!-- « Envoyer l'offre » previews the email (template from Administration) before it goes. -->
 <app-offer-email-modal #offerEmailModal />
+
+<!-- ══ Panneau « Activité » de la candidature. À la racine (position: fixed) ; `@if` :
+     rechargé à chaque ouverture. ══ -->
+<daf-drawer [(open)]="activityLogOpen" [config]="activityLogConfig()">
+  @if (activityLogOpen() && candidate(); as c) {
+    <rh-onboarding-activity source="candidate" [candidateId]="c.id" />
+  }
+</daf-drawer>
 
 <!-- The guide opens each tab before highlighting its panel (tabChange). -->
 <rh-page-guide storageKey="candidate-detail" [steps]="guideSteps()" (tabChange)="onGuideTab($event)" />

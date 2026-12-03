@@ -5,7 +5,7 @@ import {
   ButtonComponent, FormFieldComponent, ToggleComponent, StatusBadgeComponent,
   ModalService, SelectComponent, SelectOption,
   DataTableComponent, DafCellDirective, TableColumn, TableConfig, TableRow,
-  PermissionService, SearchToolbarComponent,
+  PermissionService, SearchToolbarComponent, FilterField, FilterResult, SearchToolbarFilterConfig,
   TimePickerComponent, TimePickerValue, formatTimePickerValue, parseTimePickerValue,
   MultiDatePickerComponent,
 } from '@khalilrebhiitec/daf360';
@@ -20,6 +20,7 @@ import { ModalComponent } from '../../../../shared/modal.component';
 import { searchRows } from '../../../../shared/table-sort.utils';
 import { adminLabel } from '../../../../shared/utils/admin-label.utils';
 import { rememberAdminState } from '../../admin-section-state';
+import { adminFilterConfig, filterValue, seedSelect } from '../../admin-filters';
 import { dateToIso, isoToDate } from '../regime-dates';
 
 /** What the create / edit modal holds. Numbers stay `number | string | null`: a cleared input gives ''. */
@@ -93,8 +94,13 @@ export class RegimeCatalogComponent implements OnChanges {
   readonly usage    = signal<Record<number, RegimeDetail>>({});
   readonly loading  = signal(true);
   readonly searchQuery = signal('');
+  /** « Filtrer » panel: one of the Statut badges ('' = all) and a timezone ('' = all). */
+  readonly statusFilter   = signal('');
+  readonly timezoneFilter = signal('');
 
-  private readonly memory = rememberAdminState('regimes.catalog', { searchQuery: this.searchQuery });
+  private readonly memory = rememberAdminState('regimes.catalog', {
+    searchQuery: this.searchQuery, statusFilter: this.statusFilter, timezoneFilter: this.timezoneFilter,
+  });
 
   readonly table = viewChild(DataTableComponent);
 
@@ -166,9 +172,68 @@ export class RegimeCatalogComponent implements OnChanges {
     return adminLabel(r, this.translate);
   }
 
+  // ── Filtrer panel ──────────────────────────────────────────────────────────
+  /** Option value of « inherits the entity's timezone » (a régime with no timezone of its own). */
+  private static readonly TZ_INHERITED = '__inherited__';
+
+  readonly filterFields = computed<FilterField[]>(() => {
+    this.translate.currentLang();
+    const t = (k: string) => this.translate.instant(k);
+    // The Statut column's badges, labelled as the table shows them.
+    const statuses = [
+      { value: 'default',        label: t('ADMIN.regimes.catalog.badgeDefault') },
+      { value: 'seasonalActive', label: t('ADMIN.regimes.catalog.badgeSeasonalActive') },
+      { value: 'seasonal',       label: t('ADMIN.regimes.catalog.badgeSeasonal') },
+      { value: 'overtime',       label: t('ADMIN.regimes.catalog.badgeOvertime') },
+    ];
+    // The timezones the loaded régimes use, as the Fuseau horaire column shows them.
+    const zones = [...new Set(this.regimes().map(r => r.timezone).filter((z): z is string => !!z))]
+      .sort((a, b) => a.localeCompare(b));
+    const tzOptions = zones.map(z => ({ value: z, label: z }));
+    if (this.regimes().some(r => !r.timezone)) {
+      tzOptions.unshift({ value: RegimeCatalogComponent.TZ_INHERITED, label: t('ADMIN.regimes.catalog.tzInherited') });
+    }
+    return [
+      { name: 'status', label: t('ADMIN.regimes.catalog.colStatus'), type: 'select',
+        placeholder: t('ADMIN.filters.all'), options: statuses },
+      { name: 'timezone', label: t('ADMIN.regimes.catalog.colTimezone'), type: 'select', searchable: true,
+        placeholder: t('ADMIN.filters.all'), options: tzOptions },
+    ];
+  });
+
+  readonly filterConfig = computed<SearchToolbarFilterConfig>(() => {
+    this.translate.currentLang();
+    return adminFilterConfig(this.translate, {
+      status: seedSelect(this.statusFilter()), timezone: seedSelect(this.timezoneFilter()),
+    });
+  });
+
+  applyFilters(r: FilterResult): void {
+    this.statusFilter.set(filterValue(r['status']));
+    this.timezoneFilter.set(filterValue(r['timezone']));
+  }
+
+  private matchesStatus(r: WorkingTimeRegime, status: string): boolean {
+    switch (status) {
+      case 'default':        return r.isDefault;
+      case 'seasonalActive': return this.isSeasonalActive(r);
+      case 'seasonal':       return !!r.seasonalFrom;
+      case 'overtime':       return !!r.overtimeAllowed;
+      default:               return true;
+    }
+  }
+
+  private matchesTimezone(r: WorkingTimeRegime, tz: string): boolean {
+    if (!tz) return true;
+    return tz === RegimeCatalogComponent.TZ_INHERITED ? !r.timezone : r.timezone === tz;
+  }
+
   readonly filteredRegimes = computed(() => {
     this.translate.currentLang();
-    return searchRows(this.regimes(), this.searchQuery(), r => [
+    const status = this.statusFilter();
+    const tz = this.timezoneFilter();
+    const list = this.regimes().filter(r => this.matchesStatus(r, status) && this.matchesTimezone(r, tz));
+    return searchRows(list, this.searchQuery(), r => [
       this.regimeName(r), r.code, this.timesLabel(r),
       r.isDefault ? this.translate.instant('ADMIN.regimes.catalog.badgeDefault') : null,
       r.seasonalFrom ? this.translate.instant('ADMIN.regimes.catalog.badgeSeasonal') : null,

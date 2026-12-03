@@ -203,7 +203,7 @@ import {
                 {{ 'PROFILES.CARD.HIRE_DATE' | translate }}
               </p>
               <p class="font-semibold text-[13px] text-on-surface">
-                {{ employee().hireDate || '-' }}
+                {{ hireDateLabel() }}
               </p>
             </div>
           </div>
@@ -245,6 +245,16 @@ export class ProfileGridCardComponent {
     this.translate.currentLang();
     return this.translate.instant(
       this.hasProfile() ? 'PROFILES.CARD.VIEW_PROFILE' : 'PROFILES.CARD.CREATE_PROFILE');
+  });
+
+  /** Date d'embauche formatée comme dans le tableau (profiles-table-section), pas l'ISO brut. */
+  readonly hireDateLabel = computed((): string => {
+    const lang = this.translate.currentLang() || 'fr';
+    const iso = this.employee().hireDate;
+    if (!iso) return '—';
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return '—';
+    return d.toLocaleDateString(lang, { day: '2-digit', month: 'short', year: 'numeric' });
   });
 
   readonly contractLabel = computed((): string => {

@@ -3,11 +3,15 @@ import {
   ButtonComponent, DataTableComponent, DafCellDirective, FormFieldComponent,
   ModalRef, ModalService, PaginationComponent, PaginationConfig, SelectComponent,
   SearchToolbarComponent, SortDirection, StatusBadgeComponent, TableColumn, TableConfig, TableRow,
-  TabItem, TabsComponent, ToggleComponent,
+  TabItem, TabsComponent, ToggleComponent, FilterField, FilterResult, SearchToolbarFilterConfig,
 } from '@khalilrebhiitec/daf360';
+import { adminFilterConfig, filterValue, seedSelect } from '../admin-filters';
 import type { BadgeVariant, SelectOption } from '@khalilrebhiitec/daf360';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { FolderPickerComponent } from './folder-picker.component';
+import { BodyPortalDirective } from '../../../shared/body-portal.directive';
+import { ActivityFeedComponent } from '../../../shared/history/activity-feed.component';
+import { DrawerComponent, type DrawerConfig } from '@khalilrebhiitec/daf360';
 import { rememberAdminState } from '../admin-section-state';
 import { PageGuideComponent } from '../../../shared/guide/page-guide.component';
 import { GuideStep } from '../../../shared/guide/page-guide.types';
@@ -75,9 +79,18 @@ const STATUS_VARIANTS: Record<SharePointStatus, BadgeVariant> = {
     ButtonComponent, FormFieldComponent, SelectComponent, StatusBadgeComponent,
     DataTableComponent, DafCellDirective, FolderPickerComponent, TabsComponent,
     PaginationComponent, SearchToolbarComponent, ToggleComponent, TranslatePipe, PageGuideComponent,
+    DrawerComponent, ActivityFeedComponent, BodyPortalDirective,
   ],
   template: `
     <rh-page-guide storageKey="admin-sharepoint" [steps]="guideSteps" (tabChange)="onGuideTab($event)" />
+
+    <!-- Panneau « Activité » des réglages SharePoint ; rechargé à chaque ouverture. -->
+    <daf-drawer rhBodyPortal [(open)]="activityLogOpen" [config]="activityLogConfig()">
+      @if (activityLogOpen()) {
+        <rh-activity-feed [load]="loadActivity" [i18n]="'ADMIN.sharepoint.ACTIVITY'"
+          [categoryBadges]="activityBadges" [categoryOrder]="activityOrder" />
+      }
+    </daf-drawer>
 
     <div class="spa-wrap">
 
@@ -86,7 +99,12 @@ const STATUS_VARIANTS: Record<SharePointStatus, BadgeVariant> = {
           <h2 class="spa-title">{{ 'ADMIN.sharepoint.title' | translate }}</h2>
           <p class="spa-sub">{{ 'ADMIN.sharepoint.subtitle' | translate }}</p>
         </div>
-        <div class="spa-kind" data-guide="sharepoint-kind">
+        <div class="spa-kind" data-guide="sharepoint-kind" style="display:flex;align-items:flex-end;gap:12px">
+          <daf-button data-guide="sharepoint-activity"
+            [label]="'ADMIN.sharepoint.ACTIVITY.BUTTON' | translate"
+            variant="secondary"
+            [options]="{ iconStart: 'history' }"
+            (onClick)="activityLogOpen.set(true)" />
           <daf-select
             [options]="kindOptions()"
             [config]="{ label: ('ADMIN.sharepoint.kindLabel' | translate), fullWidth: false }"
@@ -308,6 +326,9 @@ const STATUS_VARIANTS: Record<SharePointStatus, BadgeVariant> = {
           [value]="employeesSearch()"
           [debounce]="200"
           (valueChange)="onEmployeesSearch($event)"
+          [filterFields]="employeesFilterFields()"
+          [filterConfig]="employeesFilterConfig()"
+          (filterApply)="applyEmployeesFilters($event)"
           [table]="employeesTable" />
 
         <div class="table-scroll" data-guide="sharepoint-employees-table">
@@ -600,6 +621,23 @@ export class SharePointAdminComponent implements OnInit {
   /** The admin shell's current country, used as the default when adding a path. */
   @Input() paysId: number | null = null;
 
+  /** Panneau « Activité » : chemins et types de document modifiés. */
+  readonly activityLogOpen = signal(false);
+  readonly activityLogConfig = computed<DrawerConfig>(() => {
+    this.i18n.currentLang();
+    return {
+      title:      this.i18n.instant('ADMIN.sharepoint.ACTIVITY.TITLE'),
+      icon:       'history',
+      side:       'right',
+      width:      '760px',
+      closeLabel: this.i18n.instant('ADMIN.sharepoint.ACTIVITY.BUTTON'),
+      showToggle: false,
+    };
+  });
+  readonly activityBadges = { CHEMINS: 'primary', TYPES: 'teal', OBLIGATOIRES: 'warning' } as const;
+  readonly activityOrder  = ['CHEMINS', 'TYPES', 'OBLIGATOIRES'];
+  readonly loadActivity = () => this.svc.activity();
+
   readonly pathFormTpl = viewChild.required<TemplateRef<unknown>>('pathFormTpl');
   readonly pinFormTpl  = viewChild.required<TemplateRef<unknown>>('pinFormTpl');
   private pathModalRef: ModalRef | null = null;
@@ -662,6 +700,8 @@ export class SharePointAdminComponent implements OnInit {
   readonly employeesSort = signal<TableSort | null>(null);
   /** Employees toolbar search — filters the whole list, before sort and paging. */
   readonly employeesSearch = signal('');
+  /** Employees « Filtrer » panel: one status ('NEVER' = never looked up, '' = all). */
+  readonly employeesStatusFilter = signal('');
 
   // ── Mémoire de la section ──────────────────────────────────────────────────
   /**
@@ -672,7 +712,7 @@ export class SharePointAdminComponent implements OnInit {
     panel: this.panel, docKind: this.docKind,
     pathsCurrentPage: this.pathsCurrentPage, pathsSort: this.pathsSort, pathsSearch: this.pathsSearch,
     employeesCurrentPage: this.employeesCurrentPage, employeesSort: this.employeesSort,
-    employeesSearch: this.employeesSearch,
+    employeesSearch: this.employeesSearch, employeesStatusFilter: this.employeesStatusFilter,
   });
 
   // Panel 3
@@ -1212,11 +1252,34 @@ export class SharePointAdminComponent implements OnInit {
     this.employeesCurrentPage.set(0);
   }
 
+  /** « Filtrer » panel of the employees tab: the statuses present, as the badges name them. */
+  readonly employeesFilterFields = computed<FilterField[]>(() => {
+    this.i18n.currentLang();
+    const t = (k: string) => this.i18n.instant(k);
+    return [
+      { name: 'status', label: t('ADMIN.sharepoint.employees.status'), type: 'select',
+        placeholder: t('ADMIN.filters.all'),
+        options: this.tally().map(s => ({ value: s.status, label: t('ADMIN.sharepoint.status.' + s.status) })) },
+    ];
+  });
+
+  readonly employeesFilterConfig = computed<SearchToolbarFilterConfig>(() => {
+    this.i18n.currentLang();
+    return adminFilterConfig(this.i18n, { status: seedSelect(this.employeesStatusFilter()) });
+  });
+
+  applyEmployeesFilters(r: FilterResult): void {
+    this.employeesStatusFilter.set(filterValue(r['status']));
+    this.employeesCurrentPage.set(0);
+  }
+
   /** Searches what the cells show: name, status badge, folder (or the last error). */
   readonly filteredEmployees = computed(() => {
     this.i18n.currentLang();
     const t = (k: string) => this.i18n.instant(k);
-    return searchRows(this.employees(), this.employeesSearch(), e => [
+    const status = this.employeesStatusFilter();
+    const list = status ? this.employees().filter(e => (e.status ?? 'NEVER') === status) : this.employees();
+    return searchRows(list, this.employeesSearch(), e => [
       e.fullName,
       t('ADMIN.sharepoint.status.' + (e.status ?? 'NEVER')),
       e.folderSegment ?? e.lastError,

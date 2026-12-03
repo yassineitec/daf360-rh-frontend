@@ -3072,6 +3072,10 @@
       "END": {
         "TITLE": "انتهى الدليل!",
         "TEXT": "لإعادة تشغيل هذا الدليل، افتح « المساعدة والأدلة » أسفل القائمة من ملف موظف. ستجد هناك أيضًا الأسئلة الشائعة."
+      },
+      "CHANGES": {
+        "TITLE": "سجل التعديلات",
+        "TEXT": "كل تعديل على الملف: الإنشاء، الحقول المعدّلة (قبل / بعد) مع السبب، الاسم، الصورة، الإدماج ودورة الحياة، مع صاحبها. بحث، تصفية، تصدير إلى Excel، و«عرض» للتفاصيل الكاملة."
       }
     },
     "LIST": {
@@ -3362,6 +3366,77 @@
       "ERR_NAME": "الاسم الكامل إلزامي.",
       "WARN_NAME": "تم إنشاء الملف، لكن تعذّر تحديث الاسم.",
       "WARN_PHOTO": "تم إنشاء الملف، لكن تعذّر رفع الصورة."
+    },
+    "CHANGES": {
+      "TAB": "سجل التعديلات",
+      "TITLE": "سجل تعديلات الملف",
+      "SEARCH": "البحث في سجل الموظف…",
+      "ERROR": "تعذّر تحميل سجل الموظف.",
+      "EMPTY": "لا توجد تعديلات مسجّلة لهذا الموظف.",
+      "CATEGORIES": {
+        "EMPLOI": "الوظيفة والمنصب",
+        "IDENTITE": "الهوية",
+        "CONTACT": "الاتصال",
+        "BANCAIRE": "البيانات البنكية",
+        "PROFIL": "الملف",
+        "CYCLE": "دورة الحياة"
+      },
+      "EVENTS": {
+        "CREATE_PROFILE": "إنشاء الملف",
+        "UPDATE_PROFILE": "تعديل الملف",
+        "UPDATE_FULL_NAME": "تعديل الاسم",
+        "UPLOAD_PHOTO": "تحديث الصورة",
+        "COMPLETE_ONBOARDING_PROFILE": "اكتمال الإدماج",
+        "LIFECYCLE_OFFBOARDING": "بدء المغادرة",
+        "LIFECYCLE_ACTIVE": "التحويل إلى نشط",
+        "LIFECYCLE_TERMINATED": "انتهاء العقد",
+        "LIFECYCLE_ARCHIVED": "أرشفة الملف",
+        "LIFECYCLE_ON_MISSION": "الانتقال إلى مهمة"
+      },
+      "FIELDS": {
+        "fullName": "الاسم الكامل",
+        "hireDate": "تاريخ التوظيف",
+        "contractType": "نوع العقد",
+        "contractEndDate": "نهاية العقد",
+        "probationEndDate": "نهاية فترة التجربة",
+        "payrollMatricule": "الرقم الوظيفي",
+        "department": "القسم",
+        "grade": "الدرجة",
+        "discipline": "الاختصاص",
+        "nogLevel": "مستوى NOG",
+        "regimeStartDate": "بداية نظام العمل",
+        "regimeEndDate": "نهاية نظام العمل",
+        "regimeReason": "سبب نظام العمل",
+        "dateOfBirth": "تاريخ الميلاد",
+        "gender": "الجنس",
+        "nationality": "الجنسية",
+        "maritalStatus": "الحالة العائلية",
+        "numberOfChildren": "عدد الأطفال",
+        "personalEmail": "البريد الشخصي",
+        "phone": "هاتف العمل",
+        "personalPhone": "الهاتف الشخصي",
+        "personalAddress": "العنوان الشخصي",
+        "emergencyContactName": "جهة الاتصال للطوارئ",
+        "emergencyContactRelation": "صلة جهة الاتصال للطوارئ",
+        "emergencyContactPhone": "هاتف جهة الاتصال للطوارئ",
+        "bank": "البنك",
+        "iban": "IBAN",
+        "bankAccountNumber": "رقم الحساب",
+        "rib": "RIB",
+        "nationalId": "رقم بطاقة الهوية",
+        "passportNumber": "رقم جواز السفر",
+        "socialSecurityNumber": "رقم الضمان الاجتماعي",
+        "taxId": "المعرّف الجبائي",
+        "cnssNumber": "رقم CNSS",
+        "cnssAffiliationDate": "تاريخ الانخراط في CNSS",
+        "salaireNetCandidat": "الأجر الصافي المطلوب",
+        "salaireNetRh": "الأجر الصافي (الموارد البشرية)",
+        "lifecycleStatus": "الحالة"
+      }
+    },
+    "ACTIVITY": {
+      "BUTTON": "النشاط",
+      "TITLE": "نشاط الموظف"
     }
   },
   "OFFBOARDING": {
@@ -3865,6 +3940,62 @@
       "ERR_REOPEN": "تعذّرت إعادة فتح الملف.",
       "ERR_ARCHIVE": "تعذّرت أرشفة الملف.",
       "ERR_AUDIT": "تعذّر تحميل السجل."
+    },
+    "ACTIVITY": {
+      "BUTTON": "النشاط",
+      "SEARCH": "ابحث في النشاط…",
+      "EMPTY": "لا توجد أي عملية مسجلة.",
+      "ERROR": "تعذر تحميل النشاط.",
+      "TITLE": "نشاط ملف المغادرة",
+      "CATEGORIES": {
+        "DOSSIER": "الملف",
+        "TACHES": "المهام",
+        "MATERIEL": "المعدات",
+        "CHECKLIST": "قائمة التحقق",
+        "SOLDE": "تصفية الحساب",
+        "ENTRETIEN": "مقابلة المغادرة"
+      },
+      "FIELDS": {
+        "reason": "السبب",
+        "lastWorkingDay": "آخر يوم عمل",
+        "accountDeactivationAt": "تعطيل الحسابات",
+        "executionDate": "تاريخ التنفيذ",
+        "label": "التسمية",
+        "code": "الرمز",
+        "group": "المجموعة",
+        "isDone": "منجز",
+        "at": "بتاريخ",
+        "byNamedManager": "من طرف المسؤول المعين",
+        "prorata13": "نسبة الشهر 13",
+        "assets": "المعدات"
+      },
+      "EVENTS": {
+        "OFFBOARDING_STARTED": "انطلاق إنهاء الخدمة",
+        "OFFBOARDING_DECLARATION_UPDATED": "استكمال التصريح",
+        "OFFBOARDING_MANAGER_VALIDATED": "تسجيل رأي المسؤول",
+        "OFFBOARDING_HR_VALIDATED": "مصادقة الموارد البشرية",
+        "OFFBOARDING_HANDOVER_UPDATED": "تحديث التسليم",
+        "OFFBOARDING_TASK_DONE": "مهمة منجزة",
+        "OFFBOARDING_TASK_SKIPPED": "مهمة متجاوزة",
+        "ASSET_RETURN_CONFIRMED": "تجهيز مُرجَع",
+        "OFFBOARDING_IT_SECURITY_UPDATED": "برمجة تعطيل النفاذ",
+        "OFFBOARDING_DISCHARGE_GENERATED": "إصدار وصل التفريغ",
+        "OFFBOARDING_CHECKLIST_UPDATED": "تحديث قائمة التحقّق",
+        "OFFBOARDING_CHECKLIST_ADDED": "إضافة عنصر",
+        "OFFBOARDING_CHECKLIST_DELETED": "حذف عنصر",
+        "OFFBOARDING_KIT_DOCUMENT_GENERATED": "إصدار وثيقة من الملف",
+        "EXIT_INTERVIEW_SCHEDULED": "برمجة مقابلة المغادرة",
+        "EXIT_INTERVIEW_SAVED": "تسجيل مقابلة المغادرة",
+        "OFFBOARDING_SETTLEMENT_UPDATED": "تحديث التصفية",
+        "OFFBOARDING_SETTLEMENT_SUGGESTED": "اقتراح أسطر التصفية",
+        "OFFBOARDING_SETTLEMENT_LINE_ADDED": "إضافة سطر تصفية",
+        "OFFBOARDING_SETTLEMENT_LINE_UPDATED": "تعديل سطر تصفية",
+        "OFFBOARDING_SETTLEMENT_LINE_DELETED": "حذف سطر تصفية",
+        "OFFBOARDING_VALIDATED": "تمت المصادقة على الملف",
+        "OFFBOARDING_CANCELLED": "تم إلغاء إنهاء الخدمة",
+        "OFFBOARDING_REOPENED": "إعادة فتح الملف",
+        "OFFBOARDING_ARCHIVED": "أرشفة الملف"
+      }
     }
   },
   "ADMIN": {
@@ -4034,6 +4165,44 @@
       },
       "title": "الإدارة",
       "entity": "الكيان {{pays}}",
+      "searchPlaceholder": "البحث عن إعداد…",
+      "matchedKeyword": "يحتوي على: {{keyword}}",
+      "keywords": {
+        "roles": "الأدوار, الصلاحيات, الحقوق, الوصول, الدور الأب, نطاق البلد",
+        "users": "المستخدمون, الحسابات, الموظفون, البريد الإلكتروني, أرصدة الإجازات",
+        "parameters": "الإعدادات, الأجور, الراتب, المنطقة الزمنية, العملة",
+        "holidays": "العطل الرسمية, الأعياد, التقويم, متكرر",
+        "request-types": "أنواع الطلبات, الطلبات, المصادقة, شهادة",
+        "regimes": "أنظمة العمل, ساعات العمل, الجدول, وقت العمل",
+        "lists": "القوائم, قوائم الاختيار, الجنس, أنواع العقود, القيم",
+        "notifications": "الإشعارات, البريد الإلكتروني, التنبيهات, المستلمون, القوالب",
+        "breaks": "الاستراحات, استراحة الغداء, تسجيل الحضور",
+        "ref-data": "البيانات المرجعية, الدرجات, التخصصات, الأقسام, البنوك, الجنسيات, أنواع العقود, المعدات, فترة الإشعار",
+        "overtime": "الساعات الإضافية, التعويض",
+        "interview-types": "أنواع المقابلات, المقابلات, التوظيف, المرشحون",
+        "candidate-emails": "رسائل المرشحين, العرض, التوظيف, خطاب العرض",
+        "offboarding-catalog": "المغادرة, الاستقالة, المهام, نهاية العقد, أنواع العقود",
+        "document-templates": "قوالب المستندات, شهادة العمل, شهادة الراتب, PDF",
+        "sharepoint": "SharePoint, المجلدات, المسارات, المزامنة, المستندات المطلوبة",
+        "document-types": "أنواع المستندات, المرفقات, الوثائق الداعمة, بطاقة الهوية, الشهادة",
+        "absence-types": "أنواع الإجازات, الإجازات, الغياب, إجازة مرضية, الأمومة, الرصيد",
+        "pays-calendar": "تقويم الكيانات, أيام الراحة, عطلة نهاية الأسبوع, أيام العمل",
+        "autorisation-rules": "التراخيص, الأذونات, الحصة, ساعات الغياب",
+        "teletravail-rules": "العمل عن بعد, نصف يوم, الحد الأقصى, الحصة",
+        "contract-alerts": "مواعيد العقود, نهاية العقد, فترة التجربة, التنبيهات, أنواع العقود",
+        "help-faq": "الأسئلة الشائعة, المساعدة, الأسئلة, الأجوبة, المساعد",
+        "audit": "سجل التدقيق, السجل, التتبع, التعديلات"
+      },
+      "catTabsLabel": "فئات الإدارة",
+      "noResult": "لا يوجد قسم يطابق البحث.",
+      "categories": {
+        "all": "الكل",
+        "access": "الوصول والأمان",
+        "time": "الوقت والغيابات",
+        "career": "التوظيف والعقود",
+        "documents": "المستندات",
+        "general": "عام"
+      },
       "tabs": {
         "roles": "الأدوار والصلاحيات",
         "parameters": "إعدادات الأجور",
@@ -4264,6 +4433,36 @@
         "load": "تعذّر التحميل.",
         "save": "تعذّر الحفظ.",
         "resolve": "فشل الحسم."
+      },
+      "ACTIVITY": {
+        "BUTTON": "النشاط",
+        "TITLE": "نشاط SharePoint",
+        "SEARCH": "ابحث في النشاط…",
+        "EMPTY": "لا يوجد أي تعديل مسجل.",
+        "ERROR": "تعذر تحميل النشاط.",
+        "CATEGORIES": {
+          "CHEMINS": "المسارات",
+          "TYPES": "أنواع الوثائق",
+          "OBLIGATOIRES": "الوثائق الإجبارية"
+        },
+        "EVENTS": {
+          "CREATE_LOCATION": "إضافة مسار",
+          "UPDATE_LOCATION": "تعديل مسار",
+          "DELETE_LOCATION": "حذف مسار",
+          "CREATE_DOCUMENT_TYPE": "إنشاء نوع وثيقة",
+          "UPDATE_DOCUMENT_TYPE": "تعديل نوع وثيقة",
+          "DEACTIVATE_DOCUMENT_TYPE": "تعطيل نوع وثيقة",
+          "SET_DOCUMENT_REQUIRED": "تعديل الوثيقة الإجبارية"
+        },
+        "FIELDS": {
+          "pathTemplate": "المسار",
+          "isActive": "مفعل",
+          "deleted": "محذوف",
+          "labelFr": "التسمية (FR)",
+          "labelEn": "التسمية (EN)",
+          "sortOrder": "الترتيب",
+          "requiredForCompletion": "إجبارية لاكتمال الملف"
+        }
       }
     },
     "docs": {
@@ -4404,6 +4603,45 @@
           "STAGE": "تدريب",
           "FREELANCE": "عمل حر",
           "CIVP": "CIVP"
+        },
+        "ACTIVITY": {
+          "BUTTON": "النشاط",
+          "TITLE": "نشاط الفهرس",
+          "TYPE_TITLE": "النشاط — {{type}}",
+          "SEARCH": "ابحث في النشاط…",
+          "EMPTY": "لا يوجد أي تعديل مسجل.",
+          "ERROR": "تعذر تحميل النشاط.",
+          "CATEGORIES": {
+            "AJOUT": "إضافة",
+            "MODIFICATION": "تعديل",
+            "STATUT": "تفعيل",
+            "SUPPRESSION": "سحب"
+          },
+          "EVENTS": {
+            "CREATE_CATALOG_TASK": "إضافة مهمة",
+            "UPDATE_CATALOG_TASK": "تعديل مهمة",
+            "ACTIVATE_CATALOG_TASK": "تفعيل مهمة",
+            "DEACTIVATE_CATALOG_TASK": "تعطيل مهمة",
+            "DELETE_CATALOG_TASK": "سحب مهمة"
+          },
+          "FIELDS": {
+            "taskLabel": "التسمية",
+            "taskCode": "الرمز",
+            "contractType": "نوع العقد",
+            "ownerRole": "المسؤول",
+            "isMandatory": "إجبارية",
+            "isBlocking": "معطِّلة",
+            "slaWorkingDays": "الأجل (أيام عمل)",
+            "orderIndex": "الترتيب",
+            "isActive": "مفعلة"
+          },
+          "VALUES": {
+            "IT_OFFICER": "مسؤول تقنية المعلومات",
+            "FACILITIES_OFFICER": "مسؤول المرافق",
+            "HOME_BASE_MANAGER": "المدير المباشر",
+            "HR_OFFICER": "مسؤول الموارد البشرية",
+            "FINANCE_OFFICER": "المسؤول المالي"
+          }
         }
       }
     },
@@ -4447,7 +4685,38 @@
         "MSG_DELETED": "تم حذف القيمة.",
         "ERR_DELETE": "خطأ أثناء الحذف.",
         "MSG_ADDED": "تمت إضافة القيمة.",
-        "ERR_CREATE": "خطأ أثناء الإنشاء."
+        "ERR_CREATE": "خطأ أثناء الإنشاء.",
+        "ACTIVITY": {
+          "BUTTON": "النشاط",
+          "TITLE": "النشاط — {{list}}",
+          "SEARCH": "ابحث في النشاط…",
+          "EMPTY": "لا يوجد أي تعديل مسجل لهذه القائمة.",
+          "ERROR": "تعذر تحميل النشاط.",
+          "CATEGORIES": {
+            "AJOUT": "إضافة",
+            "MODIFICATION": "تعديل",
+            "SUPPRESSION": "حذف",
+            "ORDRE": "الترتيب"
+          },
+          "EVENTS": {
+            "CREATE_LIST_VALUE": "إضافة قيمة",
+            "UPDATE_LIST_VALUE": "تعديل قيمة",
+            "DELETE_LIST_VALUE": "حذف قيمة",
+            "REORDER_LIST_VALUES": "إعادة ترتيب القائمة"
+          },
+          "FIELDS": {
+            "valueCode": "الرمز",
+            "labelFr": "التسمية (FR)",
+            "labelEn": "التسمية (EN)",
+            "isActive": "مفعلة",
+            "sortOrder": "الموضع",
+            "order": "الترتيب الجديد",
+            "trialRenewable": "تجربة قابلة للتجديد",
+            "trialMaxRenewals": "أقصى عدد للتجديد",
+            "trialDecisions": "قرارات التجربة",
+            "endDecisions": "قرارات النهاية"
+          }
+        }
       },
       "refData": {
         "TAB_GRADES": "الدرجات",
@@ -4683,6 +4952,71 @@
           "LOADING": "جارٍ تحميل الاختبار…"
         }
       }
+    },
+    "filters": {
+      "title": "عوامل التصفية",
+      "apply": "تطبيق",
+      "cancel": "إلغاء",
+      "reset": "إعادة تعيين",
+      "trigger": "تصفية",
+      "clearAll": "مسح الكل",
+      "removeFilter": "إزالة عامل التصفية",
+      "activeFilters": "عوامل التصفية المطبقة",
+      "all": "الكل",
+      "allFem": "الكل",
+      "status": "الحالة",
+      "active": "نشط",
+      "inactive": "غير نشط",
+      "yes": "نعم",
+      "no": "لا",
+      "holidays": {
+        "year": "السنة"
+      }
+    },
+    "notifications": {
+      "ACTIVITY": {
+        "BUTTON": "النشاط",
+        "TITLE": "نشاط الإشعارات",
+        "EVENT_TITLE": "النشاط — {{event}}",
+        "SEARCH": "ابحث في النشاط…",
+        "EMPTY": "لا يوجد أي تعديل مسجل.",
+        "ERROR": "تعذر تحميل النشاط.",
+        "CATEGORIES": {
+          "REGLE": "القاعدة",
+          "DESTINATAIRES": "المستلمون",
+          "EVENEMENT": "الحدث"
+        },
+        "EVENTS": {
+          "CREATE_NOTIFICATION_RULE": "إنشاء قاعدة",
+          "UPDATE_NOTIFICATION_RULE": "تعديل قاعدة",
+          "ADD_INAPP_RECIPIENT": "إضافة مستلم داخل التطبيق",
+          "REMOVE_INAPP_RECIPIENT": "سحب مستلم داخل التطبيق",
+          "ADD_EMAIL_RECIPIENT": "إضافة مستلم بريد",
+          "REMOVE_EMAIL_RECIPIENT": "سحب مستلم بريد",
+          "UPDATE_NOTIFICATION_EVENT_TYPE": "تغيير الكيان الافتراضي"
+        },
+        "FIELDS": {
+          "eventCode": "الحدث",
+          "sendInapp": "إشعار داخل التطبيق",
+          "sendEmail": "البريد",
+          "inappTitle": "العنوان",
+          "inappBody": "النص",
+          "emailSubject": "موضوع البريد",
+          "mode": "الطريقة",
+          "role": "الدور",
+          "permission": "الصلاحية",
+          "field": "الحقل",
+          "defaultEntityType": "الكيان الافتراضي"
+        },
+        "VALUES": {
+          "ALL": "كل أعضاء الدور",
+          "MANAGER": "المسؤول",
+          "PERMISSION": "حسب الصلاحية",
+          "TO": "إلى",
+          "CC": "نسخة",
+          "BCC": "نسخة مخفية"
+        }
+      }
     }
   },
   "AUDIT": {
@@ -4716,7 +5050,9 @@
     "DETAIL_BEFORE": "قبل",
     "DETAIL_AFTER": "بعد",
     "DETAIL_NO_FIELDS": "لا توجد بيانات متاحة لهذا التعديل.",
-    "CLOSE": "إغلاق"
+    "CLOSE": "إغلاق",
+    "SEARCH_PLACEHOLDER": "بحث (المستخدم، العنصر، المرجع، القيمة…)",
+    "FILTER_PERIOD": "الفترة"
   },
   "NAV": {
     "ABSENCES": "الغيابات",
@@ -4947,6 +5283,30 @@
       "IN_DAYS": "بعد {{days}} يوم",
       "LATE": "تأخير",
       "LATE_DAYS": "تأخير {{days}} يوم"
+    },
+    "ACTIVITY": {
+      "BUTTON": "النشاط",
+      "SEARCH": "ابحث في النشاط…",
+      "EMPTY": "لا توجد أي عملية مسجلة.",
+      "ERROR": "تعذر تحميل النشاط.",
+      "TITLE": "نشاط المهمة",
+      "CATEGORIES": {
+        "DEMANDE": "الطلب",
+        "RH": "قرار الموارد البشرية",
+        "FINANCE": "قرار المالية"
+      },
+      "EVENTS": {
+        "CREATED": "إنشاء المهمة",
+        "PENDING_HR": "أُرسلت إلى الموارد البشرية",
+        "PENDING_FINANCE": "صادقت عليها الموارد البشرية — أُرسلت إلى المالية",
+        "REJECTED_HR": "رفضتها الموارد البشرية",
+        "APPROVED": "صادقت عليها المالية",
+        "REJECTED_FINANCE": "رفضتها المالية",
+        "CANCELLED": "أُلغيت المهمة"
+      },
+      "FIELDS": {
+        "status": "الحالة"
+      }
     }
   },
   "BILLETERIE": {
@@ -5017,5 +5377,426 @@
     "EMPTY_FILTERED": "لا يوجد غياب معتمد لهذه المعايير.",
     "ERR_LOAD": "تعذر تحميل الإحصائيات.",
     "ERR_EXPORT": "فشل التصدير."
+  },
+  "HISTORY_TABLE": {
+    "SEARCH": "البحث في السجل…",
+    "ERROR": "تعذّر تحميل السجل.",
+    "EMPTY": "لا توجد أحداث مسجّلة.",
+    "EXPORT": "Excel",
+    "EXPORT_ERROR": "فشل التصدير إلى Excel.",
+    "PER_PAGE": "لكل صفحة",
+    "SUMMARY": "{{start}}–{{end}} من {{total}}",
+    "DETAIL_TITLE": "تفاصيل الحدث",
+    "COL_DATE": "التاريخ",
+    "COL_CATEGORY": "المجال",
+    "COL_EVENT": "الحدث",
+    "COL_USER": "بواسطة",
+    "COL_DETAILS": "التفاصيل",
+    "COL_COMMENT": "السبب / التعليق",
+    "CHANGES": "التعديلات",
+    "COL_FIELD": "الحقل",
+    "COL_BEFORE": "قبل",
+    "COL_AFTER": "بعد",
+    "CREATED": "إضافة",
+    "NO_CHANGES": "لا توجد حقول مفصّلة لهذا الحدث.",
+    "MORE": "حقول أخرى — انظر «عرض»",
+    "MASKED_HINT": "البيانات السرية مخفية بالنسبة لملفك.",
+    "VIEW": "عرض",
+    "ALL_CATEGORIES": "كل المجالات",
+    "ALL_EVENTS": "كل الأحداث",
+    "FILTER_PERIOD": "الفترة",
+    "FILTERS": "عوامل التصفية",
+    "APPLY": "تطبيق",
+    "CANCEL": "إلغاء",
+    "RESET": "إعادة تعيين",
+    "SYSTEM": "النظام",
+    "YES": "نعم",
+    "NO": "لا",
+    "ALL": "الكل",
+    "TODAY": "اليوم",
+    "YESTERDAY": "أمس",
+    "SHOW_MORE": "عرض المزيد",
+    "MORE_CHANGES": "تغييرات أخرى",
+    "LESS": "عرض أقل",
+    "VIEW_DETAIL": "عرض التفاصيل",
+    "OPEN": "فتح"
+  },
+  "REQUEST_HISTORY": {
+    "TITLE": "نشاط الطلب",
+    "EMPTY": "لا توجد مراحل مسجّلة.",
+    "AWAITING": "في انتظار القرار",
+    "SYSTEM": "النظام",
+    "YES": "نعم",
+    "NO": "لا",
+    "EVENTS": {
+      "SUBMIT": "تقديم الطلب",
+      "SETTLE": "تسجيل من الموارد البشرية (تسوية)",
+      "UPDATE": "تعديل الطلب",
+      "APPROVE": "قبول الطلب",
+      "REJECT": "رفض الطلب",
+      "WITHDRAW": "سحب الطلب من قبل الموظف",
+      "ARCHIVE": "أرشفة / إلغاء الطلب",
+      "RESCHEDULE": "تعديل تواريخ الإجازة",
+      "CHANGE_REQUESTED": "طلب تعديل التواريخ",
+      "CHANGE_MANAGER_APPROVED": "قبول التعديل من المسؤول",
+      "CHANGE_MANAGER_REJECTED": "رفض التعديل من المسؤول",
+      "CHANGE_HR_APPROVED": "موافقة الموارد البشرية على التعديل",
+      "CHANGE_HR_REJECTED": "رفض الموارد البشرية للتعديل",
+      "CANCEL_REQUESTED": "طلب إلغاء",
+      "CANCEL_MANAGER_APPROVED": "قبول الإلغاء من المسؤول",
+      "CANCEL_MANAGER_REJECTED": "رفض الإلغاء من المسؤول",
+      "CANCEL_HR_APPROVED": "موافقة الموارد البشرية على الإلغاء",
+      "CANCEL_HR_REJECTED": "رفض الموارد البشرية للإلغاء"
+    },
+    "FIELDS": {
+      "etat": "الحالة",
+      "type": "النوع",
+      "category": "المدة",
+      "dateDebut": "البداية",
+      "dateFin": "النهاية",
+      "totalJours": "الأيام",
+      "justificatif": "الوثيقة المبررة",
+      "reason": "السبب",
+      "responsable": "المسؤول",
+      "responsableAdjoint": "المسؤول المساعد",
+      "date": "التاريخ",
+      "startTime": "من",
+      "endTime": "إلى",
+      "dureeMinutes": "المدة",
+      "jours": "الأيام",
+      "nouvelleDateDebut": "البداية الجديدة",
+      "nouvelleDateFin": "النهاية الجديدة",
+      "nouveauTotal": "المجموع الجديد (أيام)"
+    },
+    "CATEGORY": {
+      "MULTIPLE_DAYS": "عدة أيام",
+      "FULL_DAY": "يوم كامل",
+      "HALF_DAY_MORNING": "نصف يوم صباحاً",
+      "HALF_DAY_AFTERNOON": "نصف يوم مساءً"
+    },
+    "SEARCH": "ابحث في النشاط…",
+    "ERROR": "تعذر تحميل النشاط.",
+    "CATEGORIES": {
+      "DEPOT": "الإيداع",
+      "DECISION": "القرار",
+      "MODIFICATION": "التعديل",
+      "ANNULATION": "الإلغاء"
+    }
+  },
+  "ONBOARDING": {
+    "ACTIVITY": {
+      "BUTTON": "النشاط",
+      "TITLE": "نشاط ملف الإدماج",
+      "SEARCH": "ابحث في النشاط…",
+      "EMPTY": "لا توجد أي عملية مسجلة لهذا الملف.",
+      "ERROR": "تعذر تحميل نشاط الملف.",
+      "CATEGORIES": {
+        "CANDIDATE": "الترشح",
+        "INTERVIEW": "المقابلات",
+        "FINANCE": "المصادقة المالية",
+        "OFFER": "العرض",
+        "IT": "التجهيز المعلوماتي",
+        "ONBOARDING": "ملف الموارد البشرية"
+      },
+      "EVENTS": {
+        "CREATE": "إنشاء الترشح",
+        "CREATE_CANDIDATE": "إنشاء الترشح",
+        "UPDATE": "تعديل الترشح",
+        "UPDATE_CANDIDATE": "تعديل الترشح",
+        "UPLOAD_CV": "رفع السيرة الذاتية",
+        "ACCEPT": "قبول الترشح",
+        "ACCEPT_CANDIDATE": "قبول الترشح",
+        "REJECT": "رفض الترشح",
+        "REJECT_CANDIDATE": "رفض الترشح",
+        "ARCHIVE": "أرشفة الترشح",
+        "DRAFT_OFFER": "إعداد العرض",
+        "SEND_OFFER": "إرسال العرض",
+        "FINANCE_COUNTER_OFFER": "عرض مضاد من المالية",
+        "OFFER_AGREED": "الموافقة على العرض المضاد",
+        "ACCEPT_OFFER": "قبول العرض",
+        "REJECT_OFFER": "رفض العرض",
+        "HIRE_CANDIDATE": "التوظيف",
+        "UPDATE_IT_PROVISIONING": "تحديث التجهيز المعلوماتي",
+        "SUBMIT_MS365_EMAIL": "إنشاء حساب Microsoft 365",
+        "COMPLETE_IT_PROVISIONING": "اكتمال التجهيز المعلوماتي",
+        "SAVE_ONBOARDING_DRAFT": "حفظ ملف الموارد البشرية (مسودة)",
+        "COMPLETE_ONBOARDING_PROFILE": "اكتمال ملف الموارد البشرية",
+        "INTERVIEW_PLANNED": "جدولة مقابلة",
+        "INTERVIEW_CANCELLED": "إلغاء مقابلة",
+        "INTERVIEW_PV": "إيداع محضر المقابلة",
+        "INTERVIEW_VALIDATED": "مصادقة الموارد البشرية على المقابلة",
+        "FINANCE_SUBMITTED": "إرسال للمصادقة المالية",
+        "FINANCE_DECIDED": "قرار مالي"
+      },
+      "FIELDS": {
+        "status": "الحالة",
+        "email": "عنوان Microsoft 365",
+        "cv": "السيرة الذاتية",
+        "round": "الجولة",
+        "proposedSalary": "الراتب المقترح",
+        "counterSalary": "العرض المضاد",
+        "proposedBy": "اقترحه",
+        "interviewType": "نوع المقابلة",
+        "sequence": "رقم",
+        "scheduledAt": "الموعد",
+        "opinion": "الرأي",
+        "result": "النتيجة",
+        "recruitmentDemandId": "طلب التوظيف",
+        "employmentTypeId": "نوع التوظيف",
+        "reason": "السبب",
+        "firstName": "الاسم",
+        "lastName": "اللقب",
+        "hireDate": "تاريخ التوظيف",
+        "contractType": "نوع العقد",
+        "contractEndDate": "نهاية العقد",
+        "probationEndDate": "نهاية فترة التجربة",
+        "isOnProbation": "في فترة التجربة",
+        "grade": "الرتبة",
+        "discipline": "الاختصاص",
+        "nogLevel": "مستوى NOG",
+        "noticePeriodDays": "مهلة الإشعار (أيام)",
+        "agreedNetSalary": "الراتب الصافي المتفق عليه",
+        "contractDocumentName": "العقد الموقع",
+        "regimeStartDate": "بداية نظام العمل",
+        "cnssNumber": "رقم الضمان الاجتماعي",
+        "cnssAffiliationDate": "تاريخ الانخراط في الضمان",
+        "maritalStatus": "الحالة العائلية",
+        "numberOfChildren": "عدد الأطفال",
+        "dateOfBirth": "تاريخ الميلاد",
+        "gender": "الجنس",
+        "nationality": "الجنسية",
+        "nationalId": "رقم بطاقة التعريف",
+        "passportNumber": "رقم جواز السفر",
+        "personalAddress": "العنوان الشخصي",
+        "bankName": "البنك",
+        "bankAccountNumber": "رقم الحساب",
+        "rib": "RIB",
+        "iban": "IBAN",
+        "socialSecurityNumber": "رقم الضمان الاجتماعي",
+        "taxId": "المعرف الجبائي",
+        "emergencyContactName": "جهة الاتصال في الطوارئ",
+        "emergencyContactRelation": "صلة القرابة",
+        "emergencyContactPhone": "هاتف الطوارئ",
+        "emailPersonal": "البريد الشخصي",
+        "phone": "الهاتف",
+        "appliedPosition": "المنصب المطلوب",
+        "department": "القسم",
+        "employmentType": "نوع التوظيف",
+        "recruitmentDemand": "طلب التوظيف",
+        "expectedStartDate": "تاريخ البدء المرغوب",
+        "experienceYears": "سنوات الخبرة",
+        "location": "الموقع",
+        "salaireNetCandidat": "الراتب الصافي المطلوب",
+        "notes": "ملاحظات"
+      },
+      "VALUES": {
+        "PENDING": "قيد الانتظار",
+        "ACCEPTED": "مقبول",
+        "REJECTED": "مرفوض",
+        "OFFER_SENT": "تم إرسال العرض",
+        "IT_IN_PROGRESS": "التجهيز جارٍ",
+        "EMAIL_RECEIVED": "تم استلام البريد",
+        "HR_IN_PROGRESS": "ملف الموارد البشرية جارٍ",
+        "HIRED": "تم التوظيف",
+        "ARCHIVED": "مؤرشف",
+        "DRAFT": "مسودة",
+        "OFFER_DRAFT": "العرض قيد الإعداد",
+        "IT_PENDING": "التجهيز في الانتظار",
+        "IT_IN_PROGRESS_IT": "التجهيز جارٍ",
+        "IT_EMAIL_CREATED": "تم إنشاء البريد",
+        "IT_COMPLETED": "اكتمل التجهيز",
+        "DRAFT_SAVED": "تم حفظ المسودة",
+        "PROFILE_CREATED": "تم إنشاء الملف",
+        "PLANNED": "مجدول",
+        "CANCELLED": "ملغى",
+        "VALIDATED": "مصادق عليه",
+        "PV_FILED": "تم إيداع المحضر",
+        "FINANCE_PENDING": "في انتظار المصادقة",
+        "FINANCE_APPROVED": "موافق عليه",
+        "FINANCE_REJECTED": "مرفوض",
+        "RH": "الموارد البشرية",
+        "DAF": "المالية",
+        "CANDIDATE": "المترشح",
+        "FAVORABLE": "إيجابي",
+        "DEFAVORABLE": "سلبي",
+        "PASS": "ناجح",
+        "FAIL": "راسب",
+        "RESERVED": "متحفظ",
+        "UNFAVORABLE": "سلبي"
+      }
+    }
+  },
+  "CANDIDATES": {
+    "ACTIVITY": {
+      "BUTTON": "النشاط",
+      "TITLE": "نشاط الترشح"
+    }
+  },
+  "CDI_CONVERSION": {
+    "ACTIVITY": {
+      "BUTTON": "النشاط",
+      "SEARCH": "ابحث في النشاط…",
+      "EMPTY": "لا توجد أي عملية مسجلة.",
+      "ERROR": "تعذر تحميل النشاط.",
+      "TITLE": "نشاط الطلب",
+      "CATEGORIES": {
+        "DEMANDE": "الطلب",
+        "DECISION": "القرار",
+        "CONTRAT": "عقد غير محدد المدة"
+      },
+      "FIELDS": {
+        "netSalary": "الراتب الصافي",
+        "startDate": "تاريخ البدء"
+      },
+      "EVENTS": {
+        "SUBMIT": "Demande déposée",
+        "APPROVE": "Validée",
+        "REJECT": "Refusée",
+        "ESCALATE": "Escaladée",
+        "CANCEL": "Annulée",
+        "CONVERT": "Contrat CDI établi"
+      }
+    }
+  },
+  "REQUESTS": {
+    "ACTIVITY": {
+      "BUTTON": "النشاط",
+      "SEARCH": "ابحث في النشاط…",
+      "EMPTY": "لا توجد أي عملية مسجلة.",
+      "ERROR": "تعذر تحميل النشاط.",
+      "TITLE": "نشاط الطلب",
+      "CATEGORIES": {
+        "DEMANDE": "الطلب",
+        "VALIDATION": "المصادقة",
+        "TRAITEMENT": "المعالجة",
+        "DOCUMENT": "الوثيقة"
+      },
+      "EVENTS": {
+        "SUBMIT_REQUEST": "إيداع الطلب",
+        "PROCESS_REQUEST_APPROVED": "قبول الطلب",
+        "PROCESS_REQUEST_REJECTED": "رفض الطلب",
+        "PROCESS_REQUEST_RESOLVED": "معالجة الطلب",
+        "PROCESS_REQUEST_IN_EXECUTION": "الطلب قيد التنفيذ",
+        "CANCEL_REQUEST": "إلغاء الطلب",
+        "APPROVAL_APPROVED": "تمت المصادقة",
+        "APPROVAL_REJECTED": "رُفضت المصادقة",
+        "APPROVAL_RETURNED": "أُعيد الطلب لاستكماله",
+        "DOCUMENT_GENERATED": "إنشاء وثيقة"
+      },
+      "FIELDS": {
+        "requestType": "نوع الطلب",
+        "channel": "القناة",
+        "status": "الحالة",
+        "level": "المستوى",
+        "documentType": "الوثيقة"
+      },
+      "VALUES": {
+        "WEB": "الويب",
+        "MOBILE": "الهاتف",
+        "L1": "المستوى 1",
+        "L2": "المستوى 2"
+      }
+    }
+  },
+  "IT_PROVISIONING": {
+    "ACTIVITY": {
+      "BUTTON": "النشاط",
+      "SEARCH": "ابحث في النشاط…",
+      "EMPTY": "لا توجد أي عملية مسجلة.",
+      "ERROR": "تعذر تحميل النشاط.",
+      "TITLE": "نشاط التجهيز",
+      "CATEGORIES": {
+        "SUIVI": "المتابعة",
+        "MATERIEL": "المعدات",
+        "LICENCES": "التراخيص",
+        "COMPTES": "الحسابات",
+        "NOTES": "ملاحظات"
+      },
+      "EVENTS": {
+        "PROVISIONING_OPENED": "فتح ملف التجهيز",
+        "UPDATE_IT_PROVISIONING": "تحديث التجهيز",
+        "SUBMIT_MS365_EMAIL": "إنشاء حساب Microsoft 365",
+        "COMPLETE_IT_PROVISIONING": "اكتمال التجهيز"
+      },
+      "FIELDS": {
+        "status": "الحالة",
+        "email": "عنوان Microsoft 365",
+        "licenseOffice365": "ترخيص Office 365",
+        "licenseAutocad": "ترخيص AutoCAD",
+        "licenseRevit": "ترخيص Revit",
+        "licenseAutodesk": "ترخيص Autodesk",
+        "licenseKaspersky": "ترخيص Kaspersky",
+        "licenseOther": "ترخيص آخر",
+        "adAccountCreated": "إنشاء حساب AD",
+        "adProfileType": "ملف AD",
+        "notes": "ملاحظات",
+        "asset": {
+          "LAPTOP": "حاسوب محمول",
+          "MOUSE": "فأرة",
+          "KEYBOARD": "لوحة مفاتيح",
+          "SCREEN": "شاشة",
+          "HEADSET": "سماعة",
+          "DOCKING_STATION": "محطة توصيل"
+        }
+      },
+      "VALUES": {
+        "PENDING": "En attente",
+        "IN_PROGRESS": "En cours",
+        "EMAIL_CREATED": "Email créé",
+        "COMPLETED": "Complété"
+      }
+    }
+  },
+  "CONGES": {
+    "TYPES": {
+      "ACTIVITY": {
+        "BUTTON": "النشاط",
+        "SEARCH": "ابحث في النشاط…",
+        "EMPTY": "لا توجد أي عملية مسجلة.",
+        "ERROR": "تعذر تحميل النشاط.",
+        "TITLE": "نشاط أنواع الغياب",
+        "CATEGORIES": {
+          "CREATION": "إنشاء",
+          "MODIFICATION": "تعديل",
+          "STATUT": "تفعيل",
+          "SUPPRESSION": "سحب"
+        },
+        "EVENTS": {
+          "CREATE_ABSENCE_TYPE": "إنشاء نوع",
+          "UPDATE_ABSENCE_TYPE": "تعديل نوع",
+          "ACTIVATE_ABSENCE_TYPE": "تفعيل نوع",
+          "DEACTIVATE_ABSENCE_TYPE": "تعطيل نوع",
+          "RETIRE_ABSENCE_TYPE": "سحب نوع"
+        },
+        "FIELDS": {
+          "code": "الرمز",
+          "labelFr": "التسمية (FR)",
+          "labelEn": "التسمية (EN)",
+          "active": "مفعل",
+          "tracksBalance": "يخصم من رصيد",
+          "balanceField": "الرصيد المستعمل",
+          "includedInHrStats": "محتسب في الإحصائيات",
+          "requiresJustification": "وثيقة مبررة إجبارية",
+          "maxDays": "المدة القصوى (أيام)",
+          "advanceNoticeDays": "الإشعار المسبق (أيام)",
+          "leaveGapDays": "المدة بين طلبين (أيام)",
+          "description": "الوصف",
+          "displayOrder": "ترتيب العرض",
+          "allowedGender": "مخصص للجنس",
+          "managerCanView": "مرئي للمسؤول",
+          "approverResolutionStrategy": "قاعدة المصادقة",
+          "approverRoles": "أدوار المصادقة",
+          "deleted": "مسحوب"
+        },
+        "VALUES": {
+          "CONGE": "عطلة",
+          "MALADIE": "مرض",
+          "TELETRAVAIL": "عمل عن بعد",
+          "MALE": "ذكر",
+          "FEMALE": "أنثى"
+        }
+      }
+    },
+    "SETTLE": {}
   }
 }

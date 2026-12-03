@@ -6,7 +6,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { PageGuideComponent } from '../../shared/guide/page-guide.component';
 import { GuideStep } from '../../shared/guide/page-guide.types';
 import {
-  ButtonComponent, MetricCardComponent, ModalService, PageComponent, PageHeaderComponent,
+  MetricCardComponent, ModalService, PageComponent, PageHeaderComponent,
   PaginationComponent, SearchToolbarComponent,
 } from '@khalilrebhiitec/daf360';
 
@@ -18,6 +18,7 @@ import { saveBlob } from '../../shared/utils/file-download.utils';
 import { CongeRowAction, CongesTableSectionComponent } from './sections/conges-table-section.component';
 import { CongesCardsSectionComponent } from './sections/conges-cards-section.component';
 import { CongeDetailComponent } from './sections/conge-detail.component';
+import { ExcelExportButtonComponent } from '../../shared/excel-export-button.component';
 
 /** Which history this page is showing. The two differ only in scope and permission. */
 export type HistoryScope = 'team' | 'global';
@@ -61,10 +62,10 @@ const GUIDE_STEPS_GLOBAL: GuideStep[] = [
   selector: 'app-conge-history',
   standalone: true,
   imports: [
-    PageComponent, PageHeaderComponent, ButtonComponent, MetricCardComponent, SearchToolbarComponent,
+    PageComponent, PageHeaderComponent, MetricCardComponent, SearchToolbarComponent,
     PaginationComponent, CongesTableSectionComponent, CongesCardsSectionComponent,
     CongeDetailComponent, TranslatePipe,
-    PageGuideComponent,
+    PageGuideComponent, ExcelExportButtonComponent,
   ],
   template: `
     <daf-page [loading]="firstLoad()" [kpis]="4">
@@ -73,15 +74,6 @@ const GUIDE_STEPS_GLOBAL: GuideStep[] = [
       <daf-page-header
         [title]="(scope === 'global' ? 'CONGES.HISTORY.TITLE_GLOBAL' : 'CONGES.HISTORY.TITLE_TEAM') | translate"
         [subtitle]="(scope === 'global' ? 'CONGES.HISTORY.SUB_GLOBAL' : 'CONGES.HISTORY.SUB_TEAM') | translate">
-        <!-- Country-wide view only: the export replaces the timesheet's, same filters as the list. -->
-        @if (scope === 'global') {
-          <ng-container pageActions>
-            <daf-button
-              [options]="{ variant: 'secondary', iconStart: 'download',
-                           label: ('COMMON.exportExcel' | translate), disabled: exporting() }"
-              (onClick)="exportExcel()" />
-          </ng-container>
-        }
       </daf-page-header>
 
       <!-- Counted over the whole scope by its own endpoint, never over the current page. -->
@@ -113,7 +105,16 @@ const GUIDE_STEPS_GLOBAL: GuideStep[] = [
         [views]="viewOptions()"
         [view]="viewMode()"
         (viewChange)="setView($event)"
-        [table]="tableSection()?.table() ?? null" />
+        [table]="tableSection()?.table() ?? null">
+        <!-- Country-wide view only, projected just left of « Filtres »: the export replaces
+             the timesheet's, same filters as the list. -->
+        @if (scope === 'global') {
+          <app-excel-export-button
+            [title]="'COMMON.exportExcel' | translate"
+            [loading]="exporting()"
+            (pressed)="exportExcel()" />
+        }
+      </daf-search-toolbar>
       </div>
 
       @if (error()) {

@@ -17,6 +17,13 @@ export class NotificationRoutingService {
   private readonly http = inject(HttpClient);
   private readonly base = `${environment.hrApiUrl}/api/hr/admin`;
 
+  /** « Activité » des réglages ; avec un événement, seulement le sien. */
+  activity(eventTypeId?: number | null): Observable<import('../../../shared/history/history-table.component').HistoryEntry[]> {
+    const q = eventTypeId != null ? `?eventTypeId=${eventTypeId}` : '';
+    return this.http.get<import('../../../shared/history/history-table.component').HistoryEntry[]>(
+      `${this.base}/notification-activity${q}`);
+  }
+
   getEventTypes(): Observable<NotificationEventTypeWithRule[]> {
     return this.http.get<NotificationEventTypeWithRule[]>(
       `${this.base}/notification-event-types`

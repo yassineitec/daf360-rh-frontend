@@ -5,7 +5,15 @@ import { ButtonComponent, DrawerComponent, StatusBadgeComponent } from '@khalilr
 
 import { SectionCardComponent } from '../../shared/detail/section-card.component';
 import { ProfileFieldComponent } from '../../shared/detail/profile-field.component';
-import { TimelineComponent, TimelineItem } from '../../shared/detail/timeline.component';
+import { EMPTY, Observable } from 'rxjs';
+import type { BadgeVariant } from '@khalilrebhiitec/daf360';
+import { HistoryEntry, HistoryTableComponent } from '../../shared/history/history-table.component';
+
+/** Étape → domaine du fil. */
+const STEP_AREA: Record<string, string> = {
+  SUBMIT: 'DEMANDE', CANCEL: 'DEMANDE', ESCALATE: 'DECISION', APPROVE: 'DECISION', REJECT: 'DECISION', CONVERT: 'CONTRAT',
+};
+const STEP_BADGE: Record<string, BadgeVariant> = { DEMANDE: 'primary', DECISION: 'warning', CONTRAT: 'success' };
 import { errorMessage, formatAmount, localeDate, localeDateTime, localeOf } from '../missions/mission-display';
 import { CdiConversion, CdiDecisionAction } from './cdi-conversion.model';
 import { CdiConversionService } from './cdi-conversion.service';
@@ -26,7 +34,7 @@ export type CdiDrawerAction = CdiDecisionAction | 'CANCEL';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     DrawerComponent, StatusBadgeComponent, ButtonComponent, SectionCardComponent,
-    ProfileFieldComponent, TimelineComponent, RouterLink, TranslatePipe,
+    ProfileFieldComponent, HistoryTableComponent, RouterLink, TranslatePipe,
   ],
   template: `
     <daf-drawer
@@ -114,8 +122,17 @@ export type CdiDrawerAction = CdiDecisionAction | 'CANCEL';
           </rh-section-card>
         }
 
-        <rh-section-card [title]="'CDI_CONVERSION.DETAIL.HISTORY' | translate" icon="history">
-          <rh-timeline [items]="timeline()" />
+        <rh-section-card [title]="'CDI_CONVERSION.ACTIVITY.TITLE' | translate" icon="history">
+          @if (nextKey(); as next) {
+            <div class="mb-3 flex items-center gap-2 rounded-xl bg-surface-container px-3 py-2 text-body-sm text-on-surface-variant">
+              <span class="material-symbols-outlined text-[18px]">hourglass_top</span>{{ next | translate }}
+            </div>
+          }
+          <rh-history-table mode="feed" [showExport]="false"
+            [i18n]="'CDI_CONVERSION.ACTIVITY'"
+            [entries]="feed()"
+            [categoryBadges]="stepBadges" [categoryOrder]="stepOrder"
+            [exporter]="noExport" exportFileName="" />
         </rh-section-card>
       }
     </daf-drawer>
@@ -209,30 +226,41 @@ export class CdiConversionDetailDrawerComponent {
     return rows;
   });
 
-  protected readonly timeline = computed<TimelineItem[]>(() => {
+  protected readonly stepBadges = STEP_BADGE;
+  protected readonly stepOrder  = ['DEMANDE', 'DECISION', 'CONTRAT'];
+  protected readonly noExport = (): Observable<Blob> => EMPTY;
+
+  /** Les étapes de la demande au format du fil : qui, quand, salaire / date retenus, commentaire. */
+  protected readonly feed = computed<HistoryEntry[]>(() => {
     this.translate.currentLang();
     const r = this.request();
     if (!r) return [];
-    const t = (k: string) => this.translate.instant(k);
-    const items: TimelineItem[] = r.steps.map(s => {
-      const extra: string[] = [];
-      if (s.netSalary != null && s.action !== 'CONVERT') extra.push(this.amount(s.netSalary));
-      if (s.startDate) extra.push(this.date(s.startDate));
-      if (s.comment) extra.push(s.comment);
+    return r.steps.map(s => {
+      const changes: HistoryEntry['changes'] = [];
+      if (s.netSalary != null) changes.push({ field: 'netSalary', before: null, after: this.amount(s.netSalary) });
+      if (s.startDate) changes.push({ field: 'startDate', before: null, after: s.startDate });
       return {
-        title: t('CDI_CONVERSION.STEP.' + s.action),
-        meta: [s.actorName ?? '—', ...extra].join(' · '),
-        date: localeDateTime(s.createdAt, this.locale()),
-        state: 'done' as const,
+        id: `S-${s.id}`,
+        category: STEP_AREA[s.action] ?? 'DEMANDE',
+        eventType: s.action,
+        performedAt: s.createdAt,
+        userId: s.actorUserId,
+        userName: s.actorName,
+        reference: null,
+        comment: s.comment,
+        changes,
       };
     });
-    // What is still expected, as the last, pending milestone.
-    const next = r.status === 'SUBMITTED' ? 'CDI_CONVERSION.NEXT.VALIDATION'
+  });
+
+  /** Ce qui est encore attendu, en bandeau au-dessus du fil. */
+  protected readonly nextKey = computed<string | null>(() => {
+    const r = this.request();
+    if (!r) return null;
+    return r.status === 'SUBMITTED' ? 'CDI_CONVERSION.NEXT.VALIDATION'
       : r.status === 'ESCALATED' ? 'CDI_CONVERSION.NEXT.ARBITRATION'
       : r.status === 'APPROVED' && r.convertedContractId == null ? 'CDI_CONVERSION.NEXT.CONVERSION'
       : null;
-    if (next) items.push({ title: t(next), state: 'pending', icon: 'hourglass_top' });
-    return items;
   });
 
   protected onOpenChange(open: boolean): void {

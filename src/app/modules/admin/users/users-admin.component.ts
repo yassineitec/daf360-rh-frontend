@@ -236,7 +236,9 @@ const PAGE_SIZE_OPTIONS = [10, 20, 50, 100];
           }
         </div>
       } @else {
-        <daf-data-table data-guide="users-table" [columns]="columns()" [rows]="tableRows()" [config]="config()">
+        <daf-data-table data-guide="users-table" [columns]="columns()" [rows]="tableRows()" [config]="config()"
+          (sortChange)="onSortChange($event.key, $event.dir)"
+          (resetClick)="onSortChange('', null)">
 
           <ng-template dafCell="identity" let-row>
             <div class="flex items-center gap-2.5">
@@ -546,9 +548,43 @@ export class UsersAdminComponent implements OnInit {
 
   readonly totalPages = computed(() => Math.ceil(this.filtered().length / this.pageSize()));
 
+  /**
+   * Tri d'en-tête, appliqué à TOUTE la liste filtrée avant la pagination. Le tableau est en
+   * `manualSort` : la lib ne triait que les lignes de la page affichée.
+   */
+  readonly listSort = signal<{ key: string; dir: 'asc' | 'desc' } | null>(null);
+
+  /** Valeur de tri de chaque colonne triable — mêmes règles que les anciens `sortAccessor`. */
+  private readonly sortValue: Record<string, (u: AdminUserRow) => string | number> = {
+    identity:         u => String(u.fullName ?? '').toLowerCase(),
+    roleLabel:        u => (this.userRoleName(u) ?? '').toLowerCase(),
+    paysLabel:        u => (u.paysLabel ?? '').toLowerCase(),
+    // `-1` et non `0` : un solde non renseigné ne se mélange pas à ceux qui n'ont plus de jours.
+    soldeConge:       u => u.soldeConge ?? -1,
+    soldeMaladie:     u => u.soldeMaladie ?? -1,
+    soldeTeletravail: u => u.soldeTeletravail ?? -1,
+    lastLogin:        u => u.lastLoginAt ?? '',
+  };
+
+  readonly sorted = computed<AdminUserRow[]>(() => {
+    const sort = this.listSort();
+    const value = sort && this.sortValue[sort.key];
+    if (!sort || !value) return this.filtered();
+    const sign = sort.dir === 'asc' ? 1 : -1;
+    return [...this.filtered()].sort((a, b) => {
+      const va = value(a), vb = value(b);
+      return (va < vb ? -1 : va > vb ? 1 : 0) * sign;
+    });
+  });
+
+  protected onSortChange(key: string, dir: string | null): void {
+    this.listSort.set(key && (dir === 'asc' || dir === 'desc') ? { key, dir } : null);
+    this.currentPage.set(0);
+  }
+
   readonly paged = computed<AdminUserRow[]>(() => {
     const start = this.currentPage() * this.pageSize();
-    return this.filtered().slice(start, start + this.pageSize());
+    return this.sorted().slice(start, start + this.pageSize());
   });
 
   readonly columns = computed<TableColumn[]>(() => { this.translate.currentLang(); return [
@@ -605,8 +641,9 @@ export class UsersAdminComponent implements OnInit {
       resizableRows: true,
       columnPicker: true,
       columnPickerLabel: this.t('ADMIN.users.table.columnPicker'),
-      // Sorting is client-side here (the whole register is loaded), so the lib's own reset
-      // is enough — no `resetClick` handler needed.
+      // Le registre entier est chargé, mais affiché page par page : le tri est fait par la
+      // page sur toute la liste filtrée (`sorted`), la lib n'affiche que la flèche.
+      manualSort: true,
       showReset: true,
       resetLabel: this.t('ADMIN.users.table.reset'),
       sortLabel: this.t('ADMIN.users.table.sortBy'),

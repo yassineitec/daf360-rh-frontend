@@ -37,6 +37,7 @@
             [pills]="identityPills()"
             [canTransition]="canTransition()"
             [canStartOffboarding]="canStartOffboarding()"
+            [canViewActivity]="canViewSensitive()"
             [genderOptions]="genderOptions()"
             [maritalStatusOptions]="maritalStatusOptions()"
             [nationalityOptions]="nationalityOptions()"
@@ -44,6 +45,7 @@
             (photoChange)="onPhotoChange($event)"
             (changeStatus)="openTransitionModal()"
             (startOffboarding)="openOffboardingModal()"
+            (openActivity)="activityLogOpen.set(true)"
             (toggleEdit)="toggleEdit()"
             (patch)="patch($event)" />
         </div>
@@ -197,6 +199,14 @@
   }
 
 </daf-page>
+
+<!-- ══ Panneau « Activité » du dossier. À la racine (position: fixed) ; `@if` : rechargé
+     à chaque ouverture. ══ -->
+<daf-drawer [(open)]="activityLogOpen" [config]="activityLogConfig()">
+  @if (activityLogOpen()) {
+    <rh-profile-history-section mode="feed" [profileId]="profileId" [version]="profile()?.updatedAt ?? null" />
+  }
+</daf-drawer>
 
 <!-- Guided tour, started from the help center: one step per visible tab, each switching
      to its tab (tabChange) before highlighting the panel. -->

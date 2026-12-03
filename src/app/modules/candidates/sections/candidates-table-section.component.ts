@@ -6,6 +6,10 @@ import {
 
 import { CandidateListItem } from '../candidate.model';
 import { candidateAvatar, candidateInitials, formatDate } from '../candidate-display';
+import { LifecycleCard } from '../lifecycle-board.model';
+
+/** Icônes des lignes « méta » de la carte candidat (candidateCard) : entretien vs demande. */
+const INTERVIEW_ICONS = new Set(['event', 'event_busy']);
 
 /** Table column → Candidate entity field, for the server-side sort. `status` sorts on the
  *  stored enum name (alphabetical), not the translated label or the pipeline order. */
@@ -83,6 +87,12 @@ export class CandidatesTableSectionComponent {
    * retour de la vue Kanban : sans lui, la liste restait triée mais aucune colonne ne le montrait.
    */
   readonly sort            = input<string | null>(null);
+  /**
+   * Les cartes candidat du tableau de bord (/rh/recrutement), par id de candidat. Donné,
+   * il ajoute les colonnes de la carte : étape, avancement, prochain entretien, demande,
+   * étapes validées. Null ailleurs (/rh/candidates/list), où ces colonnes n'existent pas.
+   */
+  readonly cards           = input<Map<number, LifecycleCard> | null>(null);
 
   /** The trailing view action — always means "open this candidate". */
   readonly open = output<number>();
@@ -111,11 +121,24 @@ export class CandidatesTableSectionComponent {
         : []),
       { key: 'status',            label: t('CANDIDATES.LIST.COL_STATUS'), type: 'badge', sortable },
       { key: 'expectedStartDate', label: t('CANDIDATES.LIST.COL_START_DATE'), sortable },
+      // Ce que montre la carte candidat du tableau de bord. Pas de tri serveur : ces valeurs
+      // viennent du flux du kanban, pas de l'entité Candidate.
+      ...(this.cards()
+        ? [
+            { key: 'step',          label: t('CANDIDATES.LIST.COL_STEP') },
+            { key: 'stepDetail',    label: t('CANDIDATES.LIST.COL_STEP_DETAIL') },
+            { key: 'nextInterview', label: t('CANDIDATES.LIST.COL_NEXT_INTERVIEW') },
+            { key: 'demand',        label: t('CANDIDATES.LIST.COL_DEMAND') },
+            { key: 'doneSteps',     label: t('CANDIDATES.LIST.COL_DONE_STEPS') },
+          ] as TableColumn[]
+        : []),
     ];
   });
 
   protected readonly rows = computed<TableRow[]>(() =>
     this.candidates().map(c => ({
+      // Hors du recrutement en cours (embauché, onboarding…), le candidat n'a pas de carte : « — ».
+      ...this.cardCells(this.cards()?.get(c.id)),
       candidat: {
         name:     `${c.firstName} ${c.lastName}`,
         initials: candidateInitials(c.firstName, c.lastName),
@@ -186,6 +209,20 @@ export class CandidatesTableSectionComponent {
     if (!this.tools()) return;
     const field = SERVER_SORT_FIELD[key];
     this.sortChange.emit(field && dir ? `${field},${dir}` : null);
+  }
+
+  /** Les valeurs de la carte candidat, une par colonne. */
+  private cardCells(card: LifecycleCard | undefined): Record<string, string> {
+    if (!card) return { step: '—', stepDetail: '—', nextInterview: '—', demand: '—', doneSteps: '—' };
+    const interview = card.meta.find(m => INTERVIEW_ICONS.has(m.icon));
+    const demand    = card.meta.find(m => !INTERVIEW_ICONS.has(m.icon));
+    return {
+      step:          card.stepLabel,
+      stepDetail:    card.stepDetail ?? '—',
+      nextInterview: interview?.text ?? '—',
+      demand:        demand?.text ?? '—',
+      doneSteps:     card.doneSteps.length ? card.doneSteps.join(' · ') : '—',
+    };
   }
 
   /** Status badges carry a dot everywhere in the app (§6b). */

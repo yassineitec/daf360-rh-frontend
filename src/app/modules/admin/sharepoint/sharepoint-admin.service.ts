@@ -264,4 +264,9 @@ export class SharePointAdminService {
         .set('force', force),
     });
   }
+
+  /** « Activité » des réglages SharePoint : chemins et types de document. */
+  activity(): Observable<import('../../../shared/history/history-table.component').HistoryEntry[]> {
+    return this.http.get<import('../../../shared/history/history-table.component').HistoryEntry[]>(`${this.base}/activity`);
+  }
 }

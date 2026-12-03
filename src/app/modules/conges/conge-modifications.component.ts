@@ -18,6 +18,7 @@ import {
   CongeModificationCounts, CongeModificationPage, CongeModificationRow,
 } from './models/conge-modification.model';
 import { errorMessage } from './conge-display';
+import { RequestHistoryComponent } from '../../shared/history/request-history.component';
 
 /** Which of the two approval stages this page is working. */
 export type ModificationStage = 'manager' | 'hr';
@@ -46,7 +47,7 @@ export type ModificationStage = 'manager' | 'hr';
 @Component({
   selector: 'app-conge-modifications',
   standalone: true,
-  imports: [
+  imports: [RequestHistoryComponent, 
     PageComponent, PageHeaderComponent, MetricCardComponent, PaginationComponent,
     DataTableComponent, DafCellDirective, StatusBadgeComponent, AvatarComponent,
     FormFieldComponent, TableActionComponent, TranslatePipe, DatePipe,
@@ -220,6 +221,9 @@ export type ModificationStage = 'manager' | 'hr';
                 <p class="text-body-md whitespace-pre-line">{{ r.motifRefus }}</p>
               </div>
             }
+
+            <!-- The congé's chronology, proposals and their decisions included. -->
+            <rh-request-history kind="leave" [requestId]="r.absenceId" [etat]="r.etat" />
           </div>
         }
       </ng-template>

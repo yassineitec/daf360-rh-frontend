@@ -164,6 +164,9 @@ export class CongesTableSectionComponent {
     ];
     if (this.showFiledBy()) {
       cols.push({ key: 'createdByName', label: t('CONGES.COL.FILED_BY') });
+    } else {
+      // Même règle que la carte : « Saisi par » OU « Approbateur », jamais les deux.
+      cols.push({ key: 'responsableName', label: t('CONGES.COL.APPROVER') });
     }
     cols.push(
       { key: 'createdAt', label: t('CONGES.COL.SUBMITTED'), type: 'date',
@@ -207,6 +210,7 @@ export class CongesTableSectionComponent {
         options: { variant: stateVariant(r.etatDemande), size: 'sm', dot: true },
       } satisfies BadgeCell,
       createdByName: r.createdByName ?? '—',
+      responsableName: r.responsableName ?? '—',
       createdAt: r.createdAt,
       // A congé filed by someone other than the person it is for. Same test the server's
       // régularisation query uses, so the flag and that list can never disagree.

@@ -7,6 +7,8 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
   BreadcrumbItem,
   ButtonComponent,
+  DrawerComponent,
+  type DrawerConfig,
   FormFieldComponent,
   ModalService,
   MultiDatePickerComponent,
@@ -80,6 +82,7 @@ import { ItAssetsSectionComponent } from './detail-sections/it-assets-section.co
 import { DocumentsDrawerComponent } from './detail-sections/documents-drawer.component';
 import { RemunerationSectionComponent } from './detail-sections/remuneration-section.component';
 import { DocumentHistorySectionComponent } from './detail-sections/document-history-section.component';
+import { ProfileHistorySectionComponent } from './detail-sections/profile-history-section.component';
 import { fmtDate, fromDate, toDate } from './detail-sections/field-bridges';
 import { CdiConversionService } from '../cdi-conversions/cdi-conversion.service';
 import {
@@ -110,7 +113,10 @@ type TabId =
   // lives in daf360-payroll-service, not this service's own ProfileUpdateDto, so it is
   // self-contained like 'historique'/'materiel', not part of TAB_FIELDS/editForm below. See
   // docs/superpowers/specs/2026-09-22-employee-payroll-config-design.md.
-  | 'remuneration';
+  | 'remuneration'
+  // Every change to the profile itself (audit_log): field edits before / after with the
+  // reason, name, photo, lifecycle. Self-loading (rh-profile-history-section).
+  | 'modifications';
 
 /**
  * Departure types offered by the profile's "Démarrer l'offboarding" action.
@@ -135,6 +141,7 @@ const GUIDE_TAB_STEPS: Record<TabId, { key: string; icon: string }> = {
   documents:      { key: 'DOCUMENTS',    icon: 'folder_open' },
   remuneration:   { key: 'REMUNERATION', icon: 'payments' },
   'docs-history': { key: 'DOC_HISTORY',  icon: 'cloud' },
+  modifications:  { key: 'CHANGES',      icon: 'history' },
 };
 const guideStep = (key: string, icon: string, target?: string, tab?: string): GuideStep =>
   ({ icon, target, tab, titleKey: `PROFILES.DETAIL_GUIDE.${key}.TITLE`, textKey: `PROFILES.DETAIL_GUIDE.${key}.TEXT` });
@@ -191,6 +198,7 @@ const TAB_FIELDS: Partial<Record<TabId, (keyof ProfileUpdateDto)[]>> = {
     NewContractFormComponent, AssetAssignFormComponent, AssetReturnFormComponent,
     DocumentEditFormComponent,
     DocumentHistorySectionComponent,
+    ProfileHistorySectionComponent, DrawerComponent,
     RemunerationSectionComponent,
     CdiConversionRequestModalComponent,
     TranslatePipe,
@@ -217,6 +225,21 @@ export class ProfileDetailComponent implements OnInit {
   private notify       = inject(NotificationService);
 
   profileId = 0;
+
+  /** Panneau « Activité » : chaque modification du dossier (ex-onglet « Historique des
+   *  modifications »), ouvert depuis la carte d'identité. */
+  readonly activityLogOpen = signal(false);
+  readonly activityLogConfig = computed<DrawerConfig>(() => {
+    this.translate.currentLang();
+    return {
+      title:      this.translate.instant('PROFILES.ACTIVITY.TITLE'),
+      icon:       'history',
+      side:       'right',
+      width:      '760px',
+      closeLabel: this.translate.instant('PROFILES.ACTIVITY.BUTTON'),
+      showToggle: false,
+    };
+  });
 
   // ── Data ───────────────────────────────────────────────────────────────────
   readonly profile       = signal<EmployeeProfile | null>(null);
@@ -317,6 +340,8 @@ export class ProfileDetailComponent implements OnInit {
     // Same gate as 'bancaire': the SharePoint dossier includes the payroll tree.
     if (this.canViewSensitive()) {
       items.push({ id: 'docs-history', label: t('PROFILES.DOC_HISTORY.TAB') });
+      // L'historique des modifications n'est plus un onglet : c'est le panneau « Activité »,
+      // ouvert depuis la carte d'identité (même droit, champs confidentiels).
     }
     return items;
   });

@@ -21,6 +21,11 @@ export class ItProvisioningService {
     return this.http.get<ProvisioningListItem[]>(`${this.base}/all`, { params: pays ? { paysId: pays } : {} });
   }
 
+  /** GET /api/hr/it-provisioning/{id}/historique — « Activité » du dossier. */
+  getActivity(id: number): Observable<import('../../shared/history/history-table.component').HistoryEntry[]> {
+    return this.http.get<import('../../shared/history/history-table.component').HistoryEntry[]>(`${this.base}/${id}/historique`);
+  }
+
   /** GET /api/hr/it-provisioning/{id} */
   getProvisioning(id: number): Observable<ProvisioningDetail> {
     return this.http.get<ProvisioningDetail>(`${this.base}/${id}`);

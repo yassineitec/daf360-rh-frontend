@@ -9,11 +9,12 @@ import {
   ButtonComponent,
   StatusBadgeComponent, DataTableComponent, DafCellDirective, SortDirection,
   TableColumn, TableConfig, TableRow, PaginationComponent, ModalService, ModalRef,
-  SearchToolbarComponent,
+  SearchToolbarComponent, SearchToolbarFilterConfig, FilterField, FilterResult,
 } from '@khalilrebhiitec/daf360';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { TableSort, searchRows, sortByColumn, toTableSort } from '../../shared/table-sort.utils';
 import { rememberAdminState } from './admin-section-state';
+import { activeOptions, adminFilterConfig, filterValue, matchesBool, seedSelect } from './admin-filters';
 import { PageGuideComponent } from '../../shared/guide/page-guide.component';
 import { GuideStep } from '../../shared/guide/page-guide.types';
 
@@ -96,6 +97,9 @@ const PAGE_SIZE = 5;
         [value]="searchQuery()"
         [debounce]="200"
         (valueChange)="onSearch($event)"
+        [filterFields]="filterFields()"
+        [filterConfig]="filterConfig()"
+        (filterApply)="applyFilters($event)"
         [table]="typesTable" />
 
       <div class="table-scroll" data-guide="request-types-table">
@@ -343,18 +347,58 @@ export class RequestTypesAdminComponent implements OnChanges {
   readonly sort = signal<TableSort | null>(null);
   /** Toolbar search — filters the whole list, before sort and paging. */
   readonly searchQuery = signal('');
+  /** Filtres du panneau « Filtrer » ('' = pas de filtre) — appliqués avec la recherche, avant tri et pagination. */
+  readonly categoryFilter = signal('');
+  readonly approvalFilter = signal('');
+  readonly activeFilter   = signal('');
 
   // ── Mémoire de la section ──────────────────────────────────────────────────
   /** Recherche, tri et page gardés tant qu'on reste dans /rh/admin (voir `rememberAdminState`). */
   private readonly memory = rememberAdminState('request-types', {
     searchQuery: this.searchQuery, sort: this.sort, currentPage: this.currentPage,
+    categoryFilter: this.categoryFilter, approvalFilter: this.approvalFilter, activeFilter: this.activeFilter,
   });
+
+  readonly filterFields = computed<FilterField[]>(() => {
+    this.translate.currentLang();
+    const t = (k: string) => this.translate.instant(k);
+    // Les catégories connues, plus toute autre présente dans les données (code inconnu → lui-même).
+    const cats = [...new Set([...CATEGORIES, ...this.types().map(x => x.category).filter(Boolean)])];
+    return [
+      { name: 'category', label: t('ADMIN.catalog.requestTypes.colCategory'), type: 'select',
+        placeholder: t('ADMIN.filters.allFem'),
+        options: cats.map(c => ({ value: c, label: this.categoryLabel(c) })) },
+      { name: 'approvalLevel', label: t('ADMIN.catalog.requestTypes.colApproval'), type: 'select',
+        placeholder: t('ADMIN.filters.all'), options: this.approvalLevelOptions() },
+      { name: 'active', label: t('ADMIN.filters.status'), type: 'select',
+        placeholder: t('ADMIN.filters.all'), options: activeOptions(this.translate) },
+    ];
+  });
+
+  readonly filterConfig = computed<SearchToolbarFilterConfig>(() => {
+    this.translate.currentLang();
+    return adminFilterConfig(this.translate, {
+      category:      seedSelect(this.categoryFilter()),
+      approvalLevel: seedSelect(this.approvalFilter()),
+      active:        seedSelect(this.activeFilter()),
+    });
+  });
+
+  applyFilters(r: FilterResult): void {
+    this.categoryFilter.set(filterValue(r['category']));
+    this.approvalFilter.set(filterValue(r['approvalLevel']));
+    this.activeFilter.set(filterValue(r['active']));
+    this.currentPage.set(0);
+  }
 
   /** Searches what the cells show (the SLA as "2 j", the translated status). */
   readonly filteredTypes = computed(() => {
     this.translate.currentLang();
     const suffix = this.translate.instant('ADMIN.catalog.requestTypes.slaSuffix');
-    return searchRows(this.types(), this.searchQuery(), t => [
+    const cat = this.categoryFilter(), lvl = this.approvalFilter(), act = this.activeFilter();
+    const list = this.types().filter(t =>
+      (!cat || t.category === cat) && (!lvl || t.approvalLevel === lvl) && matchesBool(t.isActive, act));
+    return searchRows(list, this.searchQuery(), t => [
       t.typeCode, this.typeName(t), this.categoryLabel(t.category), t.approvalLevel, t.defaultSlaDays + suffix,
       this.translate.instant(t.isActive ? 'ADMIN.catalog.requestTypes.statusActive' : 'ADMIN.catalog.requestTypes.statusInactive'),
     ]);

@@ -5,6 +5,9 @@ import { catchError, forkJoin, Observable, of } from 'rxjs';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import { AdminService } from './admin.service';
+import { BodyPortalDirective } from '../../shared/body-portal.directive';
+import { ActivityFeedComponent } from '../../shared/history/activity-feed.component';
+import { DrawerComponent, type DrawerConfig } from '@khalilrebhiitec/daf360';
 import {
   OffboardingCatalogTask, Role, SaveCatalogTaskRequest,
 } from './models/admin.model';
@@ -24,9 +27,10 @@ import {
   ButtonComponent, StatusBadgeComponent, FormFieldComponent, SelectComponent, SelectOption,
   ToggleComponent, ModalService, ModalRef,
   DataTableComponent, DafCellDirective, TableColumn, TableConfig, TableRow,
-  SearchToolbarComponent,
+  SearchToolbarComponent, FilterField, FilterResult, SearchToolbarFilterConfig,
 } from '@khalilrebhiitec/daf360';
 import { searchRows } from '../../shared/table-sort.utils';
+import { activeOptions, adminFilterConfig, filterValue, matchesBool, seedSelect } from './admin-filters';
 import { roleLabel } from '../../shared/utils/admin-label.utils';
 import { rememberAdminState } from './admin-section-state';
 import { PageGuideComponent } from '../../shared/guide/page-guide.component';
@@ -50,9 +54,18 @@ const GUIDE_STEPS: GuideStep[] = [
     ButtonComponent, StatusBadgeComponent,
     FormFieldComponent, SelectComponent, ToggleComponent,
     DataTableComponent, DafCellDirective, SearchToolbarComponent, TranslatePipe, PageGuideComponent,
+    DrawerComponent, ActivityFeedComponent, BodyPortalDirective,
   ],
   template: `
     <rh-page-guide storageKey="admin-offboarding-catalog" [steps]="guideSteps" />
+
+    <!-- Panneau « Activité » du catalogue (pays + type de contrat affichés) ; rechargé à chaque ouverture. -->
+    <daf-drawer rhBodyPortal [(open)]="activityLogOpen" [config]="activityLogConfig()">
+      @if (activityLogOpen()) {
+        <rh-activity-feed [load]="loadActivity" [i18n]="'ADMIN.docs.offboarding.ACTIVITY'"
+          [categoryBadges]="activityBadges" [categoryOrder]="activityOrder" [codeFields]="['ownerRole']" />
+      }
+    </daf-drawer>
 
     <div class="cat-header">
       <h3 class="section-title">{{ 'ADMIN.docs.offboarding.title' | translate }}</h3>
@@ -113,7 +126,15 @@ const GUIDE_STEPS: GuideStep[] = [
       [value]="searchQuery()"
       [debounce]="200"
       (valueChange)="onSearch($event)"
+      [filterFields]="filterFields()"
+      [filterConfig]="filterConfig()"
+      (filterApply)="applyFilters($event)"
       [table]="catTable() ?? null">
+      <daf-button data-guide="offboarding-catalog-activity"
+        [label]="'ADMIN.docs.offboarding.ACTIVITY.BUTTON' | translate"
+        variant="secondary"
+        [options]="{ iconStart: 'history' }"
+        (onClick)="activityLogOpen.set(true)" />
       <daf-button
         [label]="'ADMIN.docs.offboarding.addTask' | translate"
         variant="teal"
@@ -271,6 +292,26 @@ export class OffboardingCatalogAdminComponent implements OnChanges {
 
   paysId = input.required<number>();
 
+  /** Panneau « Activité » du catalogue affiché (pays, type de contrat de l'onglet). */
+  readonly activityLogOpen = signal(false);
+  readonly activityLogConfig = computed<DrawerConfig>(() => {
+    this.translate.currentLang();
+    this.activityLogOpen();
+    const ct = this.filterContractType;
+    return {
+      title:      ct ? this.translate.instant('ADMIN.docs.offboarding.ACTIVITY.TYPE_TITLE', { type: this.contractTypeLabel(ct) })
+                     : this.translate.instant('ADMIN.docs.offboarding.ACTIVITY.TITLE'),
+      icon:       'history',
+      side:       'right',
+      width:      '760px',
+      closeLabel: this.translate.instant('ADMIN.docs.offboarding.ACTIVITY.BUTTON'),
+      showToggle: false,
+    };
+  });
+  readonly activityBadges = { AJOUT: 'success', MODIFICATION: 'info', STATUT: 'warning', SUPPRESSION: 'danger' } as const;
+  readonly activityOrder  = ['AJOUT', 'MODIFICATION', 'STATUT', 'SUPPRESSION'];
+  readonly loadActivity = () => this.svc.catalogActivity(this.paysId(), this.filterContractType || undefined);
+
   readonly guideSteps = GUIDE_STEPS;
 
   readonly contractTypes = signal<CatalogContractType[]>([]);
@@ -332,10 +373,41 @@ export class OffboardingCatalogAdminComponent implements OnChanges {
 
   /** Toolbar search text — narrows the selected contract type's tasks on what each row shows. */
   readonly searchQuery = signal('');
+  /** « Filtrer » panel: owner role ('' = all) and status ('true' / 'false' / '' = all). */
+  readonly roleFilter   = signal('');
+  readonly activeFilter = signal('');
 
   // ── Mémoire de la section ──────────────────────────────────────────────────
-  /** Recherche gardée tant qu'on reste dans /rh/admin (voir `rememberAdminState`). */
-  private readonly memory = rememberAdminState('offboarding-catalog', { searchQuery: this.searchQuery });
+  /** Recherche et filtres gardés tant qu'on reste dans /rh/admin (voir `rememberAdminState`). */
+  private readonly memory = rememberAdminState('offboarding-catalog', {
+    searchQuery: this.searchQuery, roleFilter: this.roleFilter, activeFilter: this.activeFilter,
+  });
+
+  /** Owner roles offered by the panel: the ones the loaded tasks use, as the table shows them. */
+  readonly filterFields = computed<FilterField[]>(() => {
+    this.translate.currentLang();
+    const t = (k: string) => this.translate.instant(k);
+    const roles = [...new Set(this.rows().map(r => r.ownerRole).filter(Boolean))]
+      .sort((a, b) => a.localeCompare(b));
+    return [
+      { name: 'role', label: t('ADMIN.docs.offboarding.colRole'), type: 'select', searchable: true,
+        placeholder: t('ADMIN.filters.all'), options: roles.map(r => ({ value: r, label: r })) },
+      { name: 'active', label: t('ADMIN.filters.status'), type: 'select',
+        placeholder: t('ADMIN.filters.all'), options: activeOptions(this.translate) },
+    ];
+  });
+
+  readonly filterConfig = computed<SearchToolbarFilterConfig>(() => {
+    this.translate.currentLang();
+    return adminFilterConfig(this.translate, {
+      role: seedSelect(this.roleFilter()), active: seedSelect(this.activeFilter()),
+    });
+  });
+
+  applyFilters(r: FilterResult): void {
+    this.roleFilter.set(filterValue(r['role']));
+    this.activeFilter.set(filterValue(r['active']));
+  }
 
   /** The table (absent while loading / when empty) — handed to the toolbar's `[table]`. */
   readonly catTable = viewChild<DataTableComponent>('catTable');
@@ -348,7 +420,10 @@ export class OffboardingCatalogAdminComponent implements OnChanges {
   readonly tableRows = computed<TableRow[]>(() => {
     this.translate.currentLang();
     const tr = (k: string) => this.translate.instant(k);
-    const visible = searchRows(this.rows(), this.searchQuery(), task => [
+    const role   = this.roleFilter();
+    const active = this.activeFilter();
+    const filtered = this.rows().filter(t => (!role || t.ownerRole === role) && matchesBool(t.isActive, active));
+    const visible = searchRows(filtered, this.searchQuery(), task => [
       task.orderIndex, task.taskLabel, task.taskCode, task.ownerRole, task.slaWorkingDays,
       task.isMandatory ? tr('ADMIN.docs.offboarding.mandatory') : null,
       task.isBlocking ? tr('ADMIN.docs.offboarding.blocking') : null,

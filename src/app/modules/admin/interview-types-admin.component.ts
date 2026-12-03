@@ -3,7 +3,9 @@ import {
   ButtonComponent, FormFieldComponent, StatusBadgeComponent, PaginationComponent,
   DataTableComponent, DafCellDirective, SortDirection, TableColumn, TableConfig, TableRow,
   ModalService, ModalRef, SearchToolbarComponent,
+  FilterField, FilterResult, SearchToolbarFilterConfig,
 } from '@khalilrebhiitec/daf360';
+import { adminFilterConfig, filterValue, seedSelect, matchesBool } from './admin-filters';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { InterviewService } from '../candidates/interview.service';
 import { InterviewType, interviewTypeLabel } from '../candidates/interview.model';
@@ -60,6 +62,9 @@ const INTERVIEW_TYPE_SORT: Record<string, (t: InterviewType) => string | number 
         [value]="searchQuery()"
         [debounce]="200"
         (valueChange)="onSearch($event)"
+        [filterFields]="filterFields()"
+        [filterConfig]="filterConfig()"
+        (filterApply)="applyFilters($event)"
         [table]="itaTable() ?? null">
         <daf-button
           [label]="'ADMIN.docs.interviews.newType' | translate"
@@ -220,12 +225,39 @@ export class InterviewTypesAdminComponent implements OnChanges {
   readonly sort = signal<TableSort | null>(null);
   /** Toolbar search text — filters the whole list, before sorting and paging. */
   readonly searchQuery = signal('');
+  /** « Filtrer » panel: 'true' / 'false' / '' (no filter). */
+  readonly activeFilter = signal('');
 
   // ── Mémoire de la section ──────────────────────────────────────────────────
-  /** Recherche, tri et page gardés tant qu'on reste dans /rh/admin (voir `rememberAdminState`). */
+  /** Recherche, filtres, tri et page gardés tant qu'on reste dans /rh/admin (voir `rememberAdminState`). */
   private readonly memory = rememberAdminState('interview-types', {
     currentPage: this.currentPage, sort: this.sort, searchQuery: this.searchQuery,
+    activeFilter: this.activeFilter,
   });
+
+  readonly filterFields = computed<FilterField[]>(() => {
+    this.translate.currentLang();
+    return [
+      {
+        name: 'active', label: this.translate.instant('ADMIN.docs.interviews.colStatus'), type: 'select',
+        placeholder: this.translate.instant('ADMIN.filters.all'),
+        options: [
+          { value: 'true',  label: this.translate.instant('ADMIN.docs.interviews.active') },
+          { value: 'false', label: this.translate.instant('ADMIN.docs.interviews.inactive') },
+        ],
+      },
+    ];
+  });
+
+  readonly filterConfig = computed<SearchToolbarFilterConfig>(() => {
+    this.translate.currentLang();
+    return adminFilterConfig(this.translate, { active: seedSelect(this.activeFilter()) });
+  });
+
+  applyFilters(r: FilterResult): void {
+    this.activeFilter.set(filterValue(r['active']));
+    this.currentPage.set(0);
+  }
 
   /** The table (absent when the list is empty) — handed to the toolbar's `[table]`. */
   readonly itaTable = viewChild<DataTableComponent>('itaTable');
@@ -239,7 +271,9 @@ export class InterviewTypesAdminComponent implements OnChanges {
 
   readonly filteredTypes = computed(() => {
     this.translate.currentLang();
-    return searchRows(this.types(), this.searchQuery(), t => [
+    const active = this.activeFilter();
+    const list = this.types().filter(t => matchesBool(t.isActive, active));
+    return searchRows(list, this.searchQuery(), t => [
       t.orderIndex, t.name, t.nameEn, t.description,
       this.translate.instant(t.isActive ? 'ADMIN.docs.interviews.active' : 'ADMIN.docs.interviews.inactive'),
     ]);

@@ -3,13 +3,18 @@ import {
   ButtonComponent, DataTableComponent, DafCellDirective, FormFieldComponent, ModalRef, ModalService,
   PaginationComponent, SearchToolbarComponent, SortDirection, StatusBadgeComponent,
   TableColumn, TableConfig, TableRow, ToggleComponent,
+  FilterField, FilterResult, SearchToolbarFilterConfig,
 } from '@khalilrebhiitec/daf360';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { DocumentTypeRow, SharePointAdminService } from '../sharepoint/sharepoint-admin.service';
 import { TableSort, searchRows, sortByColumn, toTableSort } from '../../../shared/table-sort.utils';
 import { rememberAdminState } from '../admin-section-state';
+import { adminFilterConfig, filterValue, matchesBool, seedSelect, yesNoOptions } from '../admin-filters';
 
 const PAGE_SIZE = 10;
+
+/** « Dossier » filter value for the types without a SharePoint folder (a template is never this). */
+const NO_FOLDER_FILTER = '__NONE__';
 
 /**
  * Codes the application uploads with as a fixed value. The backend refuses an upload whose type
@@ -67,6 +72,9 @@ const DOC_TYPE_SORT: Record<string, (t: DocumentTypeRow) => string | number | nu
         [value]="searchQuery()"
         [debounce]="200"
         (valueChange)="onSearch($event)"
+        [filterFields]="filterFields()"
+        [filterConfig]="filterConfig()"
+        (filterApply)="applyFilters($event)"
         [table]="dtaTable">
         <daf-button
           [label]="'ADMIN.documentTypes.add' | translate"
@@ -323,11 +331,55 @@ export class DocumentTypesAdminComponent implements OnChanges {
   readonly currentPage = signal(0);
   readonly sort        = signal<TableSort | null>(null);
   readonly searchQuery = signal('');
+  /** Filtres du panneau « Filtrer » ('' = pas de filtre) — avec la recherche, avant tri et pagination. */
+  readonly requiredFilter = signal('');
+  readonly activeFilter   = signal('');
+  readonly folderFilter   = signal('');
 
-  /** Search, sort and page kept while the user stays in /rh/admin. */
+  /** Search, filters, sort and page kept while the user stays in /rh/admin. */
   private readonly memory = rememberAdminState('document-types', {
     currentPage: this.currentPage, sort: this.sort, searchQuery: this.searchQuery,
+    requiredFilter: this.requiredFilter, activeFilter: this.activeFilter, folderFilter: this.folderFilter,
   });
+
+  readonly filterFields = computed<FilterField[]>(() => {
+    this.i18n.currentLang();
+    const t = (k: string) => this.i18n.instant(k);
+    // Les dossiers réellement configurés pour ce pays, plus « Aucun dossier ».
+    const folders = [...new Set(Object.values(this.folders()))].sort((a, b) => a.localeCompare(b));
+    return [
+      { name: 'required', label: t('ADMIN.documentTypes.colRequired'), type: 'select',
+        placeholder: t('ADMIN.filters.all'), options: yesNoOptions(this.i18n) },
+      { name: 'active', label: t('ADMIN.documentTypes.colStatus'), type: 'select',
+        placeholder: t('ADMIN.filters.all'),
+        options: [
+          { value: 'true',  label: t('ADMIN.documentTypes.active') },
+          { value: 'false', label: t('ADMIN.documentTypes.inactive') },
+        ] },
+      { name: 'folder', label: t('ADMIN.documentTypes.colFolder'), type: 'select', searchable: true,
+        placeholder: t('ADMIN.filters.all'),
+        options: [
+          { value: NO_FOLDER_FILTER, label: t('ADMIN.documentTypes.noFolder') },
+          ...folders.map(f => ({ value: f, label: f })),
+        ] },
+    ];
+  });
+
+  readonly filterConfig = computed<SearchToolbarFilterConfig>(() => {
+    this.i18n.currentLang();
+    return adminFilterConfig(this.i18n, {
+      required: seedSelect(this.requiredFilter()),
+      active:   seedSelect(this.activeFilter()),
+      folder:   seedSelect(this.folderFilter()),
+    });
+  });
+
+  applyFilters(r: FilterResult): void {
+    this.requiredFilter.set(filterValue(r['required']));
+    this.activeFilter.set(filterValue(r['active']));
+    this.folderFilter.set(filterValue(r['folder']));
+    this.currentPage.set(0);
+  }
 
   onSearch(value: string): void {
     if (value === this.searchQuery()) return;   // daf-search-toolbar re-emits on blur
@@ -342,7 +394,14 @@ export class DocumentTypesAdminComponent implements OnChanges {
 
   readonly filteredTypes = computed(() => {
     this.i18n.currentLang();
-    return searchRows(this.types(), this.searchQuery(), t => [
+    const req = this.requiredFilter(), act = this.activeFilter(), fld = this.folderFilter();
+    const folders = this.folders();
+    const list = this.types().filter(t => {
+      const folder = folders[t.code] ?? null;
+      const folderOk = !fld || (fld === NO_FOLDER_FILTER ? !folder : folder === fld);
+      return matchesBool(t.requiredForCompletion, req) && matchesBool(t.active, act) && folderOk;
+    });
+    return searchRows(list, this.searchQuery(), t => [
       t.code, t.labelFr, t.labelEn,
       this.i18n.instant(t.active ? 'ADMIN.documentTypes.active' : 'ADMIN.documentTypes.inactive'),
     ]);

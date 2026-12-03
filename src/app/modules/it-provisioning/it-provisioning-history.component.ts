@@ -40,6 +40,9 @@ type ViewMode = 'grid' | 'list';
 const SORT_VALUE: Record<string, (r: ProvisioningListItem) => string | number | null> = {
   candidat:          r => r.candidateFullName,
   ms365Email:        r => r.ms365Email || null,
+  // Ordre du workflow, comme la liste (it-provisioning-list) — sans cette entrée, cliquer
+  // sur l'en-tête Statut ne triait rien.
+  status:            r => ['PENDING', 'IN_PROGRESS', 'EMAIL_CREATED', 'COMPLETED'].indexOf(r.status),
   expectedStartDate: r => r.expectedStartDate?.slice(0, 10) || null, // ISO: string order = date order
   hwLabel:           r => r.assetsProvided ?? 0,
   licLabel:          r => licCount(r),

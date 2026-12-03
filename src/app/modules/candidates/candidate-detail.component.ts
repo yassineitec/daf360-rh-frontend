@@ -5,6 +5,8 @@ import { Observable, catchError, of } from 'rxjs';
 import {
   BreadcrumbItem,
   ButtonComponent,
+  DrawerComponent,
+  type DrawerConfig,
   PageComponent,
   PageHeaderBadge,
   PageHeaderComponent,
@@ -44,6 +46,7 @@ import {
 } from './detail-sections/candidate-next-step.component';
 import { PageGuideComponent } from '../../shared/guide/page-guide.component';
 import { GuideStep } from '../../shared/guide/page-guide.types';
+import { OnboardingActivityComponent } from '../onboarding/onboarding-activity.component';
 
 /** The recruitment path, in order — same list the rail draws. */
 const PIPELINE = [
@@ -141,6 +144,8 @@ const TAB_FIELDS: Partial<Record<TabId, (keyof UpdateCandidateRequest)[]>> = {
     RejectModalComponent,
     TranslatePipe,
     PageGuideComponent,
+    DrawerComponent,
+    OnboardingActivityComponent,
   ],
   templateUrl: './candidate-detail.component.html',
 })
@@ -187,6 +192,20 @@ export class CandidateDetailComponent implements OnInit {
   readonly editForm      = signal<UpdateCandidateRequest>({});
   readonly editSaveError = signal<string | null>(null);
   readonly saving        = signal(false);
+
+  /** Panneau « Activité » : tout le parcours de la candidature. */
+  readonly activityLogOpen = signal(false);
+  readonly activityLogConfig = computed<DrawerConfig>(() => {
+    this.translate.currentLang();
+    return {
+      title:      this.translate.instant('CANDIDATES.ACTIVITY.TITLE'),
+      icon:       'history',
+      side:       'right',
+      width:      '760px',
+      closeLabel: this.translate.instant('CANDIDATES.ACTIVITY.BUTTON'),
+      showToggle: false,
+    };
+  });
 
   // ── Permissions ────────────────────────────────────────────────────────────
   readonly canAcceptReject = computed(() => this.userStore.hasPermission('ACCEPT_REJECT_CANDIDATE'));

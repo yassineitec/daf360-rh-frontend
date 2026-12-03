@@ -2,9 +2,15 @@ import { Component, OnInit, signal, computed, inject, input } from '@angular/cor
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { forkJoin, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
-import { StatusBadgeComponent } from '@khalilrebhiitec/daf360';
+import {
+  StatusBadgeComponent, SearchToolbarComponent, SearchToolbarFilterConfig, FilterField, FilterResult,
+} from '@khalilrebhiitec/daf360';
 import { DafModalComponent } from '../../shared/daf-modal.component';
-import { AuditService } from '../../core/services/audit.service';
+import { AuditService, AuditFacets, AuditLogFilters, AUDIT_SYSTEM_ACTOR } from '../../core/services/audit.service';
+import {
+  adminFilterConfig, filterValue, filterValues, seedSelect,
+} from '../../modules/admin/admin-filters';
+import { rememberAdminState } from '../../modules/admin/admin-section-state';
 import { EmployeeService } from '../../core/services/employee.service';
 import { AuditLog } from '../../core/models/audit.model';
 import { Page } from '../../core/models/page.model';
@@ -16,7 +22,7 @@ import {
 @Component({
   selector: 'app-audit-log',
   standalone: true,
-  imports: [TranslatePipe, DafModalComponent, StatusBadgeComponent],
+  imports: [TranslatePipe, DafModalComponent, StatusBadgeComponent, SearchToolbarComponent],
   template: `
     @if (!embedded()) {
       <div class="page-header">
@@ -28,6 +34,17 @@ import {
     } @else {
       <p class="page-subtitle">{{ 'AUDIT.SUBTITLE' | translate }}</p>
     }
+
+    <!-- Same bar as the other Administration lists: server-side search and filters (the
+         log is paginated by the API, so both reload page 0). -->
+    <daf-search-toolbar class="mb-4 block"
+      [placeholder]="'AUDIT.SEARCH_PLACEHOLDER' | translate"
+      [value]="searchQuery()"
+      [debounce]="300"
+      (valueChange)="onSearch($event)"
+      [filterFields]="filterFields()"
+      [filterConfig]="filterConfig()"
+      (filterApply)="applyFilters($event)" />
 
     @if (error()) { <div class="alert alert-error">{{ error() }}</div> }
 
@@ -275,11 +292,149 @@ export class AuditLogComponent implements OnInit {
 
   constructor(private auditService: AuditService) {}
 
-  ngOnInit(): void { this.load(0); }
+  // ── Recherche et filtres (côté serveur) ───────────────────────────────────
+  readonly searchQuery   = signal('');
+  readonly domainFilter  = signal('');
+  readonly entityFilter  = signal<string[]>([]);
+  readonly sourceFilter  = signal('');
+  readonly actionFilter  = signal<string[]>([]);
+  readonly actorFilter   = signal('');
+  /** ISO `yyyy-MM-dd`, '' = open bound. */
+  readonly fromFilter    = signal('');
+  readonly toFilter      = signal('');
+
+  /** Gardés tant qu'on reste dans /rh/admin, comme les autres cartes. */
+  private readonly memory = rememberAdminState('audit', {
+    searchQuery: this.searchQuery, domainFilter: this.domainFilter, entityFilter: this.entityFilter,
+    sourceFilter: this.sourceFilter, actionFilter: this.actionFilter, actorFilter: this.actorFilter,
+    fromFilter: this.fromFilter, toFilter: this.toFilter,
+  });
+
+  private readonly facets = signal<AuditFacets>({ entityTypes: [], actors: [], eventActions: [] });
+
+  readonly filterFields = computed<FilterField[]>(() => {
+    this.translate.currentLang();
+    const t = (k: string) => this.translate.instant(k);
+    const f = this.facets();
+    const domains = [...new Set(f.entityTypes.map(e => tableDomain(e)))].sort((a, b) => a.localeCompare(b));
+    const actionLabel = (a: string) => {
+      const key = 'AUDIT.ACTION_' + a;
+      const label = this.translate.instant(key);
+      return label === key ? a : label;
+    };
+    return [
+      { name: 'period', label: t('AUDIT.FILTER_PERIOD'), type: 'daterange' },
+      {
+        name: 'domain', label: t('AUDIT.COL_DOMAIN'), type: 'select', searchable: true,
+        placeholder: t('ADMIN.filters.all'),
+        options: domains.map(d => ({ value: d, label: d })),
+      },
+      {
+        name: 'entity', label: t('AUDIT.COL_ENTITY'), type: 'multiselect', searchable: true,
+        placeholder: t('ADMIN.filters.all'),
+        options: f.entityTypes
+          .map(e => ({ value: e, label: tableLabel(e) }))
+          .sort((a, b) => a.label.localeCompare(b.label)),
+      },
+      {
+        name: 'source', label: t('AUDIT.COL_SOURCE'), type: 'select',
+        placeholder: t('ADMIN.filters.allFem'),
+        options: [
+          { value: 'EVENT_LOG', label: t('AUDIT.SOURCE_EVENT') },
+          { value: 'GENERIC',   label: t('AUDIT.SOURCE_FIELD_CHANGE') },
+        ],
+      },
+      {
+        name: 'action', label: t('AUDIT.COL_ACTION'), type: 'multiselect', searchable: true,
+        placeholder: t('ADMIN.filters.allFem'),
+        options: ['I', 'U', 'D', ...f.eventActions.filter(a => !['I', 'U', 'D'].includes(a))]
+          .map(a => ({ value: a, label: actionLabel(a) })),
+      },
+      {
+        name: 'actor', label: t('AUDIT.COL_ACTOR'), type: 'select', searchable: true,
+        placeholder: t('ADMIN.filters.all'),
+        options: [
+          { value: AUDIT_SYSTEM_ACTOR, label: t('AUDIT.ACTOR_SYSTEM') },
+          ...f.actors.map(a => ({ value: a, label: a })),
+        ],
+      },
+    ];
+  });
+
+  readonly filterConfig = computed<SearchToolbarFilterConfig>(() => {
+    this.translate.currentLang();
+    const from = this.fromFilter() ? new Date(this.fromFilter() + 'T00:00:00') : null;
+    const to   = this.toFilter()   ? new Date(this.toFilter()   + 'T00:00:00') : null;
+    return adminFilterConfig(this.translate, {
+      period: from || to ? [from, to].filter((d): d is Date => d !== null) : null,
+      domain: seedSelect(this.domainFilter()),
+      entity: this.entityFilter(),
+      source: seedSelect(this.sourceFilter()),
+      action: this.actionFilter(),
+      actor:  seedSelect(this.actorFilter()),
+    });
+  });
+
+  ngOnInit(): void {
+    this.auditService.facets().pipe(catchError(() => of(null))).subscribe(f => { if (f) this.facets.set(f); });
+    this.load(0);
+  }
+
+  onSearch(value: string): void {
+    if (value === this.searchQuery()) return;   // daf-search-toolbar re-emits on blur
+    this.searchQuery.set(value);
+    this.load(0);
+  }
+
+  applyFilters(r: FilterResult): void {
+    const period = Array.isArray(r['period']) ? (r['period'] as unknown[]) : [];
+    this.fromFilter.set(this.isoDate(period[0]));
+    this.toFilter.set(this.isoDate(period[1]));
+    this.domainFilter.set(filterValue(r['domain']));
+    this.entityFilter.set(filterValues(r['entity']));
+    this.sourceFilter.set(filterValue(r['source']));
+    this.actionFilter.set(filterValues(r['action']));
+    this.actorFilter.set(filterValue(r['actor']));
+    this.load(0);
+  }
+
+  /** A Date (or ISO string) as a local `yyyy-MM-dd`, '' when absent. */
+  private isoDate(v: unknown): string {
+    if (v == null || v === '') return '';
+    const d = v instanceof Date ? v : new Date(String(v));
+    if (isNaN(d.getTime())) return '';
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  }
+
+  /**
+   * The API filters on element (entityType), not on domain: a chosen domain becomes every
+   * element of that domain — intersected with the elements picked explicitly, if any.
+   */
+  private currentFilters(): AuditLogFilters {
+    const domain = this.domainFilter();
+    let entityTypes = this.entityFilter();
+    if (domain) {
+      const inDomain = this.facets().entityTypes.filter(e => tableDomain(e) === domain);
+      entityTypes = entityTypes.length ? entityTypes.filter(e => inDomain.includes(e)) : inDomain;
+      // Domain with no matching element (or an empty intersection): nothing can match.
+      if (!entityTypes.length) entityTypes = ['__NONE__'];
+    }
+    return {
+      q: this.searchQuery().trim() || undefined,
+      from: this.fromFilter() || undefined,
+      to: this.toFilter() || undefined,
+      source: this.sourceFilter() || undefined,
+      actor: this.actorFilter() || undefined,
+      actions: this.actionFilter(),
+      entityTypes,
+    };
+  }
 
   load(page: number): void {
     this.loading.set(true);
-    this.auditService.logs(page).subscribe({
+    this.error.set('');
+    this.auditService.logs(page, 30, this.currentFilters()).subscribe({
       next:  (p) => { this.page.set(p); this.loading.set(false); this.resolveEmployees(p.content); },
       error: (e) => { this.error.set(e.error?.message ?? this.translate.instant('AUDIT.ERROR')); this.loading.set(false); },
     });
