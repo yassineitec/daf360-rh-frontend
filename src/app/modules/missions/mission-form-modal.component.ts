@@ -20,7 +20,8 @@ import { durationDays } from './mission-display';
  * a 409 on an overlapping period leaves everything the user typed on the screen.
  *
  * The employee list comes from the page (`/eligible-employees`) rather than being fetched
- * here — it is the manager's own team, the same list the backend validates against, and
+ * here — every active employee of the planner's country scope (not the role hierarchy),
+ * the same list the backend validates against, and
  * the responsable picker reuses it plus the manager themselves.
  */
 @Component({

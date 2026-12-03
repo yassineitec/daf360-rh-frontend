@@ -116,7 +116,7 @@ export class MissionsListComponent implements OnInit {
     const pays = this.pays();
     return this.allMissions().filter(m => inHeaderPays(pays, m.paysId));
   });
-  /** L'équipe du manager, réduite aux pays cochés. */
+  /** Les collaborateurs du périmètre pays du rôle, réduits aux pays cochés. */
   readonly employees = computed(() => {
     const pays = this.pays();
     return this.allEmployees().filter(e => inHeaderPays(pays, e.paysId));
@@ -155,8 +155,8 @@ export class MissionsListComponent implements OnInit {
 
   ngOnInit(): void {
     this.load();
-    // The team, fetched once: it is the manager's own org chart and it does not change
-    // while they are on the page.
+    // The eligible employees, fetched once: everyone in the role's country scope (not the
+    // org chart below the caller); it does not change while they are on the page.
     this.svc.eligibleEmployees()
       .pipe(catchError(() => of([] as MissionEligibleEmployee[])))
       .subscribe(list => this.allEmployees.set(list));
