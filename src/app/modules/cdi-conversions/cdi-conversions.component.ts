@@ -9,7 +9,7 @@ import {
   PageComponent, PageHeaderComponent, TabItem, TableColumn, TableConfig, TableRow,
   TabsComponent, tabParam, BadgeVariant,
 } from '@khalilrebhiitec/daf360';
-import { HistoryTableComponent } from '../../shared/history/history-table.component';
+import { LifecycleHistoryTableComponent } from '../../shared/history/lifecycle-history-table.component';
 import { HistoryEntry, HistoryLabels } from '../../shared/history/history.model';
 import { employeeAvatar } from '../../shared/utils/avatar.utils';
 
@@ -48,7 +48,7 @@ const GUIDE_STEPS: GuideStep[] = [
   imports: [
     PageComponent, PageHeaderComponent, MetricCardComponent, TabsComponent, DataTableComponent,
     ButtonComponent, FormFieldComponent, DafModalComponent,
-    CdiConversionDetailDrawerComponent, CdiConversionDecisionModalComponent, HistoryTableComponent, TranslatePipe,
+    CdiConversionDetailDrawerComponent, CdiConversionDecisionModalComponent, LifecycleHistoryTableComponent, TranslatePipe,
     PageGuideComponent,
   ],
   templateUrl: './cdi-conversions.component.html',

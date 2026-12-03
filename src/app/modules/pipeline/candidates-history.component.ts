@@ -7,7 +7,7 @@ import { BadgeOptions } from '@khalilrebhiitec/daf360';
 import { CandidateService } from '../candidates/candidate.service';
 import { CandidateHistoryItem } from '../candidates/candidate.model';
 import { candidateAvatar } from '../candidates/candidate-display';
-import { HistoryTableComponent } from '../../shared/history/history-table.component';
+import { LifecycleHistoryTableComponent } from '../../shared/history/lifecycle-history-table.component';
 import { HistoryEntry, HistoryLabels } from '../../shared/history/history.model';
 
 /** Badge colour of each outcome; an unknown code is neutral. */
@@ -41,18 +41,18 @@ function toEntry(h: CandidateHistoryItem): HistoryEntry {
 /**
  * /rh/candidates/historique — « Historique » tab of the Candidats page: every action on every
  * candidature of the user's entities, with who took it. The table is the shared
- * `rh-history-table`; this tab brings the candidate labels (actions, statuses, details) it
+ * `rh-lifecycle-history-table`; this tab brings the candidate labels (actions, statuses, details) it
  * needs. The page around it — title, « Nouveau candidat », KPIs, tab strip — is
  * CandidatesPageComponent's, drawn once for every tab.
  */
 @Component({
   selector: 'rh-candidates-history',
   standalone: true,
-  imports: [HistoryTableComponent],
+  imports: [LifecycleHistoryTableComponent],
   // A tab of CandidatesPageComponent: it joins the page's own flex column.
   host: { style: 'display: contents' },
   template: `
-    <rh-history-table
+    <rh-lifecycle-history-table
       [source]="source"
       [labels]="labels"
       [avatar]="avatar"

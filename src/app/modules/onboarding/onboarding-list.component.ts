@@ -20,7 +20,7 @@ import {
   ToolbarToggleOption,
   tabParam,
 } from '@khalilrebhiitec/daf360';
-import { HistoryTableComponent } from '../../shared/history/history-table.component';
+import { LifecycleHistoryTableComponent } from '../../shared/history/lifecycle-history-table.component';
 import { HistoryEntry, HistoryLabels } from '../../shared/history/history.model';
 import { candidateAvatar } from '../candidates/candidate-display';
 
@@ -109,7 +109,7 @@ const GUIDE_STEPS: GuideStep[] = [
     PaginationComponent,
     SearchToolbarComponent,
     TabsComponent,
-    HistoryTableComponent,
+    LifecycleHistoryTableComponent,
     OnboardingCardsSectionComponent,
     OnboardingTableSectionComponent,
     PageGuideComponent,

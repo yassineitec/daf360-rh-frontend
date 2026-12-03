@@ -45,7 +45,7 @@
 
     @if (activeTab() === 'history') {
       <!-- Every step of every visible request, and who took it; a line opens the request. -->
-      <rh-history-table
+      <rh-lifecycle-history-table
         [source]="historySource"
         [labels]="historyLabels"
         [avatar]="historyAvatar"
