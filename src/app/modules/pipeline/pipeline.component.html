@@ -56,8 +56,13 @@
       [columns]="boardColumns()"
       [loading]="loading()"
       [sort]="listSort()"
+      [actioningId]="actioningId()"
       (sortChange)="listSort.set($event)"
-      (open)="onView($event)" />
+      (open)="onView($event)"
+      (sendOffer)="openOfferModal($event, 'send')"
+      (acceptOffer)="acceptOffer($event)"
+      (renegotiate)="openOfferModal($event, 'renegotiate')"
+      (refuse)="openRefuseModal($event)" />
   }
   </div>
 

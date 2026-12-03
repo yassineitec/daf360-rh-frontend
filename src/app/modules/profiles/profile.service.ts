@@ -2,6 +2,7 @@ import { inject, Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import type { HistoryEntry, HistoryExportRow } from '../../shared/history/history-table.component';
 import {
   DocumentMetadataRequest,
   DocumentTypeOption,
@@ -23,6 +24,19 @@ import {
 export class ProfileService {
   private http = inject(HttpClient);
   private base  = `${environment.hrApiUrl}/api/hr`;
+
+  // ── Historique des modifications (onglet de la fiche) ───────────────────
+
+  /** Every change to the profile: creation, field edits (before / after + reason), name, photo, lifecycle. */
+  getProfileHistory(id: number): Observable<HistoryEntry[]> {
+    return this.http.get<HistoryEntry[]>(`${this.base}/profiles/${id}/historique`);
+  }
+
+  /** Excel of the tab — the rows on screen, labels already translated. */
+  exportProfileHistory(id: number, rows: HistoryExportRow[], lang: string): Observable<Blob> {
+    return this.http.post(`${this.base}/profiles/${id}/historique/export.xlsx`, { rows },
+      { params: new HttpParams().set('lang', lang), responseType: 'blob' });
+  }
 
   // ── Profile CRUD ─────────────────────────────────────────────────────────
 

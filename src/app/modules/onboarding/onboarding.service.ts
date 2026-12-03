@@ -4,6 +4,8 @@ import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { HistoryEntry } from '../../shared/history/history.model';
 import { OnboardingListItem, OnboardingFormData, OnboardingProfileDto, CompletionResult, OnboardingKpiStats } from './onboarding.model';
+/** The « Activité » feed's line — a different shape from the « Historique » tab's HistoryEntry. */
+import type { HistoryEntry as ActivityEntry } from '../../shared/history/history-table.component';
 
 @Injectable({ providedIn: 'root' })
 export class OnboardingService {
@@ -26,6 +28,11 @@ export class OnboardingService {
     if (from) params = params.set('from', from);
     if (to)   params = params.set('to', to);
     return this.http.get<HistoryEntry[]>(`${this.base}/history`, { params });
+  }
+
+  /** « Activité » du dossier : candidature, entretiens, offre, dotation IT, dossier RH. */
+  getActivity(candidateId: number): Observable<ActivityEntry[]> {
+    return this.http.get<ActivityEntry[]>(`${this.base}/${candidateId}/historique`);
   }
 
   getOnboardingForm(candidateId: number): Observable<OnboardingFormData> {

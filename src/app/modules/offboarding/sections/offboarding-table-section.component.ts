@@ -116,14 +116,29 @@ export function sortOffboarding(
               {{ 'OFFBOARDING.LIST.STEP_OF' | translate:{ step: row['stage'].step, total: row['stage'].total } }}
             </span>
           </span>
-          @if (row['slaBreached']) {
-            <span class="material-symbols-outlined text-body-lg text-danger shrink-0"
-                  [title]="'OFFBOARDING.BADGE.SLA_BREACHED' | translate">warning</span>
-          } @else if (row['overdue']) {
-            <span class="material-symbols-outlined text-body-lg text-warning shrink-0"
-                  [title]="'OFFBOARDING.BADGE.OVERDUE' | translate">schedule</span>
-          }
         </div>
+        <!-- Écrits en toutes lettres, comme sur la carte du kanban : « Bloqué », « SLA »,
+             et le retard — l'icône seule (avec une infobulle) ne se lisait pas d'un coup d'œil. -->
+        @if (row['stage'].blocked || row['slaBreached'] || row['overdue']) {
+          <div class="mt-1 flex flex-wrap items-center gap-1.5">
+            @if (row['stage'].blocked) {
+              <span class="bg-danger/10 text-danger text-[10px] px-2 py-0.5 rounded font-semibold">
+                {{ 'OFFBOARDING.STATUS.BLOCKED' | translate }}
+              </span>
+            }
+            @if (row['slaBreached']) {
+              <span class="flex items-center gap-1 text-[11px] font-bold text-danger">
+                <span class="material-symbols-outlined text-[14px]">warning</span>
+                {{ 'OFFBOARDING.BADGE.SLA_BREACHED' | translate }}
+              </span>
+            } @else if (row['overdue']) {
+              <span class="flex items-center gap-1 text-[11px] font-bold text-warning">
+                <span class="material-symbols-outlined text-[14px]">schedule</span>
+                {{ 'OFFBOARDING.BADGE.OVERDUE' | translate }}
+              </span>
+            }
+          </div>
+        }
       </ng-template>
 
     </daf-data-table>

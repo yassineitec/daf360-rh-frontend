@@ -5,7 +5,7 @@ import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { Observable } from 'rxjs';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
-  AvatarComponent, ButtonComponent, DafCellDirective, DataTableComponent, FilterField, FilterResult,
+  AvatarComponent, DafCellDirective, DataTableComponent, FilterField, FilterResult,
   FormFieldComponent, MetricCardComponent, ModalService, ModalRef, PageComponent,
   PageHeaderComponent, PaginationComponent, SearchToolbarComponent, SearchToolbarFilterConfig,
   SortDirection, StatusBadgeComponent, TableAction, TableColumn, TableConfig, TableRow,
@@ -18,6 +18,8 @@ import {
   AutorisationCounts, AutorisationEtat, AutorisationFilter, AutorisationPage, AutorisationRow,
 } from './models/autorisation.model';
 import { errorMessage, etatVariant, formatMinutes, hhmm } from './autorisation-display';
+import { RequestHistoryComponent } from '../../shared/history/request-history.component';
+import { ExcelExportButtonComponent } from '../../shared/excel-export-button.component';
 
 /** Which queue this page is showing. */
 export type AutorisationScope = 'queue' | 'mine' | 'team' | 'global';
@@ -45,8 +47,8 @@ export type AutorisationScope = 'queue' | 'mine' | 'team' | 'global';
 @Component({
   selector: 'app-autorisation-list',
   standalone: true,
-  imports: [
-    PageComponent, PageHeaderComponent, ButtonComponent, MetricCardComponent, SearchToolbarComponent,
+  imports: [RequestHistoryComponent, ExcelExportButtonComponent,
+    PageComponent, PageHeaderComponent, MetricCardComponent, SearchToolbarComponent,
     PaginationComponent, DataTableComponent, DafCellDirective, StatusBadgeComponent,
     AvatarComponent, FormFieldComponent, TranslatePipe, DatePipe, NgTemplateOutlet,
   ],
@@ -57,15 +59,6 @@ export type AutorisationScope = 'queue' | 'mine' | 'team' | 'global';
       <daf-page-header
         [title]="titleKey() | translate"
         [subtitle]="subtitleKey() | translate">
-        <!-- Country-wide view only: the export replaces the timesheet's, same filters as the list. -->
-        @if (scope === 'global') {
-          <ng-container pageActions>
-            <daf-button
-              [options]="{ variant: 'secondary', iconStart: 'download',
-                           label: ('COMMON.exportExcel' | translate), disabled: exporting() }"
-              (onClick)="exportExcel()" />
-          </ng-container>
-        }
       </daf-page-header>
 
       <!-- Counted over the whole scope by its own endpoint, never over the current page. -->
@@ -91,7 +84,17 @@ export type AutorisationScope = 'queue' | 'mine' | 'team' | 'global';
         (valueChange)="onSearch($event)"
         [filterFields]="filterFields()"
         [filterConfig]="filterConfig()"
-        (filterApply)="applyFilters($event)" />
+        (filterApply)="applyFilters($event)"
+        [table]="autTable">
+        <!-- Country-wide view only, projected just left of « Filtres »: the export replaces
+             the timesheet's, same filters as the list. -->
+        @if (scope === 'global') {
+          <app-excel-export-button
+            [title]="'COMMON.exportExcel' | translate"
+            [loading]="exporting()"
+            (pressed)="exportExcel()" />
+        }
+      </daf-search-toolbar>
 
       @if (error()) {
         <div class="flex items-center gap-2 rounded-xl bg-danger/10 px-4 py-3 text-sm text-danger">
@@ -99,7 +102,7 @@ export type AutorisationScope = 'queue' | 'mine' | 'team' | 'global';
         </div>
       }
 
-      <daf-data-table [columns]="columns()" [rows]="tableRows()" [config]="tableConfig()"
+      <daf-data-table #autTable [columns]="columns()" [rows]="tableRows()" [config]="tableConfig()"
                       (sortChange)="onSort($event)" class="block min-w-0">
 
         <ng-template dafCell="collaborateur" let-row>
@@ -210,36 +213,9 @@ export type AutorisationScope = 'queue' | 'mine' | 'team' | 'global';
               </div>
             }
 
-            <!-- The trail: who filed it, when, and who decided. -->
-            <ul class="flex flex-col gap-1.5 text-body-sm text-on-surface-variant">
-              @if (r.createdAt) {
-                <li class="flex items-center gap-2">
-                  <span class="material-symbols-outlined text-[16px]">send</span>
-                  {{ 'AUTORISATIONS.FILED_ON' | translate }} {{ r.createdAt | date: 'dd/MM/yyyy HH:mm' }}
-                  @if (r.settled && r.createdByNom) {
-                    · {{ 'AUTORISATIONS.FILED_BY' | translate }} {{ r.createdByNom }}
-                  }
-                </li>
-              }
-              @if (r.settled) {
-                <li class="flex items-center gap-2">
-                  <span class="material-symbols-outlined text-[16px]">history_edu</span>
-                  {{ 'AUTORISATIONS.SETTLED_HINT' | translate }}
-                </li>
-              }
-              @if (r.decidedByNom) {
-                <li class="flex items-center gap-2">
-                  <span class="material-symbols-outlined text-[16px]">gavel</span>
-                  {{ 'AUTORISATIONS.DECIDED_BY' | translate }} {{ r.decidedByNom }}
-                  @if (r.dateValidation) { · {{ r.dateValidation | date: 'dd/MM/yyyy' }} }
-                </li>
-              } @else if (r.etatDemande === 'EN_ATTENTE') {
-                <li class="flex items-center gap-2">
-                  <span class="material-symbols-outlined text-[16px]">hourglass_top</span>
-                  {{ 'AUTORISATIONS.AWAITING' | translate }}
-                </li>
-              }
-            </ul>
+            <!-- Every step of the request, oldest first (RequestHistoryService): who filed it,
+                 edits, the decision and its motive, withdrawal or archive. -->
+            <rh-request-history kind="autorisations" [requestId]="r.id" [etat]="r.etatDemande" />
           </div>
         }
       </ng-template>

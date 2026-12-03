@@ -54,4 +54,10 @@ export class AbsenceTypesService {
   roles(): Observable<RoleOption[]> {
     return this.http.get<RoleOption[]>(`${environment.hrApiUrl}/api/hr/admin/roles`);
   }
+
+  /** « Activité » du catalogue : créations, modifications, activations, retraits. */
+  activity(): Observable<import('../../shared/history/history-table.component').HistoryEntry[]> {
+    return this.http.get<import('../../shared/history/history-table.component').HistoryEntry[]>(
+      `${environment.hrApiUrl}/api/hr/leave/admin/types/activity`);
+  }
 }

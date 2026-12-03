@@ -10,6 +10,7 @@ import {
 import { DafModalComponent } from '../../shared/daf-modal.component';
 import { AUDIT_SYSTEM_ACTOR, AuditFacets, AuditLogQuery, AuditService } from '../../core/services/audit.service';
 import { EmployeeService } from '../../core/services/employee.service';
+import { rememberAdminState } from '../../modules/admin/admin-section-state';
 import { AuditLog } from '../../core/models/audit.model';
 import { Page } from '../../core/models/page.model';
 import {
@@ -311,6 +312,11 @@ export class AuditLogComponent implements OnInit {
   readonly pageSize = signal(PAGE_SIZE);
   readonly pageSizeOptions = PAGE_SIZE_OPTIONS;
   readonly facets   = signal<AuditFacets>({ entityTypes: [], actors: [], eventActions: [] });
+
+  /** Kept while the user stays in /rh/admin, like the other cards (restored before ngOnInit). */
+  private readonly memory = rememberAdminState('audit', {
+    search: this.search, filters: this.filters, range: this.range, pageSize: this.pageSize,
+  });
 
   /** Only the latest request's answer is kept — a slow page must not overwrite a newer search. */
   private requestSeq = 0;

@@ -161,6 +161,14 @@ export class AdminService {
     return this.http.get<OffboardingCatalogTask[]>(`${this.base}/offboarding-catalog`, { params });
   }
 
+  /** « Activité » du catalogue (pays, et type de contrat s'il est choisi). */
+  catalogActivity(paysId: number, contractType?: string): Observable<import('../../shared/history/history-table.component').HistoryEntry[]> {
+    let params = new HttpParams().set('paysId', paysId);
+    if (contractType) params = params.set('contractType', contractType);
+    return this.http.get<import('../../shared/history/history-table.component').HistoryEntry[]>(
+      `${this.base}/offboarding-catalog/activity`, { params });
+  }
+
   createCatalogTask(dto: SaveCatalogTaskRequest): Observable<OffboardingCatalogTask> {
     return this.http.post<OffboardingCatalogTask>(`${this.base}/offboarding-catalog`, dto);
   }

@@ -19,10 +19,12 @@ import {
   PaginationComponent, PaginationConfig,
   SearchToolbarComponent, ToolbarToggleOption,
   ModalService, ModalRef,
+  FilterField, FilterResult, SearchToolbarFilterConfig,
 } from '@khalilrebhiitec/daf360';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { TableSort, searchRows, sortByColumn, toTableSort } from '../../shared/table-sort.utils';
 import { rememberAdminState } from './admin-section-state';
+import { adminFilterConfig, filterValue, matchesBool, seedSelect, yesNoOptions } from './admin-filters';
 import { PageGuideComponent } from '../../shared/guide/page-guide.component';
 import { GuideStep } from '../../shared/guide/page-guide.types';
 
@@ -85,6 +87,9 @@ const DEFAULT_BADGE_COLOR = '#b45309';
       [value]="searchQuery()"
       [debounce]="200"
       (valueChange)="onSearch($event)"
+      [filterFields]="filterFields()"
+      [filterConfig]="filterConfig()"
+      (filterApply)="applyFilters($event)"
       [views]="viewOptions()"
       [view]="viewMode()"
       (viewChange)="viewMode.set($any($event))"
@@ -280,6 +285,9 @@ export class HolidaysAdminComponent implements OnChanges {
   private modalRef?: ModalRef;
   bodyTpl = viewChild.required<TemplateRef<unknown>>('bodyTpl');
   searchQuery = signal('');
+  /** « Filtrer » panel (table only, like the search): '' = no filter. */
+  recurringFilter = signal('');   // 'true' / 'false'
+  yearFilter      = signal('');   // 'YYYY'
   selectedYear = new Date().getFullYear();
   viewMode = signal<'table' | 'calendar'>('table');
 
@@ -309,10 +317,49 @@ export class HolidaysAdminComponent implements OnChanges {
     this.currentPage.set(0);
   }
 
-  /** Searches what the row shows: the date as displayed, and both labels (fr/en). */
-  readonly filteredHolidays = computed(() =>
-    searchRows(this.holidays(), this.searchQuery(), h => [this.fmtDate(h.dateHoliday), h.frenchLabel, h.englishLabel]),
-  );
+  /** Years present in the loaded holidays, newest first. */
+  readonly holidayYears = computed(() =>
+    [...new Set(this.holidays().map(h => h.dateHoliday?.slice(0, 4)).filter((y): y is string => !!y))]
+      .sort((a, b) => b.localeCompare(a)));
+
+  /** The year filter only exists when the list actually spans several years. */
+  readonly filterFields = computed<FilterField[]>(() => {
+    this.translate.currentLang();
+    const t = (k: string) => this.translate.instant(k);
+    const years = this.holidayYears();
+    return [
+      { name: 'recurring', label: t('ADMIN.catalog.holidays.colRecurring'), type: 'select',
+        placeholder: t('ADMIN.filters.all'), options: yesNoOptions(this.translate) },
+      ...(years.length > 1 ? [{
+        name: 'year', label: t('ADMIN.filters.holidays.year'), type: 'select' as const,
+        placeholder: t('ADMIN.filters.allFem'), options: years.map(y => ({ value: y, label: y })),
+      }] : []),
+    ];
+  });
+
+  readonly filterConfig = computed<SearchToolbarFilterConfig>(() => {
+    this.translate.currentLang();
+    return adminFilterConfig(this.translate, {
+      recurring: seedSelect(this.recurringFilter()),
+      year:      seedSelect(this.yearFilter()),
+    });
+  });
+
+  applyFilters(r: FilterResult): void {
+    this.recurringFilter.set(filterValue(r['recurring']));
+    this.yearFilter.set(filterValue(r['year']));
+    this.currentPage.set(0);
+  }
+
+  /** Panel filters, then the search over what the row shows: the date as displayed, and both labels (fr/en). */
+  readonly filteredHolidays = computed(() => {
+    const recurring = this.recurringFilter();
+    // A year no longer in the data (or a single-year list, field hidden) filters nothing.
+    const year = this.holidayYears().length > 1 ? this.yearFilter() : '';
+    const list = this.holidays().filter(h =>
+      matchesBool(h.isRecurring, recurring) && (!year || h.dateHoliday?.startsWith(year)));
+    return searchRows(list, this.searchQuery(), h => [this.fmtDate(h.dateHoliday), h.frenchLabel, h.englishLabel]);
+  });
 
   currentPage = signal(0);
   /** Table header sort — applied to the whole filtered list, before paging (`manualSort`). */
@@ -322,6 +369,7 @@ export class HolidaysAdminComponent implements OnChanges {
   /** Vue, recherche, tri et page gardés tant qu'on reste dans /rh/admin (voir `rememberAdminState`). */
   private readonly memory = rememberAdminState('holidays', {
     viewMode: this.viewMode, searchQuery: this.searchQuery, sort: this.sort, currentPage: this.currentPage,
+    recurringFilter: this.recurringFilter, yearFilter: this.yearFilter,
   });
 
   readonly totalPages = computed(() => Math.max(1, Math.ceil(this.filteredHolidays().length / PAGE_SIZE)));

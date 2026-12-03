@@ -1,5 +1,13 @@
 <rh-page-guide storageKey="admin-lists" [steps]="guideSteps" />
 
+<!-- Panneau « Activité » de la liste ouverte ; rechargé à chaque ouverture. -->
+<daf-drawer rhBodyPortal [(open)]="activityLogOpen" [config]="activityLogConfig()">
+  @if (activityLogOpen() && selectedType()) {
+    <rh-activity-feed [load]="loadActivity" [i18n]="'ADMIN.data.lists.ACTIVITY'"
+      [categoryBadges]="activityBadges" [categoryOrder]="activityOrder" />
+  }
+</daf-drawer>
+
 <div class="list-manager">
 
   <!-- Type tabs -->
@@ -53,7 +61,15 @@
         [value]="searchQuery()"
         [debounce]="200"
         (valueChange)="onSearch($event)"
+        [filterFields]="filterFields()"
+        [filterConfig]="filterConfig()"
+        (filterApply)="applyFilters($event)"
         [table]="table() ?? null">
+        <daf-button data-guide="lists-activity"
+          [label]="'ADMIN.data.lists.ACTIVITY.BUTTON' | translate"
+          variant="secondary"
+          [options]="{ iconStart: 'history' }"
+          (onClick)="activityLogOpen.set(true)" />
         <daf-button
           [label]="'ADMIN.data.lists.ADD_VALUE' | translate"
           variant="teal"

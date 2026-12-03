@@ -1,3 +1,4 @@
+import { BodyPortalDirective } from '../../shared/body-portal.directive';
 import {
   Component, computed, inject, OnInit, signal, TemplateRef, viewChild,
 } from '@angular/core';
@@ -7,12 +8,14 @@ import {
   FormFieldComponent, SelectComponent, ToggleComponent, ModalService,
   type ModalRef, type TableColumn, type TableConfig, type TableRow,
   type SelectOption, type BadgeVariant,
+  type FilterField, type FilterResult, type SearchToolbarFilterConfig,
 } from '@khalilrebhiitec/daf360';
 
 import { NotificationService } from '../../core/notification.service';
 import { searchRows } from '../../shared/table-sort.utils';
 import { roleLabel } from '../../shared/utils/admin-label.utils';
 import { rememberAdminState } from './admin-section-state';
+import { adminFilterConfig, filterValue, matchesBool, seedSelect } from './admin-filters';
 // Service and model stay in `modules/conges`: they describe the congé domain, and the
 // self-service modal reads the same catalogue. Only the ADMIN SCREEN lives here, with the
 // other sixteen configurable lists — which is where someone goes to configure something.
@@ -21,7 +24,13 @@ import {
   AbsenceTypeRow, AbsenceTypeUpsert, BALANCE_FIELDS,
 } from '../conges/models/absence-type.model';
 import { PageGuideComponent } from '../../shared/guide/page-guide.component';
+import { ActivityFeedComponent } from '../../shared/history/activity-feed.component';
+import { DrawerComponent } from '@khalilrebhiitec/daf360';
+import type { DrawerConfig } from '@khalilrebhiitec/daf360';
 import { GuideStep } from '../../shared/guide/page-guide.types';
+
+/** « Solde » filter value for the types that track no balance (a balance field is never this). */
+const NO_BALANCE_FILTER = '__NONE__';
 
 /** Guide of the « Types de congés » card, started from « Aide & guides ». */
 const GUIDE_STEPS: GuideStep[] = [
@@ -65,8 +74,10 @@ const GUIDE_STEPS: GuideStep[] = [
   selector: 'app-absence-types-admin',
   standalone: true,
   imports: [
+    BodyPortalDirective,
     DataTableComponent, SearchToolbarComponent, ButtonComponent,
     FormFieldComponent, SelectComponent, ToggleComponent, TranslatePipe, PageGuideComponent,
+    DrawerComponent, ActivityFeedComponent,
   ],
   // No `daf-page` / `daf-page-header` here: AdminComponent already wraps every tab in one
   // and renders the breadcrumb header. A second pair would nest a page inside a page and
@@ -87,13 +98,30 @@ const GUIDE_STEPS: GuideStep[] = [
       [value]="searchQuery()"
       [debounce]="200"
       (valueChange)="onSearch($event)"
+      [filterFields]="filterFields()"
+      [filterConfig]="filterConfig()"
+      (filterApply)="applyFilters($event)"
       [table]="atTable">
+      <daf-button data-guide="absence-types-activity"
+        [label]="'CONGES.TYPES.ACTIVITY.BUTTON' | translate"
+        variant="secondary"
+        [options]="{ iconStart: 'history' }"
+        (onClick)="activityLogOpen.set(true)" />
       <daf-button data-guide="absence-types-new"
         [label]="'CONGES.TYPES.NEW' | translate"
         variant="teal"
         [options]="{ iconStart: 'add' }"
         (onClick)="openCreate()" />
     </daf-search-toolbar>
+
+    <!-- Panneau « Activité » du catalogue ; rechargé à chaque ouverture. -->
+    <daf-drawer rhBodyPortal [(open)]="activityLogOpen" [config]="activityLogConfig()">
+      @if (activityLogOpen()) {
+        <rh-activity-feed [load]="loadActivity" [i18n]="'CONGES.TYPES.ACTIVITY'"
+          [categoryBadges]="activityBadges" [categoryOrder]="activityOrder"
+          [codeFields]="['balanceField', 'allowedGender', 'approverResolutionStrategy']" />
+      }
+    </daf-drawer>
 
       <daf-data-table #atTable data-guide="absence-types-table"
         [columns]="columns()"
@@ -268,6 +296,24 @@ export class AbsenceTypesAdminComponent implements OnInit {
   private readonly notify = inject(NotificationService);
   private readonly translate = inject(TranslateService);
 
+  /** Panneau « Activité ». */
+  readonly activityLogOpen = signal(false);
+  readonly activityLogConfig = computed<DrawerConfig>(() => {
+    this.translate.currentLang();
+    return {
+      title:      this.translate.instant('CONGES.TYPES.ACTIVITY.TITLE'),
+      icon:       'history',
+      side:       'right',
+      width:      '760px',
+      closeLabel: this.translate.instant('CONGES.TYPES.ACTIVITY.BUTTON'),
+      showToggle: false,
+    };
+  });
+
+  readonly activityBadges = { CREATION: 'success', MODIFICATION: 'info', STATUT: 'warning', SUPPRESSION: 'danger' } as const;
+  readonly activityOrder  = ['CREATION', 'MODIFICATION', 'STATUT', 'SUPPRESSION'];
+  readonly loadActivity = () => this.svc.activity();
+
   private readonly formTpl = viewChild.required<TemplateRef<unknown>>('formTpl');
 
   /** Steps of the card's page guide. */
@@ -395,24 +441,68 @@ export class AbsenceTypesAdminComponent implements OnInit {
 
   /** Toolbar search text — filters the rows below on what each one shows. */
   readonly searchQuery = signal('');
+  /** Filtres du panneau « Filtrer » ('' = pas de filtre). */
+  readonly activeFilter  = signal('');
+  readonly balanceFilter = signal('');
 
   // ── Mémoire de la section ──────────────────────────────────────────────────
   /** Recherche gardée tant qu'on reste dans /rh/admin (voir `rememberAdminState`). */
-  private readonly memory = rememberAdminState('absence-types', { searchQuery: this.searchQuery });
+  private readonly memory = rememberAdminState('absence-types', {
+    searchQuery: this.searchQuery, activeFilter: this.activeFilter, balanceFilter: this.balanceFilter,
+  });
+
+  /**
+   * « Solde » : la valeur NO_BALANCE_FILTER = types sans solde, sinon le compteur débité
+   * (balanceField) — les mêmes libellés que la colonne Solde.
+   */
+  readonly filterFields = computed<FilterField[]>(() => {
+    this.translate.currentLang();
+    const t = (k: string) => this.translate.instant(k);
+    const fields = [...new Set([...BALANCE_FIELDS, ...this.rows().map(r => r.balanceField).filter((f): f is string => !!f)])];
+    return [
+      { name: 'active', label: t('CONGES.TYPES.STATE'), type: 'select', placeholder: t('ADMIN.filters.all'),
+        options: [{ value: 'true', label: t('CONGES.TYPES.ON') }, { value: 'false', label: t('CONGES.TYPES.OFF') }] },
+      { name: 'balance', label: t('CONGES.TYPES.BALANCE'), type: 'select', placeholder: t('ADMIN.filters.all'),
+        options: [
+          { value: NO_BALANCE_FILTER, label: t('CONGES.TYPES.NO_BALANCE') },
+          ...fields.map(f => ({ value: f, label: f })),
+        ] },
+    ];
+  });
+
+  readonly filterConfig = computed<SearchToolbarFilterConfig>(() => {
+    this.translate.currentLang();
+    return adminFilterConfig(this.translate, {
+      active:  seedSelect(this.activeFilter()),
+      balance: seedSelect(this.balanceFilter()),
+    });
+  });
+
+  protected applyFilters(r: FilterResult): void {
+    this.activeFilter.set(filterValue(r['active']));
+    this.balanceFilter.set(filterValue(r['balance']));
+  }
 
   protected onSearch(value: string): void {
     if (value !== this.searchQuery()) this.searchQuery.set(value);
   }
 
-  /** Not paginated: every type is a row, so the search simply narrows the list. */
-  readonly tableRows = computed<TableRow[]>(() =>
-    searchRows(this.allTableRows(), this.searchQuery(), (r) => [
+  /** Not paginated: every type is a row, so the filters and the search simply narrow the list. */
+  readonly tableRows = computed<TableRow[]>(() => {
+    const act = this.activeFilter(), bal = this.balanceFilter();
+    const list = this.allTableRows().filter((r) => {
+      const t = r as unknown as AbsenceTypeRow;
+      const balOk = !bal || (bal === NO_BALANCE_FILTER ? !t.tracksBalance : t.tracksBalance && t.balanceField === bal);
+      return matchesBool(t.active, act) && balOk;
+    });
+    return searchRows(list, this.searchQuery(), (r) => [
       r['code'], r['label'],
       (r['balanceCell'] as { label: string }).label,
       r['rulesCell'], r['approversCell'],
       (r['activeCell'] as { label: string }).label,
       r['displayOrder'],
-    ]));
+    ]);
+  });
 
   private readonly allTableRows = computed<TableRow[]>(() =>
     this.rows().map((t) => ({

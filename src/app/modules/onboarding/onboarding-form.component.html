@@ -147,6 +147,25 @@
               </div>
             </div>
 
+            <!-- Activité : tout le parcours du nouvel arrivant, en panneau latéral (même
+                 place et même geste que sur la fiche collaborateur). Lecture seule. -->
+            <div class="border-t border-outline-variant/40 px-6 py-3">
+              <button type="button"
+                      class="group flex w-full items-center justify-between gap-2 rounded-lg px-2 py-2 text-[14px]
+                             font-semibold text-on-surface-variant transition-colors
+                             hover:bg-surface-container-high hover:text-on-surface
+                             focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                      data-guide="activity"
+                      (click)="activityLogOpen.set(true)">
+                <span class="flex items-center gap-1.5">
+                  <span class="material-symbols-outlined text-[18px]">history</span>
+                  {{ 'ONBOARDING.ACTIVITY.BUTTON' | translate }}
+                </span>
+                <span class="material-symbols-outlined text-[18px] text-outline transition-transform duration-200
+                             group-hover:translate-x-0.5">chevron_right</span>
+              </button>
+            </div>
+
           </daf-card>
 
           <!-- ── Integration tracker — dated milestones, under the info card ──
@@ -393,6 +412,14 @@
     (closed)="showConfirmModal.set(false)"
   />
 }
+
+<!-- ══ Panneau « Activité » du dossier. À la racine (position: fixed) ; `@if` : rechargé
+     à chaque ouverture. ══ -->
+<daf-drawer [(open)]="activityLogOpen" [config]="activityLogConfig()">
+  @if (activityLogOpen() && candidateId()) {
+    <rh-onboarding-activity [candidateId]="candidateId()" />
+  }
+</daf-drawer>
 
 <!-- The guide shows each wizard step in turn (tabChange carries the step number). -->
 <rh-page-guide storageKey="onboarding-file" [steps]="guideSteps" (tabChange)="onGuideStep($event)" />

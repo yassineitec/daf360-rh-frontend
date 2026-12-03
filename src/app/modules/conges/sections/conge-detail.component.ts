@@ -7,6 +7,7 @@ import { CongeRow, LeaveBalances } from '../models/conge.model';
 import {
   avatarFor, formatDays, initialsOf, localeDate, localeOf, periodOf, stateKey, stateVariant,
 } from '../conge-display';
+import { RequestHistoryComponent } from '../../../shared/history/request-history.component';
 
 /**
  * One congé, in full — the body of the consult, approve and refuse modals.
@@ -30,7 +31,7 @@ import {
   selector: 'rh-conge-detail',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AvatarComponent, StatusBadgeComponent, TranslatePipe],
+  imports: [RequestHistoryComponent, AvatarComponent, StatusBadgeComponent, TranslatePipe],
   template: `
     @if (row(); as r) {
       <div class="flex flex-col gap-4">
@@ -145,6 +146,9 @@ import {
             {{ 'CONGES.DETAIL.DECIDED' | translate: { name: r.decidedByName || ('CONGES.UNKNOWN' | translate), date: decided() } }}
           </p>
         }
+
+        <!-- Every step of the request, oldest first (RequestHistoryService). -->
+        <rh-request-history kind="leave" [requestId]="r.id" [etat]="r.etatDemande" />
       </div>
     }
   `,

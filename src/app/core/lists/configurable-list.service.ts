@@ -69,6 +69,12 @@ export class ConfigurableListService {
     );
   }
 
+  /** « Activité » d'une liste : valeurs ajoutées, modifiées, supprimées, ordre. */
+  activity(listTypeId: number): Observable<import('../../shared/history/history-table.component').HistoryEntry[]> {
+    return this.http.get<import('../../shared/history/history-table.component').HistoryEntry[]>(
+      `${this.base}/${listTypeId}/activity`);
+  }
+
   reorder(listTypeId: number, orderedIds: number[]): Observable<void> {
     return this.http.patch<void>(`${this.base}/${listTypeId}/reorder`, { orderedIds }).pipe(
       tap(() => this.clearAll())

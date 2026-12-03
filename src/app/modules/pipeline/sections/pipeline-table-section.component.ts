@@ -10,10 +10,18 @@ export interface PipelineTableSort {
   dir: 'asc' | 'desc';
 }
 
-import { BoardColumn, stepDetail } from '../board.model';
+import { BoardColumn, canSendOffer, isOfferPending, stepDetail } from '../board.model';
 import { statusBadge } from '../../../shared/status-badge.utils';
 import { KanbanCandidate } from '../services/pipeline.service';
 import { candidateAvatar, candidateInitials, stageVariant } from '../pipeline-display';
+import { interviewDateText } from '../../candidates/candidate-display';
+import { interviewTypeLabel } from '../../candidates/interview.model';
+
+/** Action d'offre émise par le tableau — même forme que les sorties des cartes du kanban. */
+export interface PipelineOfferAction {
+  candidate: KanbanCandidate;
+  event: Event;
+}
 
 /**
  * List view of /rh/candidates — `daf-data-table` on the canonical table pattern
@@ -69,8 +77,15 @@ export class PipelineTableSectionComponent {
    * retour de la vue Kanban —, sans quoi il repartait dans l'ordre des colonnes.
    */
   readonly sort = input<PipelineTableSort | null>(null);
+  /** Candidat dont l'acceptation / le refus d'offre est en cours — boutons grisés, comme sur la carte. */
+  readonly actioningId = input<number | null>(null);
 
   readonly open = output<number>();
+  /** Actions d'offre, les mêmes que sur la carte du kanban (étape Offre). */
+  readonly sendOffer   = output<PipelineOfferAction>();
+  readonly acceptOffer = output<PipelineOfferAction>();
+  readonly renegotiate = output<PipelineOfferAction>();
+  readonly refuse      = output<PipelineOfferAction>();
   /** Clic d'en-tête (ou réinitialisation) : la page le mémorise pour le reposer au retour. */
   readonly sortChange = output<PipelineTableSort | null>();
 
@@ -93,6 +108,16 @@ export class PipelineTableSectionComponent {
       // The number, not the "85%" string ("100%" would sort before "9%").
       { key: 'fit',       label: t('PIPELINE.COL_FIT'), align: 'right', sortable: true,
         sortAccessor: (row) => src(row).fitScore ?? null },
+      // Le reste de ce que montre la carte du kanban (pipeline-kanban-card).
+      { key: 'demand',        label: t('PIPELINE.COL_DEMAND'), sortable: true,
+        sortAccessor: (row) => src(row).demandTitle ?? null },
+      { key: 'skills',        label: t('PIPELINE.COL_SKILLS') },
+      { key: 'nextInterview', label: t('PIPELINE.COL_NEXT_INTERVIEW'), sortable: true,
+        sortAccessor: (row) => src(row).nextInterviewAt ?? null },
+      { key: 'location',      label: t('PIPELINE.COL_LOCATION'), sortable: true,
+        sortAccessor: (row) => src(row).location ?? null },
+      { key: 'offer',         label: t('PIPELINE.COL_OFFER') },
+      { key: 'salary',        label: t('PIPELINE.COL_SALARY') },
     ];
   });
 
@@ -102,11 +127,16 @@ export class PipelineTableSectionComponent {
    * interview into Entretien, and the table has to agree with what the board shows.
    */
   protected readonly rows = computed<TableRow[]>(() => {
-    this.translate.currentLang();
+    const lang = this.translate.currentLang() ?? 'fr';
+    const t = (k: string, p?: Record<string, unknown>) => this.translate.instant(k, p);
     return this.columns().flatMap((col, stageIndex) =>
       col.candidates.map((c: KanbanCandidate) => {
         const detail = stepDetail(c);
         const status = statusBadge(c.status ?? 'PENDING', this.translate);
+        // Mêmes règles que la carte : entretien et lieu à l'étape Entretiens, offre à l'étape Offre.
+        const interviews = col.key === 'INTERVIEWS';
+        const offerStage = col.key === 'OFFER';
+        const pending    = isOfferPending(c);
         return {
         candidat: {
           name:     c.fullName,
@@ -118,8 +148,23 @@ export class PipelineTableSectionComponent {
         stage:   { label: col.label, options: { variant: stageVariant(col.key), dot: true } } as BadgeCell,
         stepDetail: detail ? this.translate.instant(detail.key, detail.params) : '—',
         status:  { label: status.label, options: { variant: status.options.variant } } as BadgeCell,
-        fit:     c.fitScore != null ? `${c.fitScore}%` : '—',
+        fit:     c.fitScore != null ? t('PIPELINE.FIT_SCORE', { score: c.fitScore }) : '—',
+        demand:  c.demandTitle || t('PIPELINE.CARD.SPONTANEOUS'),
+        skills:  c.skills?.length ? c.skills.slice(0, 3).join(', ') : '—',
+        nextInterview: interviews
+          ? [this.nextEventLabel(c, lang) || t('PIPELINE.CARD.INTERVIEW_TO_SCHEDULE'), c.interviewLocation]
+              .filter(Boolean).join(' · ')
+          : '—',
+        location: c.location || '—',
+        offer: offerStage
+          ? (pending
+              ? [t('PIPELINE.CARD.PENDING_SIGNATURE'), c.offerExpiry ? t('PIPELINE.CARD.EXPIRES', { date: c.offerExpiry }) : '']
+                  .filter(Boolean).join(' ')
+              : c.note || t('PIPELINE.CARD.OFFER_IN_PREP'))
+          : '—',
+        salary: offerStage ? `${c.askedSalary || '—'} ~ ${c.proposedSalary || '—'}` : '—',
         stageIndex,
+        _offerStage: offerStage,
         _source: c,
         };
       }),
@@ -128,6 +173,8 @@ export class PipelineTableSectionComponent {
 
   protected readonly tableConfig = computed<TableConfig>(() => {
     this.translate.currentLang();
+    // Suivi pour regriser / dégriser accepter-refuser quand l'appel démarre ou se termine.
+    this.actioningId();
     const t = (k: string) => this.translate.instant(k);
     const src = (row: TableRow) => row['_source'] as KanbanCandidate;
     return {
@@ -149,11 +196,46 @@ export class PipelineTableSectionComponent {
       // d'en-tête, et la lib n'applique de toute façon `defaultSort` qu'au premier rendu.
       ...(untracked(this.sort) ? { defaultSort: untracked(this.sort)! } : {}),
       actions: [
+        // Actions d'offre de la carte du kanban, mêmes conditions d'affichage.
+        { id: 'sendOffer', icon: 'send', tooltip: t('PIPELINE.CARD.SEND_OFFER_TITLE'),
+          hidden: (row) => !row['_offerStage'] || !canSendOffer(src(row)),
+          onClick: (row) => this.sendOffer.emit(this.offerAction(row)) },
+        { id: 'acceptOffer', icon: 'check_circle', tooltip: t('PIPELINE.CARD.ACCEPT_OFFER_TITLE'),
+          hidden: (row) => this.hideOfferDecision(row),
+          disabled: (row) => this.actioningId() === src(row).id,
+          onClick: (row) => this.acceptOffer.emit(this.offerAction(row)) },
+        { id: 'renegotiate', icon: 'sync', tooltip: t('PIPELINE.CARD.RENEGOTIATE_TITLE'),
+          hidden: (row) => this.hideOfferDecision(row),
+          onClick: (row) => this.renegotiate.emit(this.offerAction(row)) },
+        { id: 'refuse', icon: 'cancel', tooltip: t('PIPELINE.CARD.REFUSE_OFFER_TITLE'),
+          hidden: (row) => this.hideOfferDecision(row),
+          disabled: (row) => this.actioningId() === src(row).id,
+          onClick: (row) => this.refuse.emit(this.offerAction(row)) },
         { id: 'view', icon: 'visibility', tooltip: t('PIPELINE.VIEW'),
           onClick: (row) => this.open.emit(src(row).id) },
       ],
     };
   });
+
+  /** Accepter / renégocier / refuser : offre en attente et pas d'envoi possible (cf. la carte). */
+  private hideOfferDecision(row: TableRow): boolean {
+    const c = row['_source'] as KanbanCandidate;
+    return !row['_offerStage'] || canSendOffer(c) || !isOfferPending(c);
+  }
+
+  /** Les gestionnaires de la page appellent `event.stopPropagation()` : un clic d'action
+   *  du tableau ne transmet pas d'événement, on leur en donne un neutre. */
+  private offerAction(row: TableRow): PipelineOfferAction {
+    return { candidate: row['_source'] as KanbanCandidate, event: new Event('click') };
+  }
+
+  /** « Type · 12 juil. · 14:00 », comme sur la carte ; sinon le libellé du serveur. */
+  private nextEventLabel(c: KanbanCandidate, lang: string): string {
+    const when = interviewDateText(c.nextInterviewAt, lang === 'en' ? 'en-GB' : 'fr-FR');
+    if (!when) return c.nextEvent ?? '';
+    const type = c.nextInterviewType ? interviewTypeLabel(c.nextInterviewType, c.nextInterviewTypeEn, lang) : '';
+    return type ? `${type} · ${when}` : when;
+  }
 
   protected onSortChange(key: string, dir: SortDirection): void {
     this.sortChange.emit(key && (dir === 'asc' || dir === 'desc') ? { key, dir } : null);

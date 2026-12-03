@@ -5,9 +5,11 @@ import { FormsModule } from '@angular/forms';
 import { Observable, forkJoin, of, catchError } from 'rxjs';
 
 import {
-  BreadcrumbItem, CardComponent, ButtonComponent, PageComponent, PageHeaderComponent,
+  BreadcrumbItem, CardComponent, ButtonComponent, DrawerComponent, PageComponent, PageHeaderComponent,
   StatusBadgeComponent, StepperComponent, StepperConfig, StepperStep,
 } from '@khalilrebhiitec/daf360';
+import type { DrawerConfig } from '@khalilrebhiitec/daf360';
+import { OnboardingActivityComponent } from './onboarding-activity.component';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { OnboardingService } from './onboarding.service';
 import {
@@ -75,6 +77,8 @@ const GUIDE_STEPS: GuideStep[] = [
     StepSummaryComponent,
     ConfirmSubmitModalComponent,
     PageGuideComponent,
+    DrawerComponent,
+    OnboardingActivityComponent,
     TranslatePipe,
   ],
   templateUrl: './onboarding-form.component.html',
@@ -91,6 +95,20 @@ export class OnboardingFormComponent implements OnInit, HasUnsavedChanges {
   readonly selectedPhoto = signal<File | null>(null);
   /** RIB/bank attestation picked in the bank step; uploaded after the profile is created. */
   readonly selectedCertification = signal<File | null>(null);
+
+  /** Panneau « Activité » du dossier : tout le parcours du nouvel arrivant. */
+  readonly activityLogOpen = signal(false);
+  readonly activityLogConfig = computed<DrawerConfig>(() => {
+    this.translate.currentLang();
+    return {
+      title:      this.translate.instant('ONBOARDING.ACTIVITY.TITLE'),
+      icon:       'history',
+      side:       'right',
+      width:      '760px',
+      closeLabel: this.translate.instant('ONBOARDING.ACTIVITY.BUTTON'),
+      showToggle: false,
+    };
+  });
 
   // State
   candidateId      = signal(0);

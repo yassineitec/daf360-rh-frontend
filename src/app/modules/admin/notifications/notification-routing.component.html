@@ -1,5 +1,13 @@
 <rh-page-guide storageKey="admin-notifications" [steps]="guideSteps()" />
 
+<!-- Panneau « Activité » ; rechargé à chaque ouverture (et donc pour l'événement ouvert). -->
+<daf-drawer rhBodyPortal [(open)]="activityLogOpen" [config]="activityLogConfig()">
+  @if (activityLogOpen()) {
+    <rh-activity-feed [load]="loadActivity" [i18n]="'ADMIN.notifications.ACTIVITY'"
+      [categoryBadges]="activityBadges" [categoryOrder]="activityOrder" [codeFields]="['mode', 'field']" />
+  }
+</daf-drawer>
+
 <div class="nr-layout">
 
 @if (selectedType()) {
@@ -15,7 +23,13 @@
           { label: ('ADMIN.shell.tabs.notifications' | translate) },
           { label: label(selectedType()!) }
         ]"
-        (breadcrumbNavigate)="onBreadcrumbNavigate($event)" />
+        (breadcrumbNavigate)="onBreadcrumbNavigate($event)">
+        <ng-container pageActions>
+          <daf-button data-guide="notifications-activity"
+            [options]="{ variant: 'secondary', iconStart: 'history', label: ('ADMIN.notifications.ACTIVITY.BUTTON' | translate) }"
+            (onClick)="activityLogOpen.set(true)" />
+        </ng-container>
+      </daf-page-header>
       <app-routing-rule-editor [eventType]="selectedType()!" />
     </daf-page>
   </div>
@@ -45,7 +59,13 @@
     [value]="searchQuery()"
     [debounce]="200"
     (valueChange)="onSearch($event)"
-    [table]="eventTable" />
+    [table]="eventTable">
+    <daf-button data-guide="notifications-activity"
+      [label]="'ADMIN.notifications.ACTIVITY.BUTTON' | translate"
+      variant="secondary"
+      [options]="{ iconStart: 'history' }"
+      (onClick)="activityLogOpen.set(true)" />
+  </daf-search-toolbar>
 
   <!-- Event table -->
   <div class="table-scroll" data-guide="notifications-table">

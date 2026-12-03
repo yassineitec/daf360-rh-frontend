@@ -125,6 +125,12 @@ export class CandidateService {
     );
   }
 
+  /** « Activité » de la fiche : tout le parcours, au format du fil partagé. */
+  getActivity(candidateId: number): Observable<import('../../shared/history/history-table.component').HistoryEntry[]> {
+    return this.http.get<import('../../shared/history/history-table.component').HistoryEntry[]>(
+      this.base + '/' + candidateId + '/activite');
+  }
+
   /** One candidate's history. Errors swallowed to [] — the rail and the drawer must never block. */
   getHistory(candidateId: number): Observable<CandidateHistoryItem[]> {
     return this.http.get<CandidateHistoryItem[]>(this.base + '/' + candidateId + '/history')

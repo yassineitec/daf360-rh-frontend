@@ -170,6 +170,27 @@ export interface IdentityPill {
 
       </div>
 
+      <!-- Activité : chaque modification du dossier, en panneau latéral (même place et
+           même geste que « Activité » sur la fiche affaire). Lecture seule. -->
+      @if (canViewActivity()) {
+        <div class="border-t border-outline-variant/40 px-6 py-3">
+          <button type="button"
+                  class="group flex w-full items-center justify-between gap-2 rounded-lg px-2 py-2 text-[14px]
+                         font-semibold text-on-surface-variant transition-colors
+                         hover:bg-surface-container-high hover:text-on-surface
+                         focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                  data-guide="activity"
+                  (click)="openActivity.emit()">
+            <span class="flex items-center gap-1.5">
+              <span class="material-symbols-outlined text-[18px]">history</span>
+              {{ 'PROFILES.ACTIVITY.BUTTON' | translate }}
+            </span>
+            <span class="material-symbols-outlined text-[18px] text-outline transition-transform duration-200
+                         group-hover:translate-x-0.5">chevron_right</span>
+          </button>
+        </div>
+      }
+
     </daf-card>
   `,
 })
@@ -184,6 +205,8 @@ export class IdentityCardComponent {
   readonly canTransition = input(false);
   /** Gated on the permission AND the lifecycle status — the page decides both. */
   readonly canStartOffboarding = input(false);
+  /** Ligne « Activité » — même droit que l'historique (champs confidentiels). */
+  readonly canViewActivity = input(false);
 
   readonly genderOptions        = input<SelectOption[]>([]);
   readonly maritalStatusOptions = input<SelectOption[]>([]);
@@ -196,6 +219,7 @@ export class IdentityCardComponent {
   readonly changeStatus = output<void>();
   readonly toggleEdit   = output<void>();
   readonly startOffboarding = output<void>();
+  readonly openActivity = output<void>();
 
   protected readonly asText = asText;
   protected readonly formatFirstName = formatFirstName;

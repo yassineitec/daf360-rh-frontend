@@ -1611,6 +1611,7 @@
     },
     "COUNTRY_PICKER": "Pays",
     "ALL_COUNTRIES": "Tous les pays",
+    "COUNTRIES_SELECTED": "{{n}} pays",
     "DEPARTMENT_PICKER": "Département",
     "ALL_DEPARTMENTS": "Tous les départements",
     "OPEN_DETAIL": "Ouvrir le détail, filtrable par département",
@@ -1756,6 +1757,11 @@
       "COL_PHASE": "Phase",
       "COL_STATUS": "Statut",
       "COL_START_DATE": "Début prévu",
+      "COL_STEP": "Étape",
+      "COL_STEP_DETAIL": "Avancement",
+      "COL_NEXT_INTERVIEW": "Prochain entretien",
+      "COL_DEMAND": "Demande",
+      "COL_DONE_STEPS": "Étapes validées",
       "COL_ACTIONS": "Actions"
     },
     "STATS": {
@@ -2551,6 +2557,10 @@
       "COL_FROM": "Statut avant archivage",
       "COL_NOTE": "Note",
       "COL_DATE": "Archivé le"
+    },
+    "ACTIVITY": {
+      "BUTTON": "Activité",
+      "TITLE": "Activité de la candidature"
     }
   },
   "PIPELINE": {
@@ -2678,7 +2688,13 @@
       "COLUMN": "Offboarding",
       "SLA": "SLA dépassé",
       "EMPTY": "Aucun offboarding en cours"
-    }
+    },
+    "COL_DEMAND": "Demande",
+    "COL_SKILLS": "Compétences",
+    "COL_NEXT_INTERVIEW": "Prochain entretien",
+    "COL_LOCATION": "Localisation",
+    "COL_OFFER": "Offre",
+    "COL_SALARY": "Salaire demandé ~ proposé"
   },
   "RECRUITMENT_PIPELINE": {
     "TITLE": "Pipeline Recrutement",
@@ -3277,7 +3293,148 @@
       "CONTACT_RELATION": "Lien de parenté",
       "CONTACT_PHONE": "Téléphone d'urgence"
     },
-    "STEPPER_ARIA": "Progression du dossier"
+    "STEPPER_ARIA": "Progression du dossier",
+    "ACTIVITY": {
+      "BUTTON": "Activité",
+      "TITLE": "Activité du dossier d'intégration",
+      "SEARCH": "Rechercher dans l'activité…",
+      "EMPTY": "Aucune action enregistrée pour ce dossier.",
+      "ERROR": "Impossible de charger l'activité du dossier.",
+      "CATEGORIES": {
+        "CANDIDATE": "Candidature",
+        "INTERVIEW": "Entretiens",
+        "FINANCE": "Validation financière",
+        "OFFER": "Offre",
+        "IT": "Dotation IT",
+        "ONBOARDING": "Dossier RH"
+      },
+      "EVENTS": {
+        "CREATE": "Candidature créée",
+        "CREATE_CANDIDATE": "Candidature créée",
+        "UPDATE": "Candidature modifiée",
+        "UPDATE_CANDIDATE": "Candidature modifiée",
+        "UPLOAD_CV": "CV téléversé",
+        "ACCEPT": "Candidature validée",
+        "ACCEPT_CANDIDATE": "Candidature validée",
+        "REJECT": "Candidature refusée",
+        "REJECT_CANDIDATE": "Candidature refusée",
+        "ARCHIVE": "Candidature archivée",
+        "DRAFT_OFFER": "Offre préparée",
+        "SEND_OFFER": "Offre envoyée",
+        "FINANCE_COUNTER_OFFER": "Contre-proposition DAF",
+        "OFFER_AGREED": "Accord sur la contre-proposition",
+        "ACCEPT_OFFER": "Offre acceptée",
+        "REJECT_OFFER": "Offre refusée",
+        "HIRE_CANDIDATE": "Embauche",
+        "UPDATE_IT_PROVISIONING": "Dotation IT mise à jour",
+        "SUBMIT_MS365_EMAIL": "Compte Microsoft 365 créé",
+        "COMPLETE_IT_PROVISIONING": "Dotation IT terminée",
+        "SAVE_ONBOARDING_DRAFT": "Dossier RH enregistré (brouillon)",
+        "COMPLETE_ONBOARDING_PROFILE": "Dossier RH complété — profil créé",
+        "INTERVIEW_PLANNED": "Entretien planifié",
+        "INTERVIEW_CANCELLED": "Entretien annulé",
+        "INTERVIEW_PV": "PV d'entretien déposé",
+        "INTERVIEW_VALIDATED": "Entretien validé par RH",
+        "FINANCE_SUBMITTED": "Envoyé en validation financière",
+        "FINANCE_DECIDED": "Décision financière"
+      },
+      "FIELDS": {
+        "status": "Statut",
+        "email": "Adresse Microsoft 365",
+        "cv": "CV",
+        "round": "Tour",
+        "proposedSalary": "Salaire proposé",
+        "counterSalary": "Contre-proposition",
+        "proposedBy": "Proposé par",
+        "interviewType": "Type d'entretien",
+        "sequence": "N°",
+        "scheduledAt": "Prévu le",
+        "opinion": "Avis",
+        "result": "Résultat",
+        "recruitmentDemandId": "Demande de recrutement",
+        "employmentTypeId": "Type d'emploi",
+        "reason": "Motif",
+        "firstName": "Prénom",
+        "lastName": "Nom",
+        "hireDate": "Date d'embauche",
+        "contractType": "Type de contrat",
+        "contractEndDate": "Fin de contrat",
+        "probationEndDate": "Fin de période d'essai",
+        "isOnProbation": "En période d'essai",
+        "grade": "Grade",
+        "discipline": "Discipline",
+        "nogLevel": "Niveau NOG",
+        "noticePeriodDays": "Préavis (jours)",
+        "agreedNetSalary": "Salaire net convenu",
+        "contractDocumentName": "Contrat signé",
+        "regimeStartDate": "Début du régime horaire",
+        "cnssNumber": "N° CNSS",
+        "cnssAffiliationDate": "Date d'affiliation CNSS",
+        "maritalStatus": "Situation familiale",
+        "numberOfChildren": "Nombre d'enfants",
+        "dateOfBirth": "Date de naissance",
+        "gender": "Genre",
+        "nationality": "Nationalité",
+        "nationalId": "N° CIN",
+        "passportNumber": "N° passeport",
+        "personalAddress": "Adresse personnelle",
+        "bankName": "Banque",
+        "bankAccountNumber": "N° de compte",
+        "rib": "RIB",
+        "iban": "IBAN",
+        "socialSecurityNumber": "N° sécurité sociale",
+        "taxId": "Identifiant fiscal",
+        "emergencyContactName": "Contact d'urgence",
+        "emergencyContactRelation": "Lien avec le contact d'urgence",
+        "emergencyContactPhone": "Téléphone d'urgence",
+        "emailPersonal": "E-mail personnel",
+        "phone": "Téléphone",
+        "appliedPosition": "Poste visé",
+        "department": "Département",
+        "employmentType": "Type d'emploi",
+        "recruitmentDemand": "Demande de recrutement",
+        "expectedStartDate": "Date de début souhaitée",
+        "experienceYears": "Années d'expérience",
+        "location": "Localisation",
+        "salaireNetCandidat": "Salaire net souhaité",
+        "notes": "Notes"
+      },
+      "VALUES": {
+        "PENDING": "En attente",
+        "ACCEPTED": "Validée",
+        "REJECTED": "Refusée",
+        "OFFER_SENT": "Offre envoyée",
+        "IT_IN_PROGRESS": "Dotation IT en cours",
+        "EMAIL_RECEIVED": "E-mail reçu",
+        "HR_IN_PROGRESS": "Dossier RH en cours",
+        "HIRED": "Embauché",
+        "ARCHIVED": "Archivée",
+        "DRAFT": "Brouillon",
+        "OFFER_DRAFT": "Offre en préparation",
+        "IT_PENDING": "Dotation en attente",
+        "IT_IN_PROGRESS_IT": "Dotation en cours",
+        "IT_EMAIL_CREATED": "E-mail créé",
+        "IT_COMPLETED": "Dotation terminée",
+        "DRAFT_SAVED": "Brouillon enregistré",
+        "PROFILE_CREATED": "Profil créé",
+        "PLANNED": "Planifié",
+        "CANCELLED": "Annulé",
+        "VALIDATED": "Validé",
+        "PV_FILED": "PV déposé",
+        "FINANCE_PENDING": "En validation",
+        "FINANCE_APPROVED": "Approuvé",
+        "FINANCE_REJECTED": "Refusé",
+        "RH": "RH",
+        "DAF": "DAF",
+        "CANDIDATE": "Candidat",
+        "FAVORABLE": "Favorable",
+        "DEFAVORABLE": "Défavorable",
+        "PASS": "Réussi",
+        "FAIL": "Échoué",
+        "RESERVED": "Réservé",
+        "UNFAVORABLE": "Défavorable"
+      }
+    }
   },
   "CANDIDATES_BOARD": {
     "GUIDE": {
@@ -4690,6 +4847,10 @@
       "END": {
         "TITLE": "C'est terminé !",
         "TEXT": "Pour relancer ce guide, ouvrez « Aide & guides » en bas du menu depuis une fiche. Vous y trouverez aussi les questions fréquentes."
+      },
+      "CHANGES": {
+        "TITLE": "Historique des modifications",
+        "TEXT": "Chaque modification du profil : création, champs modifiés (avant / après) avec le motif saisi, nom, photo, intégration et cycle de vie, avec leur auteur. Recherche, filtres, export Excel, et « Consulter » pour le détail complet d'une ligne."
       }
     },
     "REMUNERATION_TAB": {
@@ -5625,6 +5786,77 @@
         "END_CONTRACT": "Fin de contrat",
         "CREATE_CONTRACT": "Création du contrat"
       }
+    },
+    "CHANGES": {
+      "TAB": "Historique des modifications",
+      "TITLE": "Historique des modifications du profil",
+      "SEARCH": "Rechercher dans l'historique du collaborateur…",
+      "ERROR": "Impossible de charger l'historique du collaborateur.",
+      "EMPTY": "Aucune modification enregistrée pour ce collaborateur.",
+      "CATEGORIES": {
+        "EMPLOI": "Emploi & poste",
+        "IDENTITE": "Identité",
+        "CONTACT": "Contact",
+        "BANCAIRE": "Bancaire",
+        "PROFIL": "Profil",
+        "CYCLE": "Cycle de vie"
+      },
+      "EVENTS": {
+        "CREATE_PROFILE": "Profil créé",
+        "UPDATE_PROFILE": "Profil modifié",
+        "UPDATE_FULL_NAME": "Nom modifié",
+        "UPLOAD_PHOTO": "Photo mise à jour",
+        "COMPLETE_ONBOARDING_PROFILE": "Intégration terminée",
+        "LIFECYCLE_OFFBOARDING": "Départ initié",
+        "LIFECYCLE_ACTIVE": "Passage à actif",
+        "LIFECYCLE_TERMINATED": "Contrat terminé",
+        "LIFECYCLE_ARCHIVED": "Profil archivé",
+        "LIFECYCLE_ON_MISSION": "Départ en mission"
+      },
+      "FIELDS": {
+        "fullName": "Nom complet",
+        "hireDate": "Date d'embauche",
+        "contractType": "Type de contrat",
+        "contractEndDate": "Fin de contrat",
+        "probationEndDate": "Fin de période d'essai",
+        "payrollMatricule": "Matricule",
+        "department": "Département",
+        "grade": "Grade",
+        "discipline": "Discipline",
+        "nogLevel": "Niveau NOG",
+        "regimeStartDate": "Début du régime horaire",
+        "regimeEndDate": "Fin du régime horaire",
+        "regimeReason": "Motif du régime horaire",
+        "dateOfBirth": "Date de naissance",
+        "gender": "Genre",
+        "nationality": "Nationalité",
+        "maritalStatus": "Situation familiale",
+        "numberOfChildren": "Nombre d'enfants",
+        "personalEmail": "Email personnel",
+        "phone": "Téléphone professionnel",
+        "personalPhone": "Téléphone personnel",
+        "personalAddress": "Adresse personnelle",
+        "emergencyContactName": "Contact d'urgence",
+        "emergencyContactRelation": "Lien du contact d'urgence",
+        "emergencyContactPhone": "Téléphone du contact d'urgence",
+        "bank": "Banque",
+        "iban": "IBAN",
+        "bankAccountNumber": "N° de compte",
+        "rib": "RIB",
+        "nationalId": "N° carte d'identité",
+        "passportNumber": "N° passeport",
+        "socialSecurityNumber": "N° sécurité sociale",
+        "taxId": "Identifiant fiscal",
+        "cnssNumber": "N° CNSS",
+        "cnssAffiliationDate": "Date d'affiliation CNSS",
+        "salaireNetCandidat": "Prétention nette candidat",
+        "salaireNetRh": "Salaire net RH",
+        "lifecycleStatus": "Statut"
+      }
+    },
+    "ACTIVITY": {
+      "BUTTON": "Activité",
+      "TITLE": "Activité du collaborateur"
     }
   },
   "OFFBOARDING": {
@@ -6169,6 +6401,62 @@
         "REOPENED": "Réouvert",
         "ARCHIVED": "Archivé"
       }
+    },
+    "ACTIVITY": {
+      "BUTTON": "Activité",
+      "SEARCH": "Rechercher dans l'activité…",
+      "EMPTY": "Aucune action enregistrée.",
+      "ERROR": "Impossible de charger l'activité.",
+      "TITLE": "Activité du dossier de départ",
+      "CATEGORIES": {
+        "DOSSIER": "Dossier",
+        "TACHES": "Tâches",
+        "MATERIEL": "Matériel",
+        "CHECKLIST": "Checklist",
+        "SOLDE": "Solde de tout compte",
+        "ENTRETIEN": "Entretien de sortie"
+      },
+      "FIELDS": {
+        "reason": "Motif",
+        "lastWorkingDay": "Dernier jour",
+        "accountDeactivationAt": "Désactivation des accès",
+        "executionDate": "Date d'exécution",
+        "label": "Libellé",
+        "code": "Code",
+        "group": "Groupe",
+        "isDone": "Fait",
+        "at": "Le",
+        "byNamedManager": "Par le manager désigné",
+        "prorata13": "Prorata 13e mois",
+        "assets": "Matériel"
+      },
+      "EVENTS": {
+        "OFFBOARDING_STARTED": "Offboarding initié",
+        "OFFBOARDING_DECLARATION_UPDATED": "Déclaration complétée",
+        "OFFBOARDING_MANAGER_VALIDATED": "Avis du manager enregistré",
+        "OFFBOARDING_HR_VALIDATED": "Validation RH",
+        "OFFBOARDING_HANDOVER_UPDATED": "Passation mise à jour",
+        "OFFBOARDING_TASK_DONE": "Tâche terminée",
+        "OFFBOARDING_TASK_SKIPPED": "Tâche ignorée",
+        "ASSET_RETURN_CONFIRMED": "Matériel restitué",
+        "OFFBOARDING_IT_SECURITY_UPDATED": "Désactivation des accès planifiée",
+        "OFFBOARDING_DISCHARGE_GENERATED": "Décharge générée",
+        "OFFBOARDING_CHECKLIST_UPDATED": "Checklist mise à jour",
+        "OFFBOARDING_CHECKLIST_ADDED": "Élément de checklist ajouté",
+        "OFFBOARDING_CHECKLIST_DELETED": "Élément de checklist supprimé",
+        "OFFBOARDING_KIT_DOCUMENT_GENERATED": "Document du Kit RH généré",
+        "EXIT_INTERVIEW_SCHEDULED": "Entretien de sortie planifié",
+        "EXIT_INTERVIEW_SAVED": "Entretien de sortie enregistré",
+        "OFFBOARDING_SETTLEMENT_UPDATED": "Solde mis à jour",
+        "OFFBOARDING_SETTLEMENT_SUGGESTED": "Lignes de solde proposées",
+        "OFFBOARDING_SETTLEMENT_LINE_ADDED": "Ligne de solde ajoutée",
+        "OFFBOARDING_SETTLEMENT_LINE_UPDATED": "Ligne de solde modifiée",
+        "OFFBOARDING_SETTLEMENT_LINE_DELETED": "Ligne de solde supprimée",
+        "OFFBOARDING_VALIDATED": "Dossier validé",
+        "OFFBOARDING_CANCELLED": "Offboarding annulé",
+        "OFFBOARDING_REOPENED": "Dossier réouvert",
+        "OFFBOARDING_ARCHIVED": "Dossier archivé"
+      }
     }
   },
   "ADMIN": {
@@ -6380,6 +6668,44 @@
       },
       "title": "Administration",
       "entity": "Entité {{pays}}",
+      "searchPlaceholder": "Rechercher un paramétrage…",
+      "matchedKeyword": "Contient : {{keyword}}",
+      "keywords": {
+        "roles": "rôles, permissions, droits, accès, profils, habilitations, rôle parent, périmètre pays, hiérarchie, manager",
+        "users": "utilisateurs, comptes, collaborateurs, e-mail, connexion, soldes de congés, créer un utilisateur, attribuer un rôle",
+        "parameters": "paramètres, paie, salaire, fuseau horaire, devise, configuration entité, réglages",
+        "holidays": "jours fériés, fêtes, calendrier, récurrent, année",
+        "request-types": "types de demandes, demandes, validation, SLA, niveau L1 L2, attestation, catégorie de demande",
+        "regimes": "régimes horaires, horaires, temps de travail, heures, planning, affectation régime, semaine",
+        "lists": "listes configurables, listes de choix, genre, types de contrat, profils AD, valeurs, statut, situation familiale",
+        "notifications": "notifications, e-mails, mails, alertes, destinataires, modèles e-mail, événements, CC, CCI",
+        "breaks": "pauses, pause déjeuner, pointage, règles légales, durée de pause",
+        "ref-data": "données de référence, grades, disciplines, niveaux NOG, départements, banques, nationalités, types de contrat, matériels informatiques, préavis, postes",
+        "overtime": "heures supplémentaires, heures sup, majoration, récupération, dépassement",
+        "interview-types": "types d'entretiens, entretiens, recrutement, candidats, planification entretien",
+        "candidate-emails": "e-mails candidats, offre, proposition, recrutement, modèles e-mail, lettre d'offre",
+        "offboarding-catalog": "offboarding, départ, sortie, démission, tâches, checklist, fin de contrat, types de contrat, rôle validateur",
+        "document-templates": "maquettes documents, modèles, attestation de travail, attestation de salaire, PDF, variables, génération",
+        "sharepoint": "SharePoint, dossiers, chemins, synchronisation, documents requis, diagnostic, classement",
+        "document-types": "types de documents, pièces, justificatifs, upload, dossier collaborateur, CIN, diplôme, RIB",
+        "absence-types": "types de congés, congés, absences, maladie, maternité, solde, justificatif, validateurs, congé payé",
+        "pays-calendar": "calendrier des entités, jours de repos, week-end, jours ouvrés, délais de congé, semaine de travail",
+        "autorisation-rules": "autorisations, sorties, quota, heures d'absence, règles autorisation",
+        "teletravail-rules": "télétravail, remote, travail à distance, demi-journée, plafond, quota, préavis",
+        "contract-alerts": "échéances de contrat, fin de contrat, période d'essai, CDD, CDI, alertes, types de contrat, renouvellement",
+        "help-faq": "FAQ, aide, questions, réponses, assistant, guides, chatbot",
+        "audit": "journal d'audit, historique, traçabilité, logs, modifications, qui a fait quoi"
+      },
+      "catTabsLabel": "Catégories d'administration",
+      "noResult": "Aucune section ne correspond à la recherche.",
+      "categories": {
+        "all": "Tous",
+        "access": "Accès & sécurité",
+        "time": "Temps & absences",
+        "career": "Recrutement & contrats",
+        "documents": "Documents",
+        "general": "Général"
+      },
       "back": "Retour",
       "countryMenu": "Changer de pays",
       "paysFromNavbar": "Plusieurs pays cochés : réglages de {{pays}}. Cochez un seul pays dans la barre pour en régler un autre.",
@@ -6783,6 +7109,36 @@
         "load": "Chargement impossible.",
         "save": "Enregistrement impossible.",
         "resolve": "La résolution a échoué."
+      },
+      "ACTIVITY": {
+        "BUTTON": "Activité",
+        "TITLE": "Activité SharePoint",
+        "SEARCH": "Rechercher dans l'activité…",
+        "EMPTY": "Aucune modification enregistrée.",
+        "ERROR": "Impossible de charger l'activité.",
+        "CATEGORIES": {
+          "CHEMINS": "Chemins",
+          "TYPES": "Types de document",
+          "OBLIGATOIRES": "Pièces obligatoires"
+        },
+        "EVENTS": {
+          "CREATE_LOCATION": "Chemin ajouté",
+          "UPDATE_LOCATION": "Chemin modifié",
+          "DELETE_LOCATION": "Chemin supprimé",
+          "CREATE_DOCUMENT_TYPE": "Type de document créé",
+          "UPDATE_DOCUMENT_TYPE": "Type de document modifié",
+          "DEACTIVATE_DOCUMENT_TYPE": "Type de document désactivé",
+          "SET_DOCUMENT_REQUIRED": "Pièce obligatoire modifiée"
+        },
+        "FIELDS": {
+          "pathTemplate": "Chemin",
+          "isActive": "Actif",
+          "deleted": "Supprimé",
+          "labelFr": "Libellé (FR)",
+          "labelEn": "Libellé (EN)",
+          "sortOrder": "Ordre",
+          "requiredForCompletion": "Requis pour un dossier complet"
+        }
       }
     },
     "docs": {
@@ -7016,6 +7372,45 @@
           "STAGE": "Stage",
           "FREELANCE": "Freelance",
           "CIVP": "CIVP"
+        },
+        "ACTIVITY": {
+          "BUTTON": "Activité",
+          "TITLE": "Activité du catalogue",
+          "TYPE_TITLE": "Activité — {{type}}",
+          "SEARCH": "Rechercher dans l'activité…",
+          "EMPTY": "Aucune modification enregistrée.",
+          "ERROR": "Impossible de charger l'activité.",
+          "CATEGORIES": {
+            "AJOUT": "Ajout",
+            "MODIFICATION": "Modification",
+            "STATUT": "Activation",
+            "SUPPRESSION": "Retrait"
+          },
+          "EVENTS": {
+            "CREATE_CATALOG_TASK": "Tâche ajoutée",
+            "UPDATE_CATALOG_TASK": "Tâche modifiée",
+            "ACTIVATE_CATALOG_TASK": "Tâche activée",
+            "DEACTIVATE_CATALOG_TASK": "Tâche désactivée",
+            "DELETE_CATALOG_TASK": "Tâche retirée"
+          },
+          "FIELDS": {
+            "taskLabel": "Libellé",
+            "taskCode": "Code",
+            "contractType": "Type de contrat",
+            "ownerRole": "Responsable",
+            "isMandatory": "Obligatoire",
+            "isBlocking": "Bloquante",
+            "slaWorkingDays": "Délai (jours ouvrés)",
+            "orderIndex": "Ordre",
+            "isActive": "Active"
+          },
+          "VALUES": {
+            "IT_OFFICER": "Responsable IT",
+            "FACILITIES_OFFICER": "Responsable des locaux",
+            "HOME_BASE_MANAGER": "Manager de rattachement",
+            "HR_OFFICER": "Responsable RH",
+            "FINANCE_OFFICER": "Responsable financier"
+          }
         }
       }
     },
@@ -7100,6 +7495,37 @@
           "HINT": "Sans choix propres, le type suit sa nature. Les choix sont les valeurs de la liste « Décision de contrat » : une valeur ajoutée là apparaît ici, sous le moment de son action.",
           "ERR_MAX": "Le nombre de renouvellements doit être compris entre 0 et 10.",
           "SAVED": "Décisions enregistrées."
+        },
+        "ACTIVITY": {
+          "BUTTON": "Activité",
+          "TITLE": "Activité — {{list}}",
+          "SEARCH": "Rechercher dans l'activité…",
+          "EMPTY": "Aucune modification enregistrée pour cette liste.",
+          "ERROR": "Impossible de charger l'activité.",
+          "CATEGORIES": {
+            "AJOUT": "Ajout",
+            "MODIFICATION": "Modification",
+            "SUPPRESSION": "Suppression",
+            "ORDRE": "Ordre"
+          },
+          "EVENTS": {
+            "CREATE_LIST_VALUE": "Valeur ajoutée",
+            "UPDATE_LIST_VALUE": "Valeur modifiée",
+            "DELETE_LIST_VALUE": "Valeur supprimée",
+            "REORDER_LIST_VALUES": "Liste réordonnée"
+          },
+          "FIELDS": {
+            "valueCode": "Code",
+            "labelFr": "Libellé (FR)",
+            "labelEn": "Libellé (EN)",
+            "isActive": "Active",
+            "sortOrder": "Position",
+            "order": "Nouvel ordre",
+            "trialRenewable": "Essai renouvelable",
+            "trialMaxRenewals": "Renouvellements max.",
+            "trialDecisions": "Décisions d'essai",
+            "endDecisions": "Décisions de fin"
+          }
         }
       },
       "refData": {
@@ -7911,7 +8337,50 @@
       "toCount": "À ({{count}})",
       "ccCount": "CC ({{count}})",
       "emailBodyLabel": "Corps de l'email",
-      "loadingTest": "Chargement du test…"
+      "loadingTest": "Chargement du test…",
+      "ACTIVITY": {
+        "BUTTON": "Activité",
+        "TITLE": "Activité des notifications",
+        "EVENT_TITLE": "Activité — {{event}}",
+        "SEARCH": "Rechercher dans l'activité…",
+        "EMPTY": "Aucune modification enregistrée.",
+        "ERROR": "Impossible de charger l'activité.",
+        "CATEGORIES": {
+          "REGLE": "Règle",
+          "DESTINATAIRES": "Destinataires",
+          "EVENEMENT": "Événement"
+        },
+        "EVENTS": {
+          "CREATE_NOTIFICATION_RULE": "Règle créée",
+          "UPDATE_NOTIFICATION_RULE": "Règle modifiée",
+          "ADD_INAPP_RECIPIENT": "Destinataire in-app ajouté",
+          "REMOVE_INAPP_RECIPIENT": "Destinataire in-app retiré",
+          "ADD_EMAIL_RECIPIENT": "Destinataire e-mail ajouté",
+          "REMOVE_EMAIL_RECIPIENT": "Destinataire e-mail retiré",
+          "UPDATE_NOTIFICATION_EVENT_TYPE": "Entité par défaut modifiée"
+        },
+        "FIELDS": {
+          "eventCode": "Événement",
+          "sendInapp": "Notification in-app",
+          "sendEmail": "E-mail",
+          "inappTitle": "Titre in-app",
+          "inappBody": "Texte in-app",
+          "emailSubject": "Objet de l'e-mail",
+          "mode": "Mode",
+          "role": "Rôle",
+          "permission": "Permission",
+          "field": "Champ",
+          "defaultEntityType": "Entité par défaut"
+        },
+        "VALUES": {
+          "ALL": "Tous les membres du rôle",
+          "MANAGER": "Le manager",
+          "PERMISSION": "Par permission",
+          "TO": "À",
+          "CC": "Cc",
+          "BCC": "Cci"
+        }
+      }
     },
     "autorisationRules": {
       "intro": "Combien de temps un collaborateur peut s'absenter sur autorisation, par entité. Un champ vide signifie « aucune limite » — zéro refuserait toute demande.",
@@ -7995,6 +8464,26 @@
       "empty": "Aucune entité à configurer.",
       "errLoad": "Impossible de charger les règles.",
       "errSave": "Les règles n'ont pas pu être enregistrées."
+    },
+    "filters": {
+      "title": "Filtres",
+      "apply": "Appliquer",
+      "cancel": "Annuler",
+      "reset": "Réinitialiser",
+      "trigger": "Filtrer",
+      "clearAll": "Tout effacer",
+      "removeFilter": "Retirer le filtre",
+      "activeFilters": "Filtres appliqués",
+      "all": "Tous",
+      "allFem": "Toutes",
+      "status": "Statut",
+      "active": "Actif",
+      "inactive": "Inactif",
+      "yes": "Oui",
+      "no": "Non",
+      "holidays": {
+        "year": "Année"
+      }
     }
   },
   "REQUESTS": {
@@ -8244,6 +8733,44 @@
       "RESET": "Réinitialiser l'affichage du tableau",
       "SORT_BY": "Trier par {column}",
       "SEARCH": "Rechercher…"
+    },
+    "ACTIVITY": {
+      "BUTTON": "Activité",
+      "SEARCH": "Rechercher dans l'activité…",
+      "EMPTY": "Aucune action enregistrée.",
+      "ERROR": "Impossible de charger l'activité.",
+      "TITLE": "Activité de la demande",
+      "CATEGORIES": {
+        "DEMANDE": "Demande",
+        "VALIDATION": "Validation",
+        "TRAITEMENT": "Traitement",
+        "DOCUMENT": "Document"
+      },
+      "EVENTS": {
+        "SUBMIT_REQUEST": "Demande déposée",
+        "PROCESS_REQUEST_APPROVED": "Demande approuvée",
+        "PROCESS_REQUEST_REJECTED": "Demande refusée",
+        "PROCESS_REQUEST_RESOLVED": "Demande traitée",
+        "PROCESS_REQUEST_IN_EXECUTION": "Demande en cours d’exécution",
+        "CANCEL_REQUEST": "Demande annulée",
+        "APPROVAL_APPROVED": "Validation accordée",
+        "APPROVAL_REJECTED": "Validation refusée",
+        "APPROVAL_RETURNED": "Demande renvoyée pour complément",
+        "DOCUMENT_GENERATED": "Document généré"
+      },
+      "FIELDS": {
+        "requestType": "Type de demande",
+        "channel": "Canal",
+        "status": "Statut",
+        "level": "Niveau",
+        "documentType": "Document"
+      },
+      "VALUES": {
+        "WEB": "Web",
+        "MOBILE": "Mobile",
+        "L1": "Niveau 1",
+        "L2": "Niveau 2"
+      }
     }
   },
   "IT_PROVISIONING": {
@@ -8434,6 +8961,53 @@
       "completeError": "Erreur lors de la finalisation.",
       "saveBeforeCompleteError": "Erreur lors de l'enregistrement avant finalisation.",
       "currentStep": "étape courante"
+    },
+    "ACTIVITY": {
+      "BUTTON": "Activité",
+      "SEARCH": "Rechercher dans l'activité…",
+      "EMPTY": "Aucune action enregistrée.",
+      "ERROR": "Impossible de charger l'activité.",
+      "TITLE": "Activité de la dotation",
+      "CATEGORIES": {
+        "SUIVI": "Suivi",
+        "MATERIEL": "Matériel",
+        "LICENCES": "Licences",
+        "COMPTES": "Comptes",
+        "NOTES": "Notes"
+      },
+      "EVENTS": {
+        "PROVISIONING_OPENED": "Dotation ouverte",
+        "UPDATE_IT_PROVISIONING": "Dotation mise à jour",
+        "SUBMIT_MS365_EMAIL": "Compte Microsoft 365 créé",
+        "COMPLETE_IT_PROVISIONING": "Dotation terminée"
+      },
+      "FIELDS": {
+        "status": "Statut",
+        "email": "Adresse Microsoft 365",
+        "licenseOffice365": "Licence Office 365",
+        "licenseAutocad": "Licence AutoCAD",
+        "licenseRevit": "Licence Revit",
+        "licenseAutodesk": "Licence Autodesk",
+        "licenseKaspersky": "Licence Kaspersky",
+        "licenseOther": "Autre licence",
+        "adAccountCreated": "Compte AD créé",
+        "adProfileType": "Profil AD",
+        "notes": "Notes",
+        "asset": {
+          "LAPTOP": "PC portable",
+          "MOUSE": "Souris",
+          "KEYBOARD": "Clavier",
+          "SCREEN": "Écran",
+          "HEADSET": "Casque",
+          "DOCKING_STATION": "Station d'accueil"
+        }
+      },
+      "VALUES": {
+        "PENDING": "En attente",
+        "IN_PROGRESS": "En cours",
+        "EMAIL_CREATED": "Email créé",
+        "COMPLETED": "Complété"
+      }
     }
   },
   "LEAVE": {
@@ -8552,7 +9126,31 @@
       "OPEN": "Voir la demande",
       "REQUEST": "Demander le passage en CDI"
     },
-    "CONVERT_INFO": "Passage validé par {{by}} — salaire net retenu : {{salary}}. Le contrat CDI sera créé à la date ci-dessous."
+    "CONVERT_INFO": "Passage validé par {{by}} — salaire net retenu : {{salary}}. Le contrat CDI sera créé à la date ci-dessous.",
+    "ACTIVITY": {
+      "BUTTON": "Activité",
+      "SEARCH": "Rechercher dans l'activité…",
+      "EMPTY": "Aucune action enregistrée.",
+      "ERROR": "Impossible de charger l'activité.",
+      "TITLE": "Activité de la demande",
+      "CATEGORIES": {
+        "DEMANDE": "Demande",
+        "DECISION": "Décision",
+        "CONTRAT": "Contrat CDI"
+      },
+      "FIELDS": {
+        "netSalary": "Salaire net",
+        "startDate": "Date de début"
+      },
+      "EVENTS": {
+        "SUBMIT": "Demande déposée",
+        "APPROVE": "Validée",
+        "REJECT": "Refusée",
+        "ESCALATE": "Escaladée",
+        "CANCEL": "Annulée",
+        "CONVERT": "Contrat CDI établi"
+      }
+    }
   },
   "AUDIT": {
     "TITLE": "Journal d'audit",
@@ -8591,7 +9189,9 @@
     "FILTER_DATE": "Période",
     "ALL": "Tous",
     "EMPTY_FILTERED": "Aucune entrée d'audit ne correspond à ces filtres.",
-    "PAYS_SCOPE": "Entité : {{pays}} — les entrées sans pays (rôles, utilisateurs, catalogues) restent affichées."
+    "PAYS_SCOPE": "Entité : {{pays}} — les entrées sans pays (rôles, utilisateurs, catalogues) restent affichées.",
+    "SEARCH_PLACEHOLDER": "Rechercher (acteur, élément, référence, valeur…)",
+    "FILTER_PERIOD": "Période"
   },
   "NAV": {
     "MY_INTERVIEWS": "Mes entretiens",
@@ -8839,6 +9439,30 @@
       "IN_DAYS": "dans {{days}} j",
       "LATE": "Retard",
       "LATE_DAYS": "{{days}} j de retard"
+    },
+    "ACTIVITY": {
+      "BUTTON": "Activité",
+      "SEARCH": "Rechercher dans l'activité…",
+      "EMPTY": "Aucune action enregistrée.",
+      "ERROR": "Impossible de charger l'activité.",
+      "TITLE": "Activité de la mission",
+      "CATEGORIES": {
+        "DEMANDE": "Demande",
+        "RH": "Décision RH",
+        "FINANCE": "Décision finance"
+      },
+      "EVENTS": {
+        "CREATED": "Mission créée",
+        "PENDING_HR": "Envoyée aux RH",
+        "PENDING_FINANCE": "Validée par les RH — envoyée à la finance",
+        "REJECTED_HR": "Refusée par les RH",
+        "APPROVED": "Validée par la finance",
+        "REJECTED_FINANCE": "Refusée par la finance",
+        "CANCELLED": "Mission annulée"
+      },
+      "FIELDS": {
+        "status": "Statut"
+      }
     }
   },
   "BILLETERIE": {
@@ -9156,7 +9780,54 @@
       "ERR_LOAD": "Impossible de charger les types de congé.",
       "ERR_SAVE": "L'enregistrement a échoué.",
       "ERR_REQUIRED": "Complétez les champs obligatoires.",
-      "ERR_ROLES": "Les rôles validateurs n'ont pas pu être chargés."
+      "ERR_ROLES": "Les rôles validateurs n'ont pas pu être chargés.",
+      "ACTIVITY": {
+        "BUTTON": "Activité",
+        "SEARCH": "Rechercher dans l'activité…",
+        "EMPTY": "Aucune action enregistrée.",
+        "ERROR": "Impossible de charger l'activité.",
+        "TITLE": "Activité des types d'absence",
+        "CATEGORIES": {
+          "CREATION": "Création",
+          "MODIFICATION": "Modification",
+          "STATUT": "Activation",
+          "SUPPRESSION": "Retrait"
+        },
+        "EVENTS": {
+          "CREATE_ABSENCE_TYPE": "Type créé",
+          "UPDATE_ABSENCE_TYPE": "Type modifié",
+          "ACTIVATE_ABSENCE_TYPE": "Type activé",
+          "DEACTIVATE_ABSENCE_TYPE": "Type désactivé",
+          "RETIRE_ABSENCE_TYPE": "Type retiré"
+        },
+        "FIELDS": {
+          "code": "Code",
+          "labelFr": "Libellé (FR)",
+          "labelEn": "Libellé (EN)",
+          "active": "Actif",
+          "tracksBalance": "Décompte un solde",
+          "balanceField": "Solde utilisé",
+          "includedInHrStats": "Compté dans les statistiques RH",
+          "requiresJustification": "Justificatif obligatoire",
+          "maxDays": "Durée maximale (jours)",
+          "advanceNoticeDays": "Préavis (jours)",
+          "leaveGapDays": "Délai entre deux demandes (jours)",
+          "description": "Description",
+          "displayOrder": "Ordre d'affichage",
+          "allowedGender": "Réservé au genre",
+          "managerCanView": "Visible par le manager",
+          "approverResolutionStrategy": "Règle de validation",
+          "approverRoles": "Rôles valideurs",
+          "deleted": "Retiré"
+        },
+        "VALUES": {
+          "CONGE": "Congé",
+          "MALADIE": "Maladie",
+          "TELETRAVAIL": "Télétravail",
+          "MALE": "Homme",
+          "FEMALE": "Femme"
+        }
+      }
     },
     "DAYS": "j",
     "MODIF": {
@@ -9364,6 +10035,8 @@
     "ERR_ACTION": "L'opération n'a pas pu être effectuée."
   },
   "COMMON": {
+    "exportExcel": "Exporter (Excel)",
+    "exportError": "L'export a échoué.",
     "close": "Fermer",
     "loading": "Chargement…",
     "remove": "Retirer",
@@ -9468,6 +10141,111 @@
       "contractType": "Contrat : {{value}}",
       "round": "Tour {{value}}",
       "proposedSalary": "Salaire proposé : {{value}}"
+    }
+  },
+  "HISTORY_TABLE": {
+    "SEARCH": "Rechercher dans l'historique…",
+    "ERROR": "Impossible de charger l'historique.",
+    "EMPTY": "Aucun événement enregistré.",
+    "EXPORT": "Excel",
+    "EXPORT_ERROR": "Échec de l'export Excel.",
+    "PER_PAGE": "Par page",
+    "SUMMARY": "{{start}}–{{end}} sur {{total}}",
+    "DETAIL_TITLE": "Détail de l'événement",
+    "COL_DATE": "Date",
+    "COL_CATEGORY": "Domaine",
+    "COL_EVENT": "Événement",
+    "COL_USER": "Par",
+    "COL_DETAILS": "Détail",
+    "COL_COMMENT": "Motif / commentaire",
+    "CHANGES": "Modifications",
+    "COL_FIELD": "Champ",
+    "COL_BEFORE": "Avant",
+    "COL_AFTER": "Après",
+    "CREATED": "Ajout",
+    "NO_CHANGES": "Aucun champ détaillé pour cet événement.",
+    "MORE": "autre(s) champ(s) — voir « Consulter »",
+    "MASKED_HINT": "Les données confidentielles sont masquées pour votre profil.",
+    "VIEW": "Consulter",
+    "ALL_CATEGORIES": "Tous les domaines",
+    "ALL_EVENTS": "Tous les événements",
+    "FILTER_PERIOD": "Période",
+    "FILTERS": "Filtres",
+    "APPLY": "Appliquer",
+    "CANCEL": "Annuler",
+    "RESET": "Réinitialiser",
+    "SYSTEM": "Système",
+    "YES": "Oui",
+    "NO": "Non",
+    "ALL": "Tout",
+    "TODAY": "Aujourd'hui",
+    "YESTERDAY": "Hier",
+    "SHOW_MORE": "Afficher plus",
+    "MORE_CHANGES": "autre(s) changement(s)",
+    "LESS": "Réduire",
+    "VIEW_DETAIL": "Voir le détail",
+    "OPEN": "Ouvrir"
+  },
+  "REQUEST_HISTORY": {
+    "TITLE": "Activité de la demande",
+    "EMPTY": "Aucune étape enregistrée.",
+    "AWAITING": "En attente de décision",
+    "SYSTEM": "Système",
+    "YES": "Oui",
+    "NO": "Non",
+    "EVENTS": {
+      "SUBMIT": "Demande déposée",
+      "SETTLE": "Saisie par les RH (régularisation)",
+      "UPDATE": "Demande modifiée",
+      "APPROVE": "Demande validée",
+      "REJECT": "Demande refusée",
+      "WITHDRAW": "Demande retirée par le collaborateur",
+      "ARCHIVE": "Demande archivée / annulée",
+      "RESCHEDULE": "Dates du congé modifiées",
+      "CHANGE_REQUESTED": "Demande de modification des dates",
+      "CHANGE_MANAGER_APPROVED": "Modification acceptée par le responsable",
+      "CHANGE_MANAGER_REJECTED": "Modification refusée par le responsable",
+      "CHANGE_HR_APPROVED": "Modification approuvée par les RH",
+      "CHANGE_HR_REJECTED": "Modification refusée par les RH",
+      "CANCEL_REQUESTED": "Demande d'annulation",
+      "CANCEL_MANAGER_APPROVED": "Annulation acceptée par le responsable",
+      "CANCEL_MANAGER_REJECTED": "Annulation refusée par le responsable",
+      "CANCEL_HR_APPROVED": "Annulation approuvée par les RH",
+      "CANCEL_HR_REJECTED": "Annulation refusée par les RH"
+    },
+    "FIELDS": {
+      "etat": "Statut",
+      "type": "Type",
+      "category": "Durée",
+      "dateDebut": "Début",
+      "dateFin": "Fin",
+      "totalJours": "Jours",
+      "justificatif": "Justificatif",
+      "reason": "Motif",
+      "responsable": "Responsable",
+      "responsableAdjoint": "Responsable adjoint",
+      "date": "Date",
+      "startTime": "De",
+      "endTime": "À",
+      "dureeMinutes": "Durée",
+      "jours": "Jours",
+      "nouvelleDateDebut": "Nouveau début",
+      "nouvelleDateFin": "Nouvelle fin",
+      "nouveauTotal": "Nouveau total (jours)"
+    },
+    "CATEGORY": {
+      "MULTIPLE_DAYS": "Plusieurs jours",
+      "FULL_DAY": "Journée entière",
+      "HALF_DAY_MORNING": "Demi-journée matin",
+      "HALF_DAY_AFTERNOON": "Demi-journée après-midi"
+    },
+    "SEARCH": "Rechercher dans l'activité…",
+    "ERROR": "Impossible de charger l'activité.",
+    "CATEGORIES": {
+      "DEPOT": "Dépôt",
+      "DECISION": "Décision",
+      "MODIFICATION": "Modification",
+      "ANNULATION": "Annulation"
     }
   }
 }

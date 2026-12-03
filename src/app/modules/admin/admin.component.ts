@@ -2,13 +2,13 @@ import {
   Component, DestroyRef, Signal, WritableSignal, computed, effect, inject, signal, untracked,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { NgTemplateOutlet } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { PageGuideComponent } from '../../shared/guide/page-guide.component';
 import { GuideStep } from '../../shared/guide/page-guide.types';
 import {
   CardComponent, PageComponent, PageHeaderComponent,
+  TabsComponent, TabItem, SearchToolbarComponent,
 } from '@khalilrebhiitec/daf360';
 import { UserStore }   from '../../core/user.store';
 import { injectHeaderPays } from '../../core/header-pays';
@@ -103,60 +103,64 @@ const TONE_ICON: Record<string, { iconColor: string; iconBg: string }> = {
   danger:    { iconColor: 'text-danger',    iconBg: 'bg-danger/10' },
 };
 
+/** Catégories des cartes de l'accueil — filtre purement visuel (daf-tabs), comme /finance/admin. */
+type AdminCategory = 'access' | 'time' | 'career' | 'documents' | 'general';
+const CATEGORIES: AdminCategory[] = ['access', 'time', 'career', 'documents', 'general'];
+
 /** `permission`: one code, or any-of several (the audit log keeps the three it always had). */
-const TABS: { key: AdminTab; labelKey: string; permission: string | string[]; icon: string; tone: keyof typeof TONE_ICON }[] = [
-  { key: 'roles',               labelKey: 'ADMIN.shell.tabs.roles',               permission: 'GET_ROLES',                  icon: 'admin_panel_settings', tone: 'primary' },
+const TABS: { key: AdminTab; category: AdminCategory; labelKey: string; permission: string | string[]; icon: string; tone: keyof typeof TONE_ICON }[] = [
+  { key: 'roles', category: 'access',               labelKey: 'ADMIN.shell.tabs.roles',               permission: 'GET_ROLES',                  icon: 'admin_panel_settings', tone: 'primary' },
   // The account register: the only screen that shows accounts WITHOUT an HR file, which
   // every other list filters out on purpose.
-  { key: 'users',               labelKey: 'ADMIN.shell.tabs.users',               permission: 'GET_USERS',                  icon: 'person',                tone: 'secondary' },
-  { key: 'parameters',          labelKey: 'ADMIN.shell.tabs.parameters',          permission: 'GET_PAYS',                   icon: 'tune',                  tone: 'secondary' },
-  { key: 'holidays',            labelKey: 'ADMIN.shell.tabs.holidays',            permission: 'GET_HOLIDAYS',               icon: 'event',                 tone: 'teal' },
-  { key: 'request-types',       labelKey: 'ADMIN.shell.tabs.requestTypes',        permission: 'GET_ROLES',                  icon: 'description',           tone: 'primary' },
-  { key: 'regimes',             labelKey: 'ADMIN.shell.tabs.regimes',             permission: 'GET_ROLES',                  icon: 'schedule',              tone: 'warning' },
-  { key: 'lists',               labelKey: 'ADMIN.shell.tabs.lists',               permission: 'ADMIN_LISTS',                icon: 'list_alt',              tone: 'secondary' },
-  { key: 'notifications',       labelKey: 'ADMIN.shell.tabs.notifications',       permission: 'ADMIN_NOTIFICATIONS',        icon: 'notifications',         tone: 'primary' },
-  { key: 'breaks',               labelKey: 'ADMIN.shell.tabs.breaks',              permission: 'ADMIN_BREAKS',               icon: 'free_breakfast',        tone: 'teal' },
-  { key: 'ref-data',            labelKey: 'ADMIN.shell.tabs.refData',             permission: 'ADMIN_LISTS',                icon: 'storage',               tone: 'secondary' },
-  { key: 'overtime',             labelKey: 'ADMIN.shell.tabs.overtime',            permission: 'GET_PAYS',                   icon: 'more_time',             tone: 'warning' },
-  { key: 'interview-types',      labelKey: 'ADMIN.shell.tabs.interviewTypes',      permission: 'RH_ADMIN_INTERVIEW_TYPES',   icon: 'forum',                 tone: 'primary' },
+  { key: 'users', category: 'access',               labelKey: 'ADMIN.shell.tabs.users',               permission: 'GET_USERS',                  icon: 'person',                tone: 'secondary' },
+  { key: 'parameters', category: 'general',          labelKey: 'ADMIN.shell.tabs.parameters',          permission: 'GET_PAYS',                   icon: 'tune',                  tone: 'secondary' },
+  { key: 'holidays', category: 'time',            labelKey: 'ADMIN.shell.tabs.holidays',            permission: 'GET_HOLIDAYS',               icon: 'event',                 tone: 'teal' },
+  { key: 'request-types', category: 'general',       labelKey: 'ADMIN.shell.tabs.requestTypes',        permission: 'GET_ROLES',                  icon: 'description',           tone: 'primary' },
+  { key: 'regimes', category: 'time',             labelKey: 'ADMIN.shell.tabs.regimes',             permission: 'GET_ROLES',                  icon: 'schedule',              tone: 'warning' },
+  { key: 'lists', category: 'general',               labelKey: 'ADMIN.shell.tabs.lists',               permission: 'ADMIN_LISTS',                icon: 'list_alt',              tone: 'secondary' },
+  { key: 'notifications', category: 'general',       labelKey: 'ADMIN.shell.tabs.notifications',       permission: 'ADMIN_NOTIFICATIONS',        icon: 'notifications',         tone: 'primary' },
+  { key: 'breaks', category: 'time',               labelKey: 'ADMIN.shell.tabs.breaks',              permission: 'ADMIN_BREAKS',               icon: 'free_breakfast',        tone: 'teal' },
+  { key: 'ref-data', category: 'general',            labelKey: 'ADMIN.shell.tabs.refData',             permission: 'ADMIN_LISTS',                icon: 'storage',               tone: 'secondary' },
+  { key: 'overtime', category: 'time',             labelKey: 'ADMIN.shell.tabs.overtime',            permission: 'GET_PAYS',                   icon: 'more_time',             tone: 'warning' },
+  { key: 'interview-types', category: 'career',      labelKey: 'ADMIN.shell.tabs.interviewTypes',      permission: 'RH_ADMIN_INTERVIEW_TYPES',   icon: 'forum',                 tone: 'primary' },
   // Emails sent to candidates (the offer): recruitment configuration, same gate as the
   // interview types beside it — and what the backend checks (V134).
-  { key: 'candidate-emails',     labelKey: 'ADMIN.shell.tabs.candidateEmails',     permission: 'RH_ADMIN_INTERVIEW_TYPES',   icon: 'forward_to_inbox',      tone: 'primary' },
-  { key: 'offboarding-catalog',   labelKey: 'ADMIN.shell.tabs.offboardingCatalog',  permission: 'RH_MANAGE_OFFBOARDING',      icon: 'logout',                tone: 'danger' },
-  { key: 'document-templates',    labelKey: 'ADMIN.shell.tabs.documentTemplates',   permission: 'HR_ADMIN_ROLES',             icon: 'article',               tone: 'teal' },
+  { key: 'candidate-emails', category: 'career',     labelKey: 'ADMIN.shell.tabs.candidateEmails',     permission: 'RH_ADMIN_INTERVIEW_TYPES',   icon: 'forward_to_inbox',      tone: 'primary' },
+  { key: 'offboarding-catalog', category: 'career',   labelKey: 'ADMIN.shell.tabs.offboardingCatalog',  permission: 'RH_MANAGE_OFFBOARDING',      icon: 'logout',                tone: 'danger' },
+  { key: 'document-templates', category: 'documents',    labelKey: 'ADMIN.shell.tabs.documentTemplates',   permission: 'HR_ADMIN_ROLES',             icon: 'article',               tone: 'teal' },
   // Its own permission, not HR_ADMIN_ROLES: the folder browser in this tab can enumerate
   // every employee folder on the HR SharePoint site, which is a different capability from
   // editing roles even though the same people hold both today.
-  { key: 'sharepoint',            labelKey: 'ADMIN.shell.tabs.sharepoint',          permission: 'ADMIN_SHAREPOINT',           icon: 'folder_shared',         tone: 'primary' },
+  { key: 'sharepoint', category: 'documents',            labelKey: 'ADMIN.shell.tabs.sharepoint',          permission: 'ADMIN_SHAREPOINT',           icon: 'folder_shared',         tone: 'primary' },
   // The per-country catalogue of what may be uploaded into a dossier (document_types). Its
   // own card, not a SharePoint tab: a type exists whether or not it has a SharePoint folder.
   // HR_ADMIN_ROLES: one of the three authorities the backend endpoints accept, and the one
   // that already opens « Modèles de documents ».
-  { key: 'document-types',        labelKey: 'ADMIN.shell.tabs.documentTypes',       permission: 'HR_ADMIN_ROLES',             icon: 'topic',                 tone: 'teal' },
+  { key: 'document-types', category: 'documents',        labelKey: 'ADMIN.shell.tabs.documentTypes',       permission: 'HR_ADMIN_ROLES',             icon: 'topic',                 tone: 'teal' },
   // The leave-type catalogue: what a congé IS, as opposed to the congés themselves, which
   // live under /rh/conges. It belongs with the other configurable lists and not in its own
   // nav group — someone adding a leave type is doing the same thing as someone adding a
   // holiday or a request type, and looks in the same place for it.
-  { key: 'absence-types',         labelKey: 'ADMIN.shell.tabs.absenceTypes',        permission: 'CREATE_ABSENCE_TYPE',        icon: 'beach_access',          tone: 'teal' },
+  { key: 'absence-types', category: 'time',         labelKey: 'ADMIN.shell.tabs.absenceTypes',        permission: 'CREATE_ABSENCE_TYPE',        icon: 'beach_access',          tone: 'teal' },
   // Which days an entity rests, and its two default leave delays. Same gate as the timezone
   // setting it sits beside — configuring an entity's hours and configuring which days it
   // works at all are the same job.
-  { key: 'pays-calendar',         labelKey: 'ADMIN.shell.tabs.paysCalendar',        permission: 'ADMIN_REGIMES',              icon: 'calendar_month',        tone: 'warning' },
+  { key: 'pays-calendar', category: 'time',         labelKey: 'ADMIN.shell.tabs.paysCalendar',        permission: 'ADMIN_REGIMES',              icon: 'calendar_month',        tone: 'warning' },
   // Autorisation quotas per entity. Same gate as the calendar beside it — both decide what
   // an entity's working rules ARE, rather than acting on one person's request.
-  { key: 'autorisation-rules',    labelKey: 'ADMIN.shell.tabs.autorisationRules',   permission: 'ADMIN_REGIMES',              icon: 'schedule',              tone: 'warning' },
+  { key: 'autorisation-rules', category: 'time',    labelKey: 'ADMIN.shell.tabs.autorisationRules',   permission: 'ADMIN_REGIMES',              icon: 'schedule',              tone: 'warning' },
   // Télétravail rules per entity — durations (the half-day option), caps, notice, balance.
   // Same gate as the autorisation rules beside it, for the same reason.
-  { key: 'teletravail-rules',     labelKey: 'ADMIN.shell.tabs.teletravailRules',    permission: 'ADMIN_REGIMES',              icon: 'home_work',             tone: 'warning' },
+  { key: 'teletravail-rules', category: 'time',     labelKey: 'ADMIN.shell.tabs.teletravailRules',    permission: 'ADMIN_REGIMES',              icon: 'home_work',             tone: 'warning' },
   // How many days ahead HR hears about a contract end / a trial-period end. ADMIN_ROLES
   // because that is what the backend's config update checks.
-  { key: 'contract-alerts',       labelKey: 'ADMIN.shell.tabs.contractAlerts',      permission: 'ADMIN_ROLES',                icon: 'event_upcoming',        tone: 'danger' },
+  { key: 'contract-alerts', category: 'career',       labelKey: 'ADMIN.shell.tabs.contractAlerts',      permission: 'ADMIN_ROLES',                icon: 'event_upcoming',        tone: 'danger' },
   // Questions / answers typed by HR, shown by the help assistant and « Aide & guides » next
   // to the FAQ shipped with the app. HR_ADMIN_ROLES: what the backend's HelpFaqService checks.
-  { key: 'help-faq',              labelKey: 'ADMIN.shell.tabs.helpFaq',             permission: 'HR_ADMIN_ROLES',             icon: 'smart_toy',             tone: 'teal' },
+  { key: 'help-faq', category: 'general',              labelKey: 'ADMIN.shell.tabs.helpFaq',             permission: 'HR_ADMIN_ROLES',             icon: 'smart_toy',             tone: 'teal' },
   // The merged audit_log + audit_trail timeline. Was a sidebar entry of its own (/rh/audit,
   // which now redirects here); same three codes as that route had, so nobody loses it.
-  { key: 'audit',                 labelKey: 'ADMIN.shell.tabs.audit',
+  { key: 'audit', category: 'access',                 labelKey: 'ADMIN.shell.tabs.audit',
     permission: ['HR_ADMIN_ROLES', 'HR_CREATE_PROFILE', 'HR_UPDATE_PROFILE'],                                    icon: 'history',               tone: 'secondary' },
 ];
 
@@ -180,7 +184,8 @@ const GUIDE_STEPS: GuideStep[] = [
     CardComponent,
     PageComponent,
     PageHeaderComponent,
-    NgTemplateOutlet,
+    TabsComponent,
+    SearchToolbarComponent,
     RolesAdminComponent,
     UsersAdminComponent,
     ParametersAdminComponent,
@@ -225,36 +230,43 @@ const GUIDE_STEPS: GuideStep[] = [
             <h2 class="page-title">{{ 'ADMIN.shell.title' | translate }}</h2>
             <p class="page-sub">{{ 'ADMIN.shell.entity' | translate:{ pays: currentPays() } }}</p>
           </div>
-          <ng-container *ngTemplateOutlet="paysPicker" />
         </div>
       }
-
-      <!-- The entity now comes from the navbar flags (no picker of its own). This page sets
-           up ONE entity at a time, so when several flags (or none) are ticked it says which
-           one it is showing, drawn on the home and in every tab's header. -->
-      <ng-template #paysPicker>
-        @if (paysHint()) {
-          <p class="pays-hint">
-            <span class="material-symbols-outlined">info</span>
-            <span>{{ 'ADMIN.shell.paysFromNavbar' | translate:{ pays: currentPays() } }}</span>
-          </p>
-        }
-      </ng-template>
 
       @if (activeTab() === null) {
         <!-- Same module-card recipe as /finance/home: a flex-wrap grid of clickable
              daf-card tiles, one per admin section, instead of a side-nav + tab strip. -->
+        <!-- Même barre que /finance/admin : daf-tabs de catégorie à gauche, recherche à
+             droite (flex-1), sur un fond blanc commun. Filtre purement côté client. -->
+        <div class="admin-toolbar flex flex-wrap items-center gap-3 bg-white rounded-xl p-2">
+          <daf-tabs
+            [tabs]="categoryTabs()"
+            [active]="categoryFilter()"
+            (activeChange)="categoryFilter.set($event)"
+            variant="pill"
+            idPrefix="rh-admin-cat"
+            [tabsLabel]="'ADMIN.shell.catTabsLabel' | translate" />
+          <daf-search-toolbar class="flex-1" [card]="false"
+            [placeholder]="'ADMIN.shell.searchPlaceholder' | translate"
+            [value]="search()"
+            [debounce]="200"
+            (valueChange)="search.set($event)" />
+        </div>
+
         <section class="admin-cards" data-guide="cards">
-          @for (tab of visibleTabs(); track tab.key) {
+          @for (tab of filteredTabs(); track tab.key) {
             <daf-card
               class="admin-card"
               [options]="{
                 variant: 'glass', padding: 'lg', radius: 'xl', hoverable: true, clickable: true, fullHeight: true,
                 icon: tab.icon, iconFilled: true,
                 iconBg: toneIcon(tab.tone).iconBg, iconColor: toneIcon(tab.tone).iconColor,
-                title: (tab.labelKey | translate)
+                title: (tab.labelKey | translate),
+                description: tab.match ? ('ADMIN.shell.matchedKeyword' | translate:{ keyword: tab.match }) : undefined
               }"
               (cardClick)="activeTab.set(tab.key)" />
+          } @empty {
+            <p class="admin-empty">{{ 'ADMIN.shell.noResult' | translate }}</p>
           }
         </section>
       } @else {
@@ -270,11 +282,7 @@ const GUIDE_STEPS: GuideStep[] = [
                 class="tab-breadcrumb-header"
                 [title]="currentTabLabelKey() | translate"
                 [breadcrumbs]="[{ label: ('ADMIN.shell.title' | translate) }, { label: (currentTabLabelKey() | translate) }]"
-                (breadcrumbNavigate)="activeTab.set(null)">
-                <!-- Static root, @if inside the template: content nested in an @if lives in
-                     an embedded view that <ng-content select="[pageActions]"> never finds. -->
-                <div pageActions><ng-container *ngTemplateOutlet="paysPicker" /></div>
-              </daf-page-header>
+                (breadcrumbNavigate)="activeTab.set(null)" />
             }
 
             <!-- Keyed on the pays: switching entity destroys and rebuilds the open tab, so
@@ -336,15 +344,14 @@ const GUIDE_STEPS: GuideStep[] = [
     .access-denied h2  { font-size:var(--text-headline-md);font-weight:600;margin:0;color:var(--color-text) }
     .access-denied p   { font-size:var(--text-body-md);margin:0 }
     .page-header { padding:24px 24px 0; display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:12px }
-    .pays-hint { display:flex; align-items:center; gap:6px; margin:0; max-width:420px;
-                 font-size:var(--text-body-sm); color:var(--color-text-muted) }
-    .pays-hint .material-symbols-outlined { font-size:18px; flex-shrink:0 }
     .page-title  { font-family:var(--font-sans);font-size:24px;font-weight:700;letter-spacing:-0.025em;line-height:1.25;margin:0 }
     @media (min-width: 640px) { .page-title { font-size:32px } }
     .page-sub    { font-size:var(--text-body-sm);color:var(--color-text-muted);margin:3px 0 0 }
 
     /* Flex-wrap grid, same approach as /finance/home's own module cards: four per row on
        wide screens, wrapping down as space runs out — no media-query breakpoints needed. */
+    .admin-toolbar { margin: 20px 24px 0 }
+    .admin-empty { margin:0; padding:24px 0; color:var(--color-text-muted); font-size:var(--text-body-md) }
     .admin-cards {
       display: flex;
       flex-wrap: wrap;
@@ -372,6 +379,7 @@ const GUIDE_STEPS: GuideStep[] = [
 
     @media (max-width: 640px) {
       .page-header  { padding:16px 16px 0 }
+      .admin-toolbar { margin:12px 16px 0 }
       .admin-cards  { padding:12px 16px; gap:12px }
       .tab-content  { padding:12px 16px 16px }
     }
@@ -442,8 +450,6 @@ export class AdminComponent {
     return ids[0];
   });
 
-  /** Plusieurs drapeaux (ou aucun) : la page dit quelle entité elle montre. */
-  readonly paysHint = computed(() => this.canSwitchPays() && this.headerIds().length !== 1);
 
   /** One-item list keyed on the pays — the template's @for rebuilds the open tab on change. */
   paysKey = computed(() => [this.paysId()]);
@@ -465,6 +471,60 @@ export class AdminComponent {
   visibleTabs = computed(() =>
     TABS.filter(t => holdsTabPermission(this.userStore, t.permission) || this.userStore.isAdmin())
   );
+
+  private translate = inject(TranslateService);
+
+  categoryFilter = signal<string>('all');
+  search = signal('');
+
+  /** « Tous » + les catégories qui ont au moins une carte visible pour cet utilisateur. */
+  readonly categoryTabs = computed<TabItem[]>(() => {
+    this.translate.currentLang();
+    const used = new Set(this.visibleTabs().map(t => t.category));
+    const t = (key: string) => this.translate.instant('ADMIN.shell.categories.' + key);
+    return [
+      { id: 'all', label: t('all') },
+      ...CATEGORIES.filter(c => used.has(c)).map(c => ({ id: c, label: t(c) })),
+    ];
+  });
+
+  /**
+   * Cartes de l'accueil après filtre de catégorie et recherche par mots-clés.
+   *
+   * Chaque carte cherche dans son titre ET dans ses mots-clés (`ADMIN.shell.keywords.<clé>`,
+   * séparés par des virgules : ce que la section contient — « types de contrat » mène aux
+   * Données de référence, aux Listes, aux Tâches offboarding…). Sans accents ni casse, et
+   * au pluriel près : chaque mot significatif de la saisie (3 lettres et plus) doit figurer
+   * quelque part. `match` = le mot-clé trouvé, affiché sous le titre quand ce n'est pas
+   * le titre lui-même qui correspond.
+   */
+  readonly filteredTabs = computed(() => {
+    this.translate.currentLang();
+    const cat = this.categoryFilter();
+    const norm = (v: string) => v.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+    // Racine grossière : « contrats » trouve « contrat », « types » trouve « type ».
+    const stem = (w: string) => w.length > 3 ? w.replace(/(s|x)$/, '') : w;
+    const words = norm(this.search().trim()).split(/[^a-z0-9؀-ۿ]+/)
+      .filter(w => w.length >= 3).map(stem);
+
+    return this.visibleTabs()
+      .filter(tab => cat === 'all' || tab.category === cat)
+      .map(tab => {
+        if (!words.length) return { ...tab, match: '' };
+        const title = this.translate.instant(tab.labelKey) as string;
+        const hits = (text: string) => { const n = norm(text); return words.every(w => n.includes(w)); };
+        if (hits(title)) return { ...tab, match: '' };
+        const kwKey = 'ADMIN.shell.keywords.' + tab.key;
+        const raw = this.translate.instant(kwKey) as string;
+        const keywords = raw === kwKey ? [] : raw.split(',').map(k => k.trim()).filter(Boolean);
+        // D'abord un mot-clé qui contient toute la saisie, sinon titre + mots-clés réunis.
+        const kw = keywords.find(hits);
+        if (kw) return { ...tab, match: kw };
+        if (hits(title + ' ' + keywords.join(' '))) return { ...tab, match: keywords.find(k => words.some(w => norm(k).includes(w))) ?? '' };
+        return null;
+      })
+      .filter((t): t is NonNullable<typeof t> => t !== null);
+  });
 
   currentTabLabelKey = computed(() => TABS.find(t => t.key === this.activeTab())?.labelKey ?? '');
 

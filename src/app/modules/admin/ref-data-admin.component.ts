@@ -5,12 +5,13 @@ import {
   ButtonComponent, FormFieldComponent,
   DataTableComponent, DafCellDirective, SortDirection, TableColumn, TableConfig, TableRow,
   PaginationComponent, PaginationConfig, ModalService, ModalRef,
-  SearchToolbarComponent,
+  SearchToolbarComponent, FilterField, FilterResult, SearchToolbarFilterConfig,
 } from '@khalilrebhiitec/daf360';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { TableSort, searchRows, sortByColumn, toTableSort } from '../../shared/table-sort.utils';
 import { adminLabel } from '../../shared/utils/admin-label.utils';
 import { rememberAdminState } from './admin-section-state';
+import { activeOptions, adminFilterConfig, filterValue, matchesBool, seedSelect } from './admin-filters';
 
 const PAGE_SIZE = 10;
 
@@ -118,6 +119,9 @@ const TABS: TabConfig[] = [
     [value]="searchQuery()"
     [debounce]="200"
     (valueChange)="onSearch($event)"
+    [filterFields]="filterFields()"
+    [filterConfig]="filterConfig()"
+    (filterApply)="applyFilters($event)"
     [table]="table() ?? null">
     <daf-button
       [label]="'ADMIN.data.refData.ADD' | translate"
@@ -440,11 +444,14 @@ export class RefDataAdminComponent implements OnChanges {
 
   /** Toolbar search — filters the active tab's whole list, before sort and paging. */
   readonly searchQuery = signal('');
+  /** « Filtrer » panel — status: '' (all), 'true' (active) or 'false' (inactive). Both tabs have one. */
+  readonly activeFilter = signal('');
 
   // ── Mémoire de la section ──────────────────────────────────────────────────
   /** Onglet, recherche, tri et page gardés tant qu'on reste dans /rh/admin (voir `rememberAdminState`). */
   private readonly memory = rememberAdminState('ref-data', {
     activeTab: this.activeTab, currentPage: this.currentPage, sort: this.sort, searchQuery: this.searchQuery,
+    activeFilter: this.activeFilter,
   });
 
   /** New search → back to the first page (otherwise it can land on an empty one). */
@@ -454,12 +461,32 @@ export class RefDataAdminComponent implements OnChanges {
     this.currentPage.set(0);
   }
 
-  /** Searches what the cells show: labels, code, order, préavis (grades) and Oui/Non. */
+  readonly filterFields = computed<FilterField[]>(() => {
+    this.translate.currentLang();
+    return [{
+      name: 'active', label: this.translate.instant('ADMIN.data.refData.COL_ACTIVE'), type: 'select',
+      placeholder: this.translate.instant('ADMIN.filters.all'), options: activeOptions(this.translate),
+    }];
+  });
+
+  readonly filterConfig = computed<SearchToolbarFilterConfig>(() => {
+    this.translate.currentLang();
+    return adminFilterConfig(this.translate, { active: seedSelect(this.activeFilter()) });
+  });
+
+  applyFilters(r: FilterResult): void {
+    this.activeFilter.set(filterValue(r['active']));
+    this.currentPage.set(0);
+  }
+
+  /** Status filter first, then the search over what the cells show: labels, code, order, préavis (grades) and Oui/Non. */
   readonly filteredItems = computed(() => {
     this.translate.currentLang();
     const t = (k: string, p?: object) => this.translate.instant(k, p);
     const grades = this.isGradesTab();
-    return searchRows(this.items(), this.searchQuery(), i => [
+    const active = this.activeFilter();
+    const list = this.items().filter(i => matchesBool(i.isActive, active));
+    return searchRows(list, this.searchQuery(), i => [
       i.labelFr, i.labelEn, i.code, i.sortOrder,
       grades
         ? (i.noticePeriodDays == null
@@ -472,7 +499,9 @@ export class RefDataAdminComponent implements OnChanges {
 
   readonly filteredTypeContrats = computed(() => {
     this.translate.currentLang();
-    return searchRows(this.typeContrats(), this.searchQuery(), tc => [
+    const active = this.activeFilter();
+    const list = this.typeContrats().filter(tc => matchesBool(tc.isActive, active));
+    return searchRows(list, this.searchQuery(), tc => [
       tc.code, tc.labelFr, tc.labelEn,
       this.translate.instant(tc.isActive ? 'ADMIN.data.refData.YES' : 'ADMIN.data.refData.NO'),
     ]);

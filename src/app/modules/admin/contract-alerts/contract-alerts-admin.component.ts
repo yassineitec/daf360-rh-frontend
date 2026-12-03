@@ -2,7 +2,8 @@ import { Component, Input, OnChanges, TemplateRef, computed, inject, signal, vie
 import {
   ButtonComponent, FormFieldComponent, StatusBadgeComponent, CheckboxComponent,
   DataTableComponent, DafCellDirective, TableColumn, TableConfig, TableRow,
-  ModalService, ModalRef,
+  ModalService, ModalRef, SearchToolbarComponent,
+  FilterField, FilterResult, SearchToolbarFilterConfig,
 } from '@khalilrebhiitec/daf360';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { UserStore } from '../../../core/user.store';
@@ -10,6 +11,9 @@ import {
   AlertRunSummary, ContractAlertsService, ContractRules, ContractTypeConfig, LeadTimes,
 } from './contract-alerts.service';
 import { PageGuideComponent } from '../../../shared/guide/page-guide.component';
+import { searchRows } from '../../../shared/table-sort.utils';
+import { rememberAdminState } from '../admin-section-state';
+import { adminFilterConfig, filterValue, filterValues, seedSelect } from '../admin-filters';
 import { GuideStep } from '../../../shared/guide/page-guide.types';
 
 /** Guide of the « Échéances de contrat » card, started from « Aide & guides ». */
@@ -64,7 +68,7 @@ interface Line {
   standalone: true,
   imports: [
     ButtonComponent, FormFieldComponent, StatusBadgeComponent, CheckboxComponent,
-    DataTableComponent, DafCellDirective, TranslatePipe, PageGuideComponent,
+    DataTableComponent, DafCellDirective, TranslatePipe, PageGuideComponent, SearchToolbarComponent,
   ],
   template: `
     <rh-page-guide storageKey="admin-contract-alerts" [steps]="guideSteps" />
@@ -158,6 +162,17 @@ interface Line {
         </div>
       </ng-template>
 
+      <!-- Same bar as the other Administration lists: search over the type and its
+           decisions, and the « Filtrer » panel (status, offered decision). -->
+      <daf-search-toolbar class="mb-4 block"
+        [placeholder]="'REQUESTS.TABLE.SEARCH' | translate"
+        [value]="searchQuery()"
+        [debounce]="200"
+        (valueChange)="onSearch($event)"
+        [filterFields]="filterFields()"
+        [filterConfig]="filterConfig()"
+        (filterApply)="applyFilters($event)" />
+
       <div class="table-scroll" data-guide="contract-alerts-table">
         <daf-data-table [columns]="columns()" [rows]="rows()" [config]="tableConfig()">
           <ng-template dafCell="code" let-row>
@@ -241,6 +256,76 @@ export class ContractAlertsAdminComponent implements OnChanges {
     return codes.map(code => ({ code, config: byCode.get(code) ?? null }));
   });
 
+  // ── Recherche et filtres ───────────────────────────────────────────────────
+  readonly searchQuery    = signal('');
+  /** 'configured' / 'defaults' / '' (no filter). */
+  readonly statusFilter   = signal('');
+  /** Decision codes: a line matches when it offers at least one of them. */
+  readonly decisionFilter = signal<string[]>([]);
+
+  /** Gardés tant qu'on reste dans /rh/admin, comme les autres cartes. */
+  private readonly memory = rememberAdminState('contract-alerts', {
+    searchQuery: this.searchQuery, statusFilter: this.statusFilter, decisionFilter: this.decisionFilter,
+  });
+
+  readonly filterFields = computed<FilterField[]>(() => {
+    this.translate.currentLang();
+    const t = (k: string) => this.translate.instant(k);
+    return [
+      {
+        name: 'status', label: t('ADMIN.contractAlerts.colStatus'), type: 'select',
+        placeholder: t('ADMIN.filters.all'),
+        options: [
+          { value: 'configured', label: t('ADMIN.contractAlerts.configured') },
+          { value: 'defaults',   label: t('ADMIN.contractAlerts.defaults') },
+        ],
+      },
+      {
+        name: 'decision', label: t('ADMIN.contractAlerts.colDecisions'), type: 'multiselect',
+        placeholder: t('ADMIN.filters.allFem'),
+        options: [...TRIAL_ACTIONS, ...END_ACTIONS].map(a => ({ value: a, label: t('ADMIN.contractAlerts.action.' + a) })),
+      },
+    ];
+  });
+
+  readonly filterConfig = computed<SearchToolbarFilterConfig>(() => {
+    this.translate.currentLang();
+    return adminFilterConfig(this.translate, {
+      status: seedSelect(this.statusFilter()),
+      decision: this.decisionFilter(),
+    });
+  });
+
+  onSearch(value: string): void {
+    if (value !== this.searchQuery()) this.searchQuery.set(value);
+  }
+
+  applyFilters(r: FilterResult): void {
+    this.statusFilter.set(filterValue(r['status']));
+    this.decisionFilter.set(filterValues(r['decision']));
+  }
+
+  /** The lines left once the filters and the search are applied (not paginated). */
+  readonly visibleLines = computed<Line[]>(() => {
+    this.translate.currentLang();
+    const status = this.statusFilter();
+    const decisions = this.decisionFilter();
+    const list = this.lines().filter(l => {
+      if (status === 'configured' && l.config === null) return false;
+      if (status === 'defaults' && l.config !== null) return false;
+      if (decisions.length) {
+        const r = this.rulesOf(l);
+        const offered = [...r.trialDecisions, ...r.endDecisions];
+        if (!decisions.some(d => offered.includes(d))) return false;
+      }
+      return true;
+    });
+    return searchRows(list, this.searchQuery(), l => [
+      l.code, this.decisionsSummary(l),
+      this.translate.instant(l.config ? 'ADMIN.contractAlerts.configured' : 'ADMIN.contractAlerts.defaults'),
+    ]);
+  });
+
   readonly columns = computed<TableColumn[]>(() => {
     this.translate.currentLang();
     const t = (k: string) => this.translate.instant(k);
@@ -272,7 +357,7 @@ export class ContractAlertsAdminComponent implements OnChanges {
   });
 
   readonly rows = computed<TableRow[]>(() =>
-    this.lines().map(l => ({
+    this.visibleLines().map(l => ({
       code:       l.code,
       expiry:     l.config?.alertDaysBeforeExpiry   ?? DEFAULT_LEAD.alertDaysBeforeExpiry,
       trial:      l.config?.alertDaysBeforeTrialEnd ?? DEFAULT_LEAD.alertDaysBeforeTrialEnd,

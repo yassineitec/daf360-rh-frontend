@@ -14,7 +14,8 @@
       [separator]="false"
       [countries]="countryPicker.countries()"
       [loading]="countryPicker.loading()"
-      [allCountriesLabel]="countryPicker.allCountriesLabel()"
+      [allCountriesLabel]="allCountriesLabel()"
+      [severalLabel]="severalLabel()"
       [multiCountry]="countryPicker.multiCountry()"
       [activeCountry]="countryPicker.activeCountry()"
       [activeCountries]="countryPicker.activeCountries()"
@@ -27,8 +28,6 @@
   <router-outlet />
 </main>
 
-<!-- « Première visite ? »: offers a page's guide the first time the page is opened. -->
-<rh-guide-hint />
 
 <!-- Help assistant, Messenger-style bubble at the bottom right of every RH page. -->
 <rh-help-chat />

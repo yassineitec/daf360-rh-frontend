@@ -4,7 +4,16 @@ import { DrawerComponent, StatusBadgeComponent } from '@khalilrebhiitec/daf360';
 
 import { SectionCardComponent } from '../../shared/detail/section-card.component';
 import { ProfileFieldComponent } from '../../shared/detail/profile-field.component';
-import { TimelineComponent, TimelineItem } from '../../shared/detail/timeline.component';
+import { EMPTY, Observable } from 'rxjs';
+import type { BadgeVariant } from '@khalilrebhiitec/daf360';
+import { HistoryEntry, HistoryTableComponent } from '../../shared/history/history-table.component';
+
+/** Statut atteint → domaine du fil : qui a eu la main à cette étape. */
+const STATUS_AREA: Record<string, string> = {
+  PENDING_HR: 'DEMANDE', PENDING_FINANCE: 'RH', REJECTED_HR: 'RH',
+  APPROVED: 'FINANCE', REJECTED_FINANCE: 'FINANCE', CANCELLED: 'DEMANDE',
+};
+const AREA_BADGE: Record<string, BadgeVariant> = { DEMANDE: 'primary', RH: 'info', FINANCE: 'warning' };
 import { Mission } from './mission.model';
 import {
   destination, formatAmount, localeDate, localeDateTime, localeOf, statusKey, statusVariant,
@@ -34,7 +43,7 @@ interface DetailRow {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     DrawerComponent, StatusBadgeComponent, SectionCardComponent, ProfileFieldComponent,
-    TimelineComponent, TranslatePipe,
+    HistoryTableComponent, TranslatePipe,
   ],
   template: `
     <daf-drawer
@@ -141,11 +150,16 @@ interface DetailRow {
           </rh-section-card>
         }
 
-        @if (timeline().length) {
+        @if (feed().length) {
           <rh-section-card
-            [title]="'MISSIONS.DETAIL.HISTORY' | translate"
+            [title]="'MISSIONS.ACTIVITY.TITLE' | translate"
             icon="history">
-            <rh-timeline [items]="timeline()" />
+            <rh-history-table mode="feed" [showExport]="false"
+              [i18n]="'MISSIONS.ACTIVITY'"
+              [entries]="feed()"
+              [categoryBadges]="areaBadges" [categoryOrder]="areaOrder"
+              [valueText]="statusText"
+              [exporter]="noExport" exportFileName="" />
           </rh-section-card>
         }
       }
@@ -243,19 +257,30 @@ export class MissionDetailDrawerComponent {
    * The audit trail as timeline milestones. Every entry is `done` except the last one on a
    * mission still in flight, which is where the file currently sits.
    */
-  protected readonly timeline = computed<TimelineItem[]>(() => {
-    const m = this.mission();
-    const history = m?.history ?? [];
-    if (!history.length) return [];
-    const lastIndex = history.length - 1;
-    const stillMoving = m!.status === 'PENDING_HR' || m!.status === 'PENDING_FINANCE';
-    return history.map((entry, i) => ({
-      title: this.t(statusKey(entry.toStatus)),
-      meta: entry.notes ?? entry.actorName,
-      date: `${entry.actorName ?? '—'} · ${this.localeDateTime(entry.createdAt)}`,
-      state: i === lastIndex && stillMoving ? 'active' : 'done',
-    }));
-  });
+  protected readonly areaBadges = AREA_BADGE;
+  protected readonly areaOrder  = ['DEMANDE', 'RH', 'FINANCE'];
+  protected readonly noExport = (): Observable<Blob> => EMPTY;
+
+  /** Chaque changement de statut : qui, quand, statut avant → après, et sa note. */
+  protected readonly feed = computed<HistoryEntry[]>(() => (this.mission()?.history ?? []).map(entry => ({
+    id: `M-${entry.id}`,
+    category: STATUS_AREA[entry.toStatus] ?? 'DEMANDE',
+    eventType: entry.fromStatus ? entry.toStatus : 'CREATED',
+    performedAt: entry.createdAt,
+    userId: entry.actorUserId,
+    userName: entry.actorName,
+    reference: null,
+    comment: entry.notes,
+    changes: [{ field: 'status', before: entry.fromStatus, after: entry.toStatus }],
+  })));
+
+  /** Codes de statut → libellés. */
+  protected readonly statusText = (field: string, value: string): string | null => {
+    if (field !== 'status') return null;
+    const key = statusKey(value);
+    const label = this.translate.instant(key);
+    return label === key ? null : label;
+  };
 }
 
 /** An absent value is a line that should not exist, not a line printing a dash. */

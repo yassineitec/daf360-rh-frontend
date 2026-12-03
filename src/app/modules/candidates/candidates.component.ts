@@ -288,6 +288,19 @@ export class CandidatesComponent implements OnInit {
     }));
   });
 
+  /** Les cartes candidat du tableau de bord, par id — la vue liste en reprend le contenu. */
+  readonly candidateCardsById = computed(() => {
+    const lang = this.translate.currentLang();
+    const locale = lang === 'en' ? 'en-GB' : 'fr-FR';
+    const t = (key: string, params?: Record<string, unknown>) => this.translate.instant(key, params);
+    const byId = new Map<number, LifecycleCard>();
+    for (const c of this.sources().candidates) {
+      const card = candidateCard(c, t, locale);
+      if (card) byId.set(c.id, card);
+    }
+    return byId;
+  });
+
   // ── Actions ────────────────────────────────────────────────────────────────
   readonly rejectTarget = signal<CandidateListItem | null>(null);
   readonly actioningId  = signal<number | null>(null);

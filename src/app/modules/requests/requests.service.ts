@@ -36,6 +36,12 @@ export class RequestsService {
     return this.http.get<EmployeeRequest>(`${this.base}/requests/${id}`);
   }
 
+  /** « Activité » de la demande : dépôt, traitement, validations, documents. */
+  getActivity(id: number): Observable<import('../../shared/history/history-table.component').HistoryEntry[]> {
+    return this.http.get<import('../../shared/history/history-table.component').HistoryEntry[]>(
+      `${this.base}/requests/${id}/historique`);
+  }
+
   /** Submit a new request for a profile. Attachment is sent via FormData when present. */
   submitRequest(profileId: number, typeId: number, comment: string, file?: File | null): Observable<EmployeeRequest> {
     if (file) {
