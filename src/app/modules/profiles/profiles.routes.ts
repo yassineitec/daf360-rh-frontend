@@ -18,7 +18,7 @@ export const PROFILES_ROUTES: Routes = [
     // backend for a profile named "user".
     path: 'user/:userId',
     canActivate: [permissionGuard],
-    data: { permissions: [...PROFILE_ACCESS.PROFILE] },
+    data: { permissions: [...PROFILE_ACCESS.CREATE] },   // review RH-003
     loadComponent: () =>
       import('./profile-create.component').then(m => m.ProfileCreateComponent),
   },

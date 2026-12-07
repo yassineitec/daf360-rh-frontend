@@ -37,7 +37,7 @@ export interface GuidePageDef {
 
 /** A new page with a guide adds one line here. Sub-pages first: they are matched first. */
 export const GUIDE_PAGES: GuidePageDef[] = [
-  { guideKey: 'profile-new', labelKey: 'GUIDE.PAGES.PROFILE_NEW', icon: 'person_add', route: 'profiles', permissions: [...PROFILE_ACCESS.PROFILE],
+  { guideKey: 'profile-new', labelKey: 'GUIDE.PAGES.PROFILE_NEW', icon: 'person_add', route: 'profiles', permissions: [...PROFILE_ACCESS.CREATE],
     helpTab: 'profiles', pattern: /(^|\/)profiles\/user\/\d+$/ },
   { guideKey: 'profile-detail', labelKey: 'GUIDE.PAGES.PROFILE_DETAIL', icon: 'badge', route: 'profiles', permissions: [...PROFILE_ACCESS.DETAIL],
     helpTab: 'profiles', pattern: /(^|\/)profiles\/\d+$/ },

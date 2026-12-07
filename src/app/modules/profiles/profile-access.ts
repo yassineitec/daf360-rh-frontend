@@ -29,6 +29,8 @@ export const PROFILE_ACCESS = {
    * for any code one of its actions uses (Voir profil, Créer le profil RH, Modifier).
    */
   LIST:      ['RH_VIEW_PROFILES', 'HR_CREATE_PROFILE', 'HR_UPDATE_PROFILE'],
+  /** /rh/profiles/user/:userId — profile creation, review RH-003: the only code the page uses. */
+  CREATE:    ['HR_CREATE_PROFILE'],
   /** The former single read list of the dossier (V142), kept for reference by other screens. */
   PROFILE:   ['RH_VIEW_PROFILES', ...PROFILE_WRITE],
   /**

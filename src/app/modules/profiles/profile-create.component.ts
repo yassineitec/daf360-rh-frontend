@@ -113,8 +113,9 @@ export class ProfileCreateComponent implements OnInit, OnDestroy {
    * Checked here as well as in the list so the page is honest on a direct URL: without
    * it the form would fill in and fail on submit with a 403.
    */
-  readonly canCreate = computed(() =>
-    this.userStore.hasPermission('HR_CREATE_PROFILE') || this.userStore.isAdmin());
+  /** HR_CREATE_PROFILE only — what POST /api/hr/profiles accepts (review RH-003). The route
+   *  guard already requires it; kept so the template never renders a form that would 403. */
+  readonly canCreate = computed(() => this.userStore.hasPermission('HR_CREATE_PROFILE'));
 
   // ── Form ───────────────────────────────────────────────────────────────────
   /** `Users.fullName`, not a profile field — written through its own endpoint. */

@@ -46,16 +46,9 @@
       <!-- ── Right: the record to be created — one rh-section-card per block ── -->
       <div class="flex min-w-0 flex-1 flex-col gap-6">
 
-        @if (!canCreate()) {
-          <!-- A read-only dead end rather than a form that 403s on submit. The identity
-               card still renders everything the application knows about this person. -->
-          <rh-section-card [title]="'PROFILES.CREATE.SECTION_REQUIRED' | translate"
-                           icon="lock" tone="text-primary" accent="primary">
-            <p class="text-[13px] text-on-surface-variant">
-              {{ 'PROFILES.CREATE.NO_PERMISSION' | translate }}
-            </p>
-          </rh-section-card>
-        } @else {
+        <!-- The « pas la permission » box is gone (review RH-003): the route now requires
+             HR_CREATE_PROFILE, so nobody without it reaches this page. -->
+        @if (canCreate()) {
 
           @if (formError()) {
             <div class="flex items-center gap-2 rounded-xl bg-danger/10 px-4 py-3 text-body-sm text-danger">
