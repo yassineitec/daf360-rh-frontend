@@ -39,7 +39,7 @@ export interface GuidePageDef {
 export const GUIDE_PAGES: GuidePageDef[] = [
   { guideKey: 'profile-new', labelKey: 'GUIDE.PAGES.PROFILE_NEW', icon: 'person_add', route: 'profiles', permissions: [...PROFILE_ACCESS.PROFILE],
     helpTab: 'profiles', pattern: /(^|\/)profiles\/user\/\d+$/ },
-  { guideKey: 'profile-detail', labelKey: 'GUIDE.PAGES.PROFILE_DETAIL', icon: 'badge', route: 'profiles', permissions: [...PROFILE_ACCESS.PROFILE],
+  { guideKey: 'profile-detail', labelKey: 'GUIDE.PAGES.PROFILE_DETAIL', icon: 'badge', route: 'profiles', permissions: [...PROFILE_ACCESS.DETAIL],
     helpTab: 'profiles', pattern: /(^|\/)profiles\/\d+$/ },
   { guideKey: 'candidate-list', labelKey: 'GUIDE.PAGES.CANDIDATE_LIST', icon: 'table_rows', route: 'candidates/list',
     permissions: ['VIEW_CANDIDATES', 'HR_ONBOARDING', 'EDIT_CANDIDATE', 'CREATE_CANDIDATE'], helpTab: 'candidates' },

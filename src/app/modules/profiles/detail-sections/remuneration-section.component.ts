@@ -100,7 +100,8 @@ export class RemunerationSectionComponent implements OnInit {
   readonly historySearch  = signal('');
   readonly bonusSearch    = signal('');
 
-  readonly canManage = computed(() => this.userStore.hasPermission(MANAGE_PERMISSION) || this.userStore.isAdmin());
+  /** PAYROLL_MANAGE_EMPLOYEE_CONFIG only — what payroll-service accepts (review RH-002). */
+  readonly canManage = computed(() => this.userStore.hasPermission(MANAGE_PERMISSION));
 
   // ── Shared helpers ─────────────────────────────────────────────────────────
   private readonly locale = computed(() => (this.translate.currentLang() === 'en' ? 'en-GB' : 'fr-FR'));

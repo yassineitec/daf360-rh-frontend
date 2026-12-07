@@ -57,20 +57,24 @@ import { genderLabel } from '../../../shared/utils/gender.utils';
           (selectedChange)="patch.emit({ nationalityId: fromSelected($event) })" />
       }
 
-      @if (!editMode()) {
-        <rh-profile-field [label]="'PROFILES.FIELDS.NATIONAL_ID' | translate" [value]="profile().nationalId" />
-      } @else {
-        <daf-form-field [options]="{ label: ('PROFILES.FIELDS.NATIONAL_ID' | translate) }"
-          [value]="editForm().nationalId ?? ''"
-          (valueChange)="patch.emit({ nationalId: asText($event) })" />
-      }
+      <!-- CIN / passport: RH_VIEW_PROFILE_SENSITIVE only (review RH-002) — no longer shown
+           empty to the others, whose value the server masks anyway. -->
+      @if (canViewSensitive()) {
+        @if (!editMode()) {
+          <rh-profile-field [label]="'PROFILES.FIELDS.NATIONAL_ID' | translate" [value]="profile().nationalId" />
+        } @else {
+          <daf-form-field [options]="{ label: ('PROFILES.FIELDS.NATIONAL_ID' | translate) }"
+            [value]="editForm().nationalId ?? ''"
+            (valueChange)="patch.emit({ nationalId: asText($event) })" />
+        }
 
-      @if (!editMode()) {
-        <rh-profile-field [label]="'PROFILES.FIELDS.PASSPORT' | translate" [value]="profile().passportNumber" />
-      } @else {
-        <daf-form-field [options]="{ label: ('PROFILES.FIELDS.PASSPORT' | translate) }"
-          [value]="editForm().passportNumber ?? ''"
-          (valueChange)="patch.emit({ passportNumber: asText($event) })" />
+        @if (!editMode()) {
+          <rh-profile-field [label]="'PROFILES.FIELDS.PASSPORT' | translate" [value]="profile().passportNumber" />
+        } @else {
+          <daf-form-field [options]="{ label: ('PROFILES.FIELDS.PASSPORT' | translate) }"
+            [value]="editForm().passportNumber ?? ''"
+            (valueChange)="patch.emit({ passportNumber: asText($event) })" />
+        }
       }
 
       @if (!editMode()) {
@@ -98,6 +102,11 @@ export class IdentitySectionComponent {
   readonly profile  = input.required<EmployeeProfile>();
   readonly editMode = input(false);
   readonly editForm = input.required<ProfileUpdateDto>();
+  /**
+   * CIN / passport fields. Default true so the creation page (RH-003, not reviewed yet)
+   * keeps them; the dossier page passes RH_VIEW_PROFILE_SENSITIVE (review RH-002).
+   */
+  readonly canViewSensitive = input(true);
 
   private translate = inject(TranslateService);
 

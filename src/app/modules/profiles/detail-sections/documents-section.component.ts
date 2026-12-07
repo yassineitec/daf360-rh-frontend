@@ -105,7 +105,7 @@ const FOLDED_INTO: Record<string, string> = {
             </span>
 
             <div class="flex flex-col gap-3">
-              @if (canEdit()) {
+              @if (canWrite()) {
                 <daf-file-upload
                   [config]="{ accept: '.pdf,.jpg,.jpeg,.png',
                               hint: ('PROFILES.DOCUMENTS.IMPORT_HINT' | translate) }"
@@ -181,15 +181,17 @@ const FOLDED_INTO: Record<string, string> = {
               </div>
 
               <div class="flex shrink-0 items-center gap-1">
-                <daf-button
-                  [options]="{ variant: 'ghost', size: 'sm', iconStart: 'open_in_new',
-                               title: ('PROFILES.DOCUMENTS.OPEN' | translate) }"
-                  (onClick)="open.emit(doc)" />
+                @if (canOpenFiles()) {
+                  <daf-button
+                    [options]="{ variant: 'ghost', size: 'sm', iconStart: 'open_in_new',
+                                 title: ('PROFILES.DOCUMENTS.OPEN' | translate) }"
+                    (onClick)="open.emit(doc)" />
+                }
 
                 <!-- Verification and removal only apply to uploaded pieces: a generated
                      attestation is produced by the system, so there is nothing to verify
-                     and it is not RH's to withdraw. -->
-                @if (canEdit() && doc.source === 'UPLOADED') {
+                     and it is not RH's to withdraw. Each has its own code (review RH-002). -->
+                @if (canVerify() && doc.source === 'UPLOADED') {
                   @if (doc.verificationStatus !== 'VERIFIED') {
                     <daf-button
                       [options]="{ variant: 'ghost', size: 'sm', iconStart: 'check_circle',
@@ -202,6 +204,8 @@ const FOLDED_INTO: Record<string, string> = {
                                    title: ('PROFILES.DOCUMENTS.REJECT' | translate) }"
                       (onClick)="verify.emit({ doc, status: 'REJECTED' })" />
                   }
+                }
+                @if (canWrite() && doc.source === 'UPLOADED') {
                   <daf-button
                     [options]="{ variant: 'ghost', size: 'sm', iconStart: 'edit',
                                  title: ('PROFILES.DOCUMENTS.EDIT' | translate) }"
@@ -221,9 +225,11 @@ const FOLDED_INTO: Record<string, string> = {
                    profile view is how a page earns a 429. Files the app itself filed are
                    already above, so only the rest is listed — HR's own drops, which the tab
                    could not show at all before. -->
-              @if (remoteLoading()[t.code]) {
+              <!-- RH_VIEW_EMPLOYEE_DOCUMENTS only (review RH-002): the page does not even
+                   fetch the folder without it. -->
+              @if (canOpenFiles() && remoteLoading()[t.code]) {
                 <daf-skeleton variant="block" radius="lg" width="100%" height="40px" />
-              } @else if (remoteExtras(t.code).length) {
+              } @else if (canOpenFiles() && remoteExtras(t.code).length) {
                 <div class="flex flex-col gap-1.5">
                   <span class="text-[11px] font-semibold uppercase tracking-wider text-outline">
                     {{ 'PROFILES.DOCUMENTS.SHAREPOINT_ONLY' | translate }}
@@ -276,7 +282,12 @@ export class DocumentsSectionComponent {
   /** Already merged and sorted by the page — this component does not know the two services. */
   readonly rows           = input<ProfileDocumentRow[]>([]);
   readonly loading        = input(false);
-  readonly canEdit        = input(false);
+  /** Review RH-002 — Importer / Modifier / Retirer (PROFILE_ACCESS.DOCUMENT_WRITE). */
+  readonly canWrite       = input(false);
+  /** Valider / Refuser a filed piece (RH_VALIDATE_EMPLOYEE_DOCUMENTS). */
+  readonly canVerify      = input(false);
+  /** Ouvrir a piece, and the SharePoint-only block (RH_VIEW_EMPLOYEE_DOCUMENTS). */
+  readonly canOpenFiles   = input(false);
 
   /** The type sections to render, in the order the backend gave them. */
   readonly types          = input<{ code: string; label: string }[]>([]);

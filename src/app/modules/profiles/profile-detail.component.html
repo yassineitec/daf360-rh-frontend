@@ -38,6 +38,8 @@
             [canTransition]="canTransition()"
             [canStartOffboarding]="canStartOffboarding()"
             [canViewActivity]="canViewActivity()"
+            [canViewPersonal]="canViewPersonal()"
+            [canViewSensitive]="canViewSensitive()"
             [genderOptions]="genderOptions()"
             [maritalStatusOptions]="maritalStatusOptions()"
             [nationalityOptions]="nationalityOptions()"
@@ -139,7 +141,10 @@
                 [history]="lcHistory()"
                 [contractLog]="lcContractLog()"
                 [loading]="lcLoading()"
-                [canEdit]="canEdit()"
+                [canCreate]="canCreateContract()"
+                [canDecideTrial]="canDecideTrial()"
+                [canManageLifecycle]="canManageLifecycle()"
+                [canViewSalary]="canViewSalary()"
                 [candidateId]="p.candidateId"
                 [cdiRequests]="lcCdiRequests()"
                 [canRequestCdi]="canRequestCdi()"
@@ -169,7 +174,9 @@
               <rh-documents-section
                 [rows]="documentRows()"
                 [loading]="docsLoading()"
-                [canEdit]="canEdit()"
+                [canWrite]="canWriteDocuments()"
+                [canVerify]="canVerifyDocuments()"
+                [canOpenFiles]="canOpenDocumentFiles()"
                 [types]="documentSections()"
                 [remote]="remoteDocs()"
                 [remoteLoading]="remoteLoading()"
@@ -217,8 +224,13 @@
      At the page root, not inside daf-page: the panel is `position: fixed` and any
      ancestor with transform / filter / backdrop-filter would become its
      containing block (UI-PLAYBOOK §10e). -->
+<!-- Review RH-002: the drawer only for documents readers (RH_VIEW_EMPLOYEE_DOCUMENTS |
+     HR_UPDATE_PROFILE); generating needs HR_UPDATE_PROFILE (+ a pay code for salary ones). -->
 @if (profile(); as p) {
-  <rh-documents-drawer [profile]="p" [generatedDocs]="generatedDocs()" />
+  @if (canViewDocuments()) {
+    <rh-documents-drawer [profile]="p" [generatedDocs]="generatedDocs()"
+      [canGenerate]="canEdit()" [canViewSalary]="canViewSalary()" />
+  }
 }
 
 <!-- ── Save bar — edit mode only ─────────────────────────────────────────────

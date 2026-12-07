@@ -66,11 +66,12 @@ type BadgeVariant = 'teal' | 'secondary' | 'neutral' | 'warning';
         }
 
         <div class="mt-6 border-t border-outline-variant/40 pt-5">
-          @if (canManage()) {
-            <!-- RH: every personal regime in force or scheduled, each removable. -->
+          <!-- Every personal regime in force or scheduled — shown to every reader of the tab
+               since review RH-002; only the « Retirer » buttons need canManage. -->
+          <div>
             <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
               <p class="m-0 text-[13px] font-semibold">{{ 'PROFILES.REGIME.PERSONAL_TITLE' | translate }}</p>
-              @if (assignments().length > 1) {
+              @if (canManage() && assignments().length > 1) {
                 <daf-button variant="ghost"
                   [options]="{ label: ('PROFILES.REGIME.REMOVE_ALL' | translate), iconStart: 'undo', size: 'sm' }"
                   (onClick)="removeOverride.emit()" />
@@ -93,25 +94,17 @@ type BadgeVariant = 'teal' | 'secondary' | 'neutral' | 'warning';
                       <daf-badge
                         [label]="(a.inForce ? 'PROFILES.REGIME.IN_FORCE' : 'PROFILES.REGIME.SCHEDULED') | translate"
                         [options]="{ variant: a.inForce ? 'teal' : 'secondary', pill: true }" />
-                      <daf-button variant="ghost"
-                        [options]="{ label: ('PROFILES.REGIME.REMOVE_ONE' | translate), iconStart: 'undo', size: 'sm' }"
-                        (onClick)="endAssignment.emit(a.id)" />
+                      @if (canManage()) {
+                        <daf-button variant="ghost"
+                          [options]="{ label: ('PROFILES.REGIME.REMOVE_ONE' | translate), iconStart: 'undo', size: 'sm' }"
+                          (onClick)="endAssignment.emit(a.id)" />
+                      }
                     </div>
                   </li>
                 }
               </ul>
             }
-          } @else {
-            <!-- Read-only: the personal window as the profile response carries it. -->
-            <div class="grid gap-x-6 gap-y-4 grid-cols-[repeat(auto-fit,minmax(200px,1fr))]">
-              <rh-profile-field
-                [label]="'PROFILES.FIELDS.REGIME_START' | translate" [value]="fmtDate(profile().regimeStartDate)" />
-              <rh-profile-field
-                [label]="'PROFILES.FIELDS.REGIME_END' | translate" [value]="fmtDate(profile().regimeEndDate)" />
-              <rh-profile-field
-                [label]="'PROFILES.FIELDS.REGIME_REASON' | translate" [value]="profile().regimeReason" />
-            </div>
-          }
+          </div>
         </div>
       }
 

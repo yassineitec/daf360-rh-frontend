@@ -42,7 +42,7 @@ import { cdiStatusKey, cdiStatusVariant } from '../../cdi-conversions/cdi-conver
            view, so ng-content's selector never matches it and the button falls
            into the card body instead of the header row. -->
       <div sectionAction>
-        @if (canEdit()) {
+        @if (canCreate()) {
           <daf-button
             [options]="{ variant: 'primary', size: 'sm', iconStart: 'add',
                          label: ('PROFILES.LC.NEW_CONTRACT' | translate) }"
@@ -96,20 +96,20 @@ import { cdiStatusKey, cdiStatusVariant } from '../../cdi-conversions/cdi-conver
 
                 @if (c.isActive && !c.dossierLocked) {
                   <div class="flex flex-col items-end gap-1.5">
-                    @if (canEdit()) {
-                      <!-- One « Décider » button for both deadlines (end of trial, end of
-                           contract): the choices come from the backend, as configured in
-                           Administration (Type de contrat / Échéances de contrat). -->
-                      @if (hasDeadline(c)) {
-                        <daf-button [options]="{ variant: 'primary', size: 'sm', iconStart: 'gavel',
-                                                 label: ((c.currentStatusCode === 'PERIODE_ESSAI'
-                                                   ? 'PROFILES.DECISION.BUTTON_TRIAL' : 'PROFILES.DECISION.BUTTON_END') | translate) }"
-                          (onClick)="decide.emit(c.id)" />
-                      }
-                      @if (c.contractTypeCode === 'CDD' && c.currentStatusCode === 'ACTIF') {
-                        <daf-button variant="secondary" [options]="{ label: ('PROFILES.LC.CONVERT_CDI' | translate), size: 'sm' }"
-                          (onClick)="convertCdi.emit(c.id)" />
-                      }
+                    <!-- One « Décider » button for both deadlines (end of trial, end of
+                         contract): the choices come from the backend, as configured in
+                         Administration (Type de contrat / Échéances de contrat). Review
+                         RH-002: end of trial = RH_VALIDATE_TRIAL_PERIOD, end of contract and
+                         CDD → CDI = RH_MANAGE_LIFECYCLE — the service-layer checks. -->
+                    @if (hasDeadline(c) && (c.currentStatusCode === 'PERIODE_ESSAI' ? canDecideTrial() : canManageLifecycle())) {
+                      <daf-button [options]="{ variant: 'primary', size: 'sm', iconStart: 'gavel',
+                                               label: ((c.currentStatusCode === 'PERIODE_ESSAI'
+                                                 ? 'PROFILES.DECISION.BUTTON_TRIAL' : 'PROFILES.DECISION.BUTTON_END') | translate) }"
+                        (onClick)="decide.emit(c.id)" />
+                    }
+                    @if (canManageLifecycle() && c.contractTypeCode === 'CDD' && c.currentStatusCode === 'ACTIF') {
+                      <daf-button variant="secondary" [options]="{ label: ('PROFILES.LC.CONVERT_CDI' | translate), size: 'sm' }"
+                        (onClick)="convertCdi.emit(c.id)" />
                     }
                     <!-- CIVP: requesting is its own permission (managers, not only RH); the
                          conversion itself appears once the request is approved, for RH. -->
@@ -313,7 +313,8 @@ import { cdiStatusKey, cdiStatusVariant } from '../../cdi-conversions/cdi-conver
                           @if (c.dateFin) { → {{ fmtDate(c.dateFin) }} }
                           @else { → {{ 'PROFILES.HISTORY.ONGOING' | translate }} }
                         </span>
-                        @if (c.salaireNet) {
+                        <!-- Rémunération readers only (review RH-002); the server nulls it too. -->
+                        @if (canViewSalary() && c.salaireNet) {
                           <span class="font-semibold text-on-surface">
                             {{ c.salaireNet | number:'1.0-0' }} {{ 'PROFILES.HISTORY.TND_NET_MONTH_SUFFIX' | translate }}
                           </span>
@@ -356,7 +357,16 @@ export class LifecycleSectionComponent {
    */
   readonly contractLog = input<ContractHistoryDto[]>([]);
   readonly loading     = input(false);
-  readonly canEdit     = input(false);
+  /**
+   * One flag per action (review RH-002), each the code rh-service's EmployeeLifecycleService
+   * checks: « Nouveau contrat » RH_CREATE_CONTRACT, « Décider » fin d'essai
+   * RH_VALIDATE_TRIAL_PERIOD, « Décider » fin de contrat and CDD → CDI RH_MANAGE_LIFECYCLE.
+   */
+  readonly canCreate          = input(false);
+  readonly canDecideTrial     = input(false);
+  readonly canManageLifecycle = input(false);
+  /** Salary of the dossier log entries — Rémunération readers only. */
+  readonly canViewSalary      = input(false);
   readonly candidateId = input<number | null>(null);
   /** Latest CIVP → CDI request per contract id (V119); null = none yet. */
   readonly cdiRequests   = input<Record<number, CdiConversion | null>>({});

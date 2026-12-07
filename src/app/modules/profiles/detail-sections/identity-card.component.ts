@@ -121,20 +121,24 @@ export interface IdentityPill {
 
       <!-- État civil & identité -->
       <div class="border-t border-outline-variant/40 px-8 pb-8 pt-5">
-        <h2 class="mb-6 flex items-center gap-2 text-[11px] font-black uppercase tracking-widest text-outline">
-          <span class="material-symbols-outlined text-[16px]">badge</span>
-          {{ 'PROFILES.SECTIONS.IDENTITY' | translate }}
-        </h2>
+        <!-- Personal data: RH_VIEW_PROFILES / HR_UPDATE_PROFILE only (review RH-002). -->
+        @if (canViewPersonal()) {
+          <h2 class="mb-6 flex items-center gap-2 text-[11px] font-black uppercase tracking-widest text-outline">
+            <span class="material-symbols-outlined text-[16px]">badge</span>
+            {{ 'PROFILES.SECTIONS.IDENTITY' | translate }}
+          </h2>
 
-        <rh-identity-section
-          [profile]="profile()"
-          [editMode]="editMode()"
-          [editForm]="editForm()"
-          [columns]="2"
-          [genderOptions]="genderOptions()"
-          [maritalStatusOptions]="maritalStatusOptions()"
-          [nationalityOptions]="nationalityOptions()"
-          (patch)="patch.emit($event)" />
+          <rh-identity-section
+            [profile]="profile()"
+            [editMode]="editMode()"
+            [editForm]="editForm()"
+            [columns]="2"
+            [canViewSensitive]="canViewSensitive()"
+            [genderOptions]="genderOptions()"
+            [maritalStatusOptions]="maritalStatusOptions()"
+            [nationalityOptions]="nationalityOptions()"
+            (patch)="patch.emit($event)" />
+        }
 
         <!-- Actions, at the foot of the card as in the design. -->
         @if (canTransition() || canEdit() || canStartOffboarding()) {
@@ -207,6 +211,9 @@ export class IdentityCardComponent {
   readonly canStartOffboarding = input(false);
   /** Ligne « Activité » — même droit que l'historique (champs confidentiels). */
   readonly canViewActivity = input(false);
+  /** « Identité » block (review RH-002) and, inside it, the CIN / passport fields. */
+  readonly canViewPersonal  = input(false);
+  readonly canViewSensitive = input(false);
 
   readonly genderOptions        = input<SelectOption[]>([]);
   readonly maritalStatusOptions = input<SelectOption[]>([]);

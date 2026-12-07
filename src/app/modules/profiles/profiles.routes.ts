@@ -5,7 +5,7 @@ import { PROFILE_ACCESS } from './profile-access';
 export const PROFILES_ROUTES: Routes = [
   {
     // Each route has its own guard (no parent guard): the list opens on the codes its
-    // actions use (review RH-001); the other routes keep the former dossier list.
+    // actions use (review RH-001), the dossier on the codes its sections use (RH-002).
     path: '',
     canActivate: [permissionGuard],
     data: { permissions: [...PROFILE_ACCESS.LIST] },
@@ -25,7 +25,7 @@ export const PROFILES_ROUTES: Routes = [
   {
     path: ':id',
     canActivate: [permissionGuard],
-    data: { permissions: [...PROFILE_ACCESS.PROFILE] },
+    data: { permissions: [...PROFILE_ACCESS.DETAIL] },
     loadComponent: () =>
       import('./profile-detail.component').then(m => m.ProfileDetailComponent),
   },

@@ -1,5 +1,5 @@
 import { DepartureReasonLabelService } from '../offboarding/departure-reason-labels.service';
-import { Component, OnInit, computed, effect, inject, signal, TemplateRef, viewChild } from '@angular/core';
+import { Component, OnInit, computed, effect, inject, signal, TemplateRef, untracked, viewChild } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { catchError, forkJoin, of } from 'rxjs';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -290,6 +290,16 @@ export class ProfileDetailComponent implements OnInit {
   readonly activeTab = tabParam<TabId>(
     computed(() => this.tabs().map(t => t.id as TabId)), 'emploi');
 
+  /**
+   * tabParam falls back to « emploi », which a reader without the personal codes does not
+   * have (review RH-002): land on the first tab they do have instead of an empty panel.
+   */
+  private readonly keepActiveTabVisible = effect(() => {
+    const ids = this.tabs().map(t => t.id as TabId);
+    const active = this.activeTab();
+    if (ids.length && !ids.includes(active)) untracked(() => this.activeTab.set(ids[0]));
+  });
+
   /** Guided tour: the file's frame, then one step per tab the user can see. */
   readonly guideSteps = computed<GuideStep[]>(() => [
     guideStep('WELCOME', 'waving_hand'),
@@ -313,10 +323,15 @@ export class ProfileDetailComponent implements OnInit {
     this.translate.currentLang();
     const t = (k: string) => this.translate.instant(k);
     const dirty = this.dirtyTabs();
-    const items: TabItem[] = [
-      { id: 'emploi',  label: t('PROFILES.SECTIONS.EMPLOYMENT_POSITION'), marker: dirty.has('emploi')  },
-      { id: 'contact', label: t('PROFILES.SECTIONS.CONTACT'),             marker: dirty.has('contact') },
-    ];
+    const items: TabItem[] = [];
+    // Personal tabs: RH_VIEW_PROFILES / HR_UPDATE_PROFILE only (review RH-002) — someone who
+    // enters through, say, the IT or the pay code sees neither.
+    if (this.canViewPersonal()) {
+      items.push(
+        { id: 'emploi',  label: t('PROFILES.SECTIONS.EMPLOYMENT_POSITION'), marker: dirty.has('emploi')  },
+        { id: 'contact', label: t('PROFILES.SECTIONS.CONTACT'),             marker: dirty.has('contact') },
+      );
+    }
     // Filtered out entirely rather than disabled — a greyed tab still advertises
     // that confidential data exists.
     if (this.canViewSensitive()) {
@@ -461,8 +476,7 @@ export class ProfileDetailComponent implements OnInit {
    * permission to open — got the edit toggle, the document upload and the sticky save bar,
    * all of which could only end in a 403 on submit.
    */
-  readonly canEdit          = computed(() =>
-    this.userStore.hasPermission('HR_UPDATE_PROFILE') || this.userStore.isAdmin());
+  readonly canEdit          = computed(() => this.userStore.hasPermission('HR_UPDATE_PROFILE'));
   /**
    * One flag per section, from `profile-access.ts` — the same lists rh-service enforces
    * (security/ProfileAccess, V142). A tab whose flag is false is filtered out, and its data is
@@ -471,8 +485,17 @@ export class ProfileDetailComponent implements OnInit {
    */
   private readonly can = (s: ProfileSection) =>
     canReadSection(s, code => this.userStore.hasPermission(code));
+  readonly canViewPersonal     = computed(() => this.can('PERSONAL'));
   readonly canViewSensitive    = computed(() => this.can('SENSITIVE'));
   readonly canViewDocuments    = computed(() => this.can('DOCUMENTS'));
+  /** Opening a filed piece + the SharePoint-only block (RH-002). */
+  readonly canOpenDocumentFiles = computed(() => this.can('DOCUMENT_FILES'));
+  readonly canWriteDocuments   = computed(() => this.can('DOCUMENT_WRITE'));
+  readonly canVerifyDocuments  = computed(() => this.can('DOCUMENT_VERIFY'));
+  /** Contract buttons — exactly the service-layer checks of rh-service (EmployeeLifecycleService). */
+  readonly canCreateContract   = computed(() => this.userStore.hasPermission('RH_CREATE_CONTRACT'));
+  readonly canDecideTrial      = computed(() => this.userStore.hasPermission('RH_VALIDATE_TRIAL_PERIOD'));
+  readonly canManageLifecycle  = computed(() => this.userStore.hasPermission('RH_MANAGE_LIFECYCLE'));
   readonly canViewContracts    = computed(() => this.can('CONTRACTS'));
   readonly canViewItAssets     = computed(() => this.can('IT_ASSETS'));
   readonly canViewRemuneration = computed(() => this.can('REMUNERATION'));
@@ -486,8 +509,10 @@ export class ProfileDetailComponent implements OnInit {
   readonly canViewActivity     = computed(() =>
     ['HR_UPDATE_PROFILE', 'HR_CREATE_PROFILE', 'HR_ADMIN_ROLES', 'ADMIN_ROLES']
       .some(code => this.userStore.hasPermission(code)));
+  /** « Changer le statut » — review RH-002: the three profile codes (server: POST /lifecycle). */
   readonly canTransition    = computed(() =>
-    this.profile() !== null && this.allowedTransitions().length > 0 && this.userStore.isHrManager(),
+    this.profile() !== null && this.allowedTransitions().length > 0
+      && ['HR_CREATE_PROFILE', 'HR_UPDATE_PROFILE', 'HR_ARCHIVE_PROFILE'].some(c => this.userStore.hasPermission(c)),
   );
 
   readonly allowedTransitions = computed((): LifecycleStatus[] => {
@@ -764,8 +789,7 @@ export class ProfileDetailComponent implements OnInit {
    */
   readonly canManageAssets = computed(() =>
     this.userStore.hasPermission('RH_MANAGE_IT_ASSETS')
-    || this.userStore.hasPermission('IT_PROVISIONING')
-    || this.userStore.isAdmin(),
+    || this.userStore.hasPermission('IT_PROVISIONING'),
   );
 
   private selectedContractId: number | null = null;
@@ -1182,6 +1206,8 @@ export class ProfileDetailComponent implements OnInit {
    * per-type design avoids. `force` is for after an upload, when the cached listing is stale.
    */
   loadRemote(type: string, force = false): void {
+    // The SharePoint-only block is RH_VIEW_EMPLOYEE_DOCUMENTS (review RH-002): no fetch without it.
+    if (!this.canOpenDocumentFiles()) return;
     if (!force && this.remoteDocs()[type]) return;
     this.remoteLoading.update(m => ({ ...m, [type]: true }));
     this.svc.listRemoteDocuments(this.profileId, type)
@@ -1324,7 +1350,9 @@ export class ProfileDetailComponent implements OnInit {
       this.resolvedRegime.set(res.status === 'ok' ? res.regime : null);
       this.regimeLoading.set(false);
     });
-    if (this.canManageRegime()) {
+    // Shown to every reader of the Emploi tab since review RH-002 (row 30) — only the
+    // « Retirer » buttons stay on canManageRegime.
+    if (this.canViewPersonal()) {
       this.regimeSvc.getEmployeeAssignments(profileId)
         .subscribe(list => this.personalAssignments.set(list));
     }

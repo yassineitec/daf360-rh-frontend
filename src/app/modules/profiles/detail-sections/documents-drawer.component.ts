@@ -49,6 +49,7 @@ import { PdfDownloadButtonComponent } from '../../../shared/pdf-download-button/
         </section>
       }
 
+      @if (generators().length) {
       <section>
         <h3 class="mb-3 text-[11px] font-black uppercase tracking-widest text-on-surface-variant">
           {{ 'PROFILES.HR_DOCS.GENERATE_TITLE' | translate }}
@@ -72,6 +73,7 @@ import { PdfDownloadButtonComponent } from '../../../shared/pdf-download-button/
           }
         </div>
       </section>
+      }
 
     </daf-drawer>
   `,
@@ -81,6 +83,12 @@ export class DocumentsDrawerComponent {
 
   readonly profile       = input.required<EmployeeProfile>();
   readonly generatedDocs = input<GeneratedDocumentResponse[]>([]);
+  /**
+   * Review RH-002: generating needs HR_UPDATE_PROFILE; the two attestations that print the
+   * salary also need a Rémunération read code (the server checks both).
+   */
+  readonly canGenerate       = input(false);
+  readonly canViewSalary     = input(false);
 
   protected readonly drawerConfig = computed<DrawerConfig>(() => {
     this.translate.currentLang();
@@ -104,6 +112,9 @@ export class DocumentsDrawerComponent {
     this.translate.currentLang();
     const t = (k: string) => this.translate.instant(k) as string;
     const profile = this.profile();
+    if (!this.canGenerate()) return [];
+    const salaryDoc = (endpoint: string) => endpoint.endsWith('attestation-salaire')
+      || endpoint.endsWith('attestation-domiciliation-salaire');
     return [
       {
         endpoint: '/api/hr/documents/attestation-travail',
@@ -146,6 +157,6 @@ export class DocumentsDrawerComponent {
         disabled: !profile.rib && !profile.bankName,
         disabledTooltip: t('PROFILES.HR_DOCS.ATT_DOMICIL_DISABLED'),
       },
-    ];
+    ].filter(g => this.canViewSalary() || !salaryDoc(g.endpoint));
   });
 }

@@ -1,12 +1,9 @@
 /**
  * Who may SEE each section of the salarié dossier.
  *
- * Mirror of rh-service `security/ProfileAccess.java` (V142) — change both together. The
- * backend is the real lock; these lists only hide what the server would refuse, so a tab
- * never opens on an empty list or a 403.
- *
- * Rule of thumb: each section has its own read code, and the codes that WRITE a section
- * also read it.
+ * Mirror of rh-service `security/ProfileAccess.java` (V142, permissions review RH-001 /
+ * RH-002) — change both together. The backend is the real lock; these lists only hide what
+ * the server would refuse, so a tab never opens on an empty list or a 403.
  */
 
 /** Codes that edit the dossier itself — each one implies reading it. */
@@ -14,36 +11,61 @@ const PROFILE_WRITE = [
   'HR_CREATE_PROFILE', 'HR_UPDATE_PROFILE', 'HR_ARCHIVE_PROFILE', 'HR_ADMIN_ROLES', 'ADMIN_ROLES',
 ] as const;
 
+/** Contrats tab (RH-002): the contract codes only, no profile-edit or role-admin code. */
+const CONTRACTS = [
+  'RH_VIEW_CONTRACTS', 'RH_CREATE_CONTRACT', 'RH_MANAGE_LIFECYCLE', 'RH_VALIDATE_TRIAL_PERIOD',
+  'RH_REQUEST_CDI_CONVERSION',
+] as const;
+
+/** Matériel IT tab (RH-002). */
+const IT_ASSETS = ['RH_VIEW_IT_ASSETS', 'RH_MANAGE_IT_ASSETS', 'IT_PROVISIONING'] as const;
+
+/** Rémunération readers — the tab, the « Prétentions » card, every salary amount. */
+const SALARY = ['PAYROLL_VIEW_EMPLOYEE_CONFIG', 'PAYROLL_MANAGE_EMPLOYEE_CONFIG'] as const;
+
 export const PROFILE_ACCESS = {
   /**
    * The « Profils » list (/rh/profiles) and its sidebar entry — review RH-001: the page opens
    * for any code one of its actions uses (Voir profil, Créer le profil RH, Modifier).
    */
   LIST:      ['RH_VIEW_PROFILES', 'HR_CREATE_PROFILE', 'HR_UPDATE_PROFILE'],
-  /** « Profils » menu, the /rh/profiles route, the Emploi and Contact tabs. */
+  /** The former single read list of the dossier (V142), kept for reference by other screens. */
   PROFILE:   ['RH_VIEW_PROFILES', ...PROFILE_WRITE],
   /**
-   * Bancaire tab, the national id / passport / IBAN / tax id / CNSS fields, the sensitive
-   * document types (CIN, passport, RIB, CNSS, tax form, titre de séjour) and the Historique
-   * documents (payslips). The explicit read code ONLY: since 2026-12-01 editing a dossier no
-   * longer shows its sensitive data.
+   * /rh/profiles/:id — review RH-002: every code one of the page's sections or actions uses.
+   * Each section below then filters on its own list, so entering through one code shows
+   * only what that code reads (e.g. `IT_PROVISIONING` → header, photo card, Matériel IT).
+   */
+  DETAIL: [
+    'RH_VIEW_PROFILES', 'HR_CREATE_PROFILE', 'HR_UPDATE_PROFILE', 'HR_ARCHIVE_PROFILE', 'HR_ADMIN_ROLES',
+    'RH_VIEW_PROFILE_SENSITIVE', 'RH_VIEW_EMPLOYEE_DOCUMENTS', 'RH_VALIDATE_EMPLOYEE_DOCUMENTS',
+    ...CONTRACTS, 'RH_VALIDATE_CDI_CONVERSION', 'RH_ARBITRATE_CDI_CONVERSION',
+    ...IT_ASSETS, ...SALARY, 'RH_MANAGE_OFFBOARDING', 'ADMIN_REGIMES',
+  ],
+  /** Identité block, Emploi & poste and Contact & Adresse tabs (RH-002). */
+  PERSONAL:  ['RH_VIEW_PROFILES', 'HR_UPDATE_PROFILE'],
+  /**
+   * Bancaire tab, the national id / passport fields, the sensitive document types (CIN,
+   * passport, RIB, CNSS, tax form, titre de séjour) and the Historique documents (payslips).
+   * The explicit read code ONLY: editing a dossier does not show its sensitive data.
    */
   SENSITIVE: ['RH_VIEW_PROFILE_SENSITIVE'],
-  /**
-   * « Prétentions & rémunération » card of the Emploi tab (net salaries). The server nulls
-   * the two amounts for anyone else. Rémunération readers ONLY (no edit code, 2026-12-01).
-   */
-  SALARY:    ['PAYROLL_VIEW_EMPLOYEE_CONFIG', 'PAYROLL_MANAGE_EMPLOYEE_CONFIG'],
-  /** Documents and Historique documents tabs. */
-  DOCUMENTS: ['RH_VIEW_EMPLOYEE_DOCUMENTS', ...PROFILE_WRITE],
+  /** « Prétentions & rémunération » card and every salary amount (contract log, attestations). */
+  SALARY:    [...SALARY],
+  /** Documents tab, the « Documents RH » drawer and its generated documents (RH-002). */
+  DOCUMENTS: ['RH_VIEW_EMPLOYEE_DOCUMENTS', 'HR_UPDATE_PROFILE'],
+  /** Opening a filed piece, and the « Présents sur SharePoint uniquement » block (RH-002). */
+  DOCUMENT_FILES: ['RH_VIEW_EMPLOYEE_DOCUMENTS'],
+  /** Uploading, correcting or removing a filed piece (RH-002). */
+  DOCUMENT_WRITE: ['RH_VIEW_EMPLOYEE_DOCUMENTS', 'HR_ADMIN_ROLES'],
+  /** Valider / Refuser a filed piece — its own code since RH-002. */
+  DOCUMENT_VERIFY: ['RH_VALIDATE_EMPLOYEE_DOCUMENTS'],
   /** Contrats tab. */
-  CONTRACTS: ['RH_VIEW_CONTRACTS', 'RH_MANAGE_LIFECYCLE', 'RH_CREATE_CONTRACT',
-              'HR_CREATE_PROFILE', 'HR_UPDATE_PROFILE', 'HR_ADMIN_ROLES', 'ADMIN_ROLES'],
+  CONTRACTS: [...CONTRACTS],
   /** Matériel IT tab (laptops, phones, SIM cards…). */
-  IT_ASSETS: ['RH_VIEW_IT_ASSETS', 'RH_MANAGE_IT_ASSETS', 'IT_PROVISIONING',
-              'HR_CREATE_PROFILE', 'HR_UPDATE_PROFILE', 'HR_ADMIN_ROLES', 'ADMIN_ROLES'],
+  IT_ASSETS: [...IT_ASSETS],
   /** Rémunération tab — enforced by payroll-service. */
-  REMUNERATION: ['PAYROLL_VIEW_EMPLOYEE_CONFIG', 'PAYROLL_MANAGE_EMPLOYEE_CONFIG'],
+  REMUNERATION: [...SALARY],
 } as const satisfies Record<string, readonly string[]>;
 
 export type ProfileSection = keyof typeof PROFILE_ACCESS;
