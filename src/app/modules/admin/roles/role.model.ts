@@ -26,7 +26,8 @@ export interface RoleListItem {
   userCount: number;
 }
 
-export interface PermissionCodeItem { code: string; label: string; }
+/** `description`: what the code lets a person do (generated from daf360-permissions-review/registry.json). */
+export interface PermissionCodeItem { code: string; label: string; description?: string; }
 export interface PermissionGroup    { groupName: string; permissions: PermissionCodeItem[]; }
 
 export interface CreateRoleRequest {

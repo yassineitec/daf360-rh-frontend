@@ -46,7 +46,12 @@
                     (checkedChange)="toggle(perm.code)"
                     [options]="{ disabled: isPending(perm.code) }" />
                   <span class="rpt-code">{{ perm.code }}</span>
-                  <span class="rpt-label">{{ perm.label }}</span>
+                  <span class="rpt-text">
+                    <span class="rpt-label">{{ perm.label }}</span>
+                    @if (perm.description) {
+                      <span class="rpt-desc">{{ perm.description }}</span>
+                    }
+                  </span>
                   @if (isPending(perm.code)) {
                     <span class="rpt-spinner material-symbols-outlined">progress_activity</span>
                   }

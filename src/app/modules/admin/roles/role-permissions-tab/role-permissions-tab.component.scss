@@ -112,10 +112,23 @@
   white-space: nowrap;
 }
 
+.rpt-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  flex: 1;
+  min-width: 0;
+}
+
 .rpt-label {
   font-size: var(--text-label-sm);
+  font-weight: 600;
   color: var(--color-on-surface);
-  flex: 1;
+}
+
+.rpt-desc {
+  font-size: var(--text-label-sm);
+  color: var(--color-on-surface-variant);
 }
 
 .rpt-spinner {
