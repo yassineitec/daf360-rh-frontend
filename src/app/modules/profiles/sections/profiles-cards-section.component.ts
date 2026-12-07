@@ -10,6 +10,10 @@ import { ProfileGridCardComponent } from '../components/profile-grid-card/profil
  * Stateless by design: selection, search and filters all live in
  * `ProfileListComponent`, which is what lets the user flip between this and the
  * table view without losing any of them. Never hold view state here.
+ *
+ * No pagination (2026-12-04): the page appends the next batch when the user scrolls
+ * to the bottom, like the shell's annuaire. `loading` is the first batch only — later
+ * batches keep the cards on screen and the page shows its own loader below them.
  */
 @Component({
   selector: 'rh-profiles-cards-section',
@@ -36,6 +40,7 @@ import { ProfileGridCardComponent } from '../components/profile-grid-card/profil
           <rh-profile-grid-card
             [employee]="emp"
             [selected]="selIds.has(emp.userId)"
+            [canView]="canView()"
             [canEdit]="canEdit()"
             [canCreateProfile]="canCreateProfile()"
             (viewProfile)="viewProfile.emit($event)"
@@ -54,7 +59,8 @@ export class ProfilesCardsSectionComponent {
   /** How many placeholder cards to show; the page passes the current page size. */
   readonly skeletonCount = input<number>(6);
 
-  /** `HR_UPDATE_PROFILE` / `HR_CREATE_PROFILE`, resolved by the page — see its comment. */
+  /** `RH_VIEW_PROFILES` / `HR_UPDATE_PROFILE` / `HR_CREATE_PROFILE`, resolved by the page — see its comment. */
+  readonly canView          = input<boolean>(false);
   readonly canEdit          = input<boolean>(false);
   readonly canCreateProfile = input<boolean>(false);
 

@@ -215,7 +215,8 @@ import {
 export class ProfileGridCardComponent {
   readonly employee = input.required<EmployeeListItem>();
   readonly selected = input<boolean>(false);
-  /** `HR_UPDATE_PROFILE` / `HR_CREATE_PROFILE`, resolved once by the page. */
+  /** `RH_VIEW_PROFILES` / `HR_UPDATE_PROFILE` / `HR_CREATE_PROFILE`, resolved once by the page. */
+  readonly canView = input<boolean>(false);
   readonly canEdit = input<boolean>(false);
   readonly canCreateProfile = input<boolean>(false);
   /** The row itself — a card with no `profileId` still routes, on its `userId`. */
@@ -231,12 +232,10 @@ export class ProfileGridCardComponent {
   readonly hasProfile = computed(() => this.employee().profileId != null);
 
   /**
-   * Consulter. With a dossier it is a plain read, open to anyone who can see the annuaire.
-   * Without one the same button *creates* the dossier, so it needs `HR_CREATE_PROFILE` —
-   * showing it otherwise would be the same dead click this whole change is about, only
-   * ending in a 403 instead of silence.
+   * Consulter. With a dossier it is a read, `RH_VIEW_PROFILES` (review RH-001). Without one
+   * the same button *creates* the dossier, so it needs `HR_CREATE_PROFILE`.
    */
-  readonly canConsult = computed(() => this.hasProfile() || this.canCreateProfile());
+  readonly canConsult = computed(() => this.hasProfile() ? this.canView() : this.canCreateProfile());
 
   /** Modifier. Nothing to modify without a dossier — creating one is Consulter's job. */
   readonly canModify = computed(() => this.hasProfile() && this.canEdit());

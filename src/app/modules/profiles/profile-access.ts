@@ -15,6 +15,11 @@ const PROFILE_WRITE = [
 ] as const;
 
 export const PROFILE_ACCESS = {
+  /**
+   * The « Profils » list (/rh/profiles) and its sidebar entry — review RH-001: the page opens
+   * for any code one of its actions uses (Voir profil, Créer le profil RH, Modifier).
+   */
+  LIST:      ['RH_VIEW_PROFILES', 'HR_CREATE_PROFILE', 'HR_UPDATE_PROFILE'],
   /** « Profils » menu, the /rh/profiles route, the Emploi and Contact tabs. */
   PROFILE:   ['RH_VIEW_PROFILES', ...PROFILE_WRITE],
   /**

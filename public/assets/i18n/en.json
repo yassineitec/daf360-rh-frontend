@@ -5061,6 +5061,8 @@
       "LOAD_ERROR": "Error while loading",
       "RETRY": "Retry",
       "NO_EMPLOYEES": "No employees found",
+      "LOADING_MORE": "Loading…",
+      "END_OF_LIST": "All employees are shown",
       "ADJUST_FILTERS": "Adjust your search filters",
       "SUBTITLE": "Employee directory",
       "PER_PAGE": "per page",

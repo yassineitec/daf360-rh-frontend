@@ -9,7 +9,6 @@ import { ProfilesEffects } from './store/profiles.effects';
 import { TranslateService, TranslateLoader, provideChildTranslateService } from '@ngx-translate/core';
 import { permissionGuard, provideDafAccess } from '@khalilrebhiitec/daf360';
 import { InlineTranslateLoader } from './core/inline-translate.loader';
-import { PROFILE_ACCESS } from './modules/profiles/profile-access';
 import { environment } from '../environments/environment';
 
 import en from '@public/assets/i18n/en.json';
@@ -70,10 +69,9 @@ export const routes: Routes = [
           import('./modules/home/home.routes').then(m => m.HOME_ROUTES),
       },
       {
-        // The salarié dossier — was open to every logged-in user (V142).
+        // The salarié dossier — was open to every logged-in user (V142). Each child route
+        // carries its own guard since the permissions review (RH-001 list, RH-002 detail).
         path: 'profiles',
-        canActivate: [permissionGuard],
-        data: { permissions: [...PROFILE_ACCESS.PROFILE] },
         loadChildren: () =>
           import('./modules/profiles/profiles.routes').then(m => m.PROFILES_ROUTES),
       },

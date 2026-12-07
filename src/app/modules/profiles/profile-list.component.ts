@@ -2,7 +2,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ConfigurableListService } from '../../core/lists/configurable-list.service';
 import { ListValue } from '../../core/lists/configurable-list.model';
 import { adminLabel } from '../../shared/utils/admin-label.utils';
-import { Component, OnInit, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
+import { Component, ElementRef, OnInit, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { Router } from '@angular/router';
 import { Store } from '@ngrx/store';
 import { forkJoin, catchError, of } from 'rxjs';
@@ -42,6 +42,10 @@ const GUIDE_STEPS: GuideStep[] = [
 
 const DEFAULT_PAGE_SIZE = 12;
 const PAGE_SIZE_OPTIONS = [12, 24, 48, 96];
+/** Cards view: rows fetched per scroll step (no pagination there, like the shell's annuaire). */
+const GRID_BATCH = 24;
+/** Starts the next batch this far before the bottom is reached. */
+const SCROLL_MARGIN = '400px';
 
 type ViewMode = 'grid' | 'list';
 
@@ -63,9 +67,11 @@ const EMPTY_OPTIONS: FilterOptions = {
  * + pagination, and every section is a stateless input/output shell.
  *
  * **All view state lives here** — `searchText`, `filters`, `selectedIds`,
- * `currentPage`, `pageSize`. `viewMode` only picks which section renders; it
- * never touches that state and never triggers a re-fetch, which is what makes
- * flipping between cards and table lossless.
+ * `currentPage`, `pageSize`. Search, filters and sort survive a switch of view.
+ *
+ * The two views page differently (2026-12-04): the table keeps `daf-pagination`, the
+ * cards load `GRID_BATCH` rows at a time as the user scrolls (`#scrollAnchor`), the way
+ * the shell's annuaire does. Switching view therefore reloads from the first page.
  */
 @Component({
   selector: 'app-profile-list',
@@ -103,7 +109,9 @@ export class ProfileListComponent implements OnInit {
     return v ? adminLabel(v, this.translate) : contractLabel(code, this.translate);
   }
 
-  readonly guideSteps = GUIDE_STEPS;
+  /** The pagination step only exists in the table view — the cards have no pagination. */
+  readonly guideSteps = computed(() =>
+    this.isGrid() ? GUIDE_STEPS.filter(s => s.target !== 'pagination') : GUIDE_STEPS);
 
   // ── Data ───────────────────────────────────────────────────────────────────
   readonly employees     = signal<EmployeeListItem[]>([]);
@@ -136,9 +144,12 @@ export class ProfileListComponent implements OnInit {
   readonly firstLoad = signal(true);
   /** Every subsequent fetch — skeletons inside the section, header stays put. */
   readonly loading   = signal(false);
+  /** Cards view: the next batch is on its way — the cards already shown stay on screen. */
+  readonly appending = signal(false);
 
   // ── View state (survives a view-mode switch) ───────────────────────────────
   readonly viewMode    = signal<ViewMode>('grid');
+  readonly isGrid      = computed(() => this.viewMode() === 'grid');
   readonly searchText  = signal('');
   readonly filters     = signal<Partial<Record<FilterKey, string>>>({});
   readonly selectedIds = signal<Set<number>>(new Set());
@@ -153,6 +164,36 @@ export class ProfileListComponent implements OnInit {
   readonly pageSizeOptions = PAGE_SIZE_OPTIONS;
 
   readonly selectedCount = computed(() => this.selectedIds().size);
+
+  /** Cards view: the last batch has been loaded (`currentPage` = the last page fetched). */
+  readonly endReached = computed(() => this.currentPage() + 1 >= this.totalPages());
+
+  // ── Défilement infini (vue cartes) ─────────────────────────────────────────
+  /** Sentinel under the cards; only rendered in the cards view. */
+  private readonly scrollAnchor = viewChild<ElementRef<HTMLElement>>('scrollAnchor');
+  private anchorInView = false;
+
+  /**
+   * Watches the sentinel while it exists: reaching it loads the next batch. Re-created
+   * when the view flips back to cards, torn down when it leaves.
+   */
+  private readonly watchScrollAnchor = effect(onCleanup => {
+    const el = this.scrollAnchor()?.nativeElement;
+    if (!el) return;
+    const observer = new IntersectionObserver(entries => {
+      this.anchorInView = entries.some(e => e.isIntersecting);
+      if (this.anchorInView) this.loadMore();
+    }, { rootMargin: SCROLL_MARGIN });
+    observer.observe(el);
+    onCleanup(() => { observer.disconnect(); this.anchorInView = false; });
+  });
+
+  /** Next batch of cards, unless one is already loading or there is none left. */
+  loadMore(): void {
+    if (!this.isGrid() || this.firstLoad() || this.loading() || this.appending() || this.endReached()) return;
+    this.currentPage.update(p => p + 1);
+    this.loadEmployees(true);
+  }
 
   // ── Pays : le drapeau de l'en-tête du shell ────────────────────────────────
   /**
@@ -224,9 +265,10 @@ export class ProfileListComponent implements OnInit {
     const { pays: _legacyPays, ...filters } = s.filters as Partial<Record<FilterKey | 'pays', string>>;
     this.filters.set(filters);
     this.sort.set(s.sort);
-    this.currentPage.set(s.page);
     this.pageSize.set(s.pageSize);
     this.viewMode.set(s.viewMode);
+    // The cards always start from the top: a restored page index would skip the rows above it.
+    this.currentPage.set(s.viewMode === 'grid' ? 0 : s.page);
   }
 
 
@@ -375,24 +417,42 @@ export class ProfileListComponent implements OnInit {
       .subscribe(s => this.stats.set(s));
   }
 
-  loadEmployees(): void {
-    this.loading.set(true);
+  /** `append`: cards view, next batch added under the cards already shown. */
+  loadEmployees(append = false): void {
+    (append ? this.appending : this.loading).set(true);
     this.svc.getEmployees(this.queryParams())
       .pipe(catchError(() => of(null)))
       .subscribe(res => {
         // Avant `applyPage` : s'il relance un chargement (page hors limites), c'est lui
         // qui rallume l'indicateur.
         this.loading.set(false);
-        this.applyPage(res);
+        this.appending.set(false);
+        this.applyPage(res, append);
+        // A batch that does not fill the screen leaves the sentinel in view, and the
+        // observer only fires on a change — so ask again once the cards are rendered.
+        if (this.isGrid()) setTimeout(() => { if (this.anchorInView) this.loadMore(); }, 150);
       });
   }
 
-  private applyPage(res: { content: EmployeeListItem[]; totalElements: number; totalPages: number } | null): void {
+  private applyPage(res: { content: EmployeeListItem[]; totalElements: number; totalPages: number } | null,
+                    append = false): void {
     if (!res) {
       this.error.set(this.translate.instant('PROFILES.LIST.LOAD_ERROR'));
+      // A failed batch is not consumed: scrolling again retries the same page.
+      if (append) this.currentPage.update(p => Math.max(0, p - 1));
       return;
     }
     this.error.set(null);
+    if (append) {
+      // Rows can shift between two batches (a hire, a departure): never show one twice.
+      this.employees.update(prev => {
+        const seen = new Set(prev.map(e => e.userId));
+        return [...prev, ...res.content.filter(e => !seen.has(e.userId))];
+      });
+      this.totalElements.set(res.totalElements);
+      this.totalPages.set(res.totalPages);
+      return;
+    }
     // Page restaurée devenue hors limites (profils sortis entre-temps) : on retombe sur
     // la première plutôt que d'afficher une liste vide.
     if (res.content.length === 0 && this.currentPage() > 0) {
@@ -409,7 +469,7 @@ export class ProfileListComponent implements OnInit {
     const f = this.filters();
     return {
       page:         this.currentPage(),
-      size:         this.pageSize(),
+      size:         this.isGrid() ? GRID_BATCH : this.pageSize(),
       search:       this.searchText() || undefined,
       pays:         this.paysParam(),
       department:   f.department,
@@ -432,6 +492,13 @@ export class ProfileListComponent implements OnInit {
     this.currentPage.set(0);
     this.clearSelection();
     this.loadEmployees();
+  }
+
+  /** Cards ⇄ table: the two page differently, so the list restarts from the top. */
+  onViewChange(mode: ViewMode): void {
+    if (mode === this.viewMode()) return;
+    this.viewMode.set(mode);
+    this.resetToFirstPage();
   }
 
   onSearchChange(text: string): void {
@@ -551,13 +618,17 @@ export class ProfileListComponent implements OnInit {
   // The two codes are exactly what the endpoints behind the buttons enforce —
   // `PATCH /api/hr/profiles/{id}` and `POST /api/hr/profiles`.
 
+  // Review RH-001 (2026-12-04): one code per action, exactly what the server checks — the
+  // role-admin codes (isAdmin) no longer show buttons that ended in a 403.
+
+  /** « Voir profil » on a row that has a dossier. */
+  readonly canView = computed(() => this.userStore.hasPermission('RH_VIEW_PROFILES'));
+
   /** Opens `/rh/profiles/:id?edit=true`, i.e. `PATCH /api/hr/profiles/{id}`. */
-  readonly canEdit = computed(() =>
-    this.userStore.hasPermission('HR_UPDATE_PROFILE') || this.userStore.isAdmin());
+  readonly canEdit = computed(() => this.userStore.hasPermission('HR_UPDATE_PROFILE'));
 
   /** Opens `/rh/profiles/user/:userId`, i.e. `POST /api/hr/profiles`. */
-  readonly canCreateProfile = computed(() =>
-    this.userStore.hasPermission('HR_CREATE_PROFILE') || this.userStore.isAdmin());
+  readonly canCreateProfile = computed(() => this.userStore.hasPermission('HR_CREATE_PROFILE'));
 
   // ── Navigation ─────────────────────────────────────────────────────────────
   /**

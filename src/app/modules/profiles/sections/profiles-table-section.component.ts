@@ -69,7 +69,8 @@ export class ProfilesTableSectionComponent {
   readonly loading     = input<boolean>(false);
   readonly skeletonCount = input<number>(10);
 
-  /** `HR_UPDATE_PROFILE` / `HR_CREATE_PROFILE`, resolved once by the page. */
+  /** `RH_VIEW_PROFILES` / `HR_UPDATE_PROFILE` / `HR_CREATE_PROFILE`, resolved once by the page. */
+  readonly canView          = input<boolean>(false);
   readonly canEdit          = input<boolean>(false);
   readonly canCreateProfile = input<boolean>(false);
   /**
@@ -142,7 +143,7 @@ export class ProfilesTableSectionComponent {
           // the default eye would promise a record that does not exist.
           icon: 'visibility',
           tooltip: this.translate.instant('PROFILES.CARD.VIEW_PROFILE'),
-          hidden: (row: TableRow) => row['profileId'] == null,
+          hidden: (row: TableRow) => row['profileId'] == null || !this.canView(),
           onClick: (row: TableRow) => this.viewProfile.emit(row['employeeItem'] as EmployeeListItem),
         },
         {

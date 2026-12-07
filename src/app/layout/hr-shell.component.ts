@@ -48,7 +48,7 @@ interface AppNavDef {
 
 const APP_NAV_DEFS: AppNavDef[] = [
   { id: 'accueil', labelKey: 'NAV.ACCUEIL', icon: 'home', route: 'accueil', permissions: [] },
-  { id: 'profiles', labelKey: 'NAV.PROFILES', icon: 'account_circle', route: 'profiles', permissions: [...PROFILE_ACCESS.PROFILE] },
+  { id: 'profiles', labelKey: 'NAV.PROFILES', icon: 'account_circle', route: 'profiles', permissions: [...PROFILE_ACCESS.LIST] },
   // « Journal d'audit » has no entry any more: it is a card of Administration (tab `audit`).
   //
   // « Pipeline RH » — the lifecycle board across every process (candidature, IT, onboarding,

@@ -3,7 +3,7 @@
      between sections and no spinner of its own (UI-PLAYBOOK §1, §5).
 
      Per §8b the page is only `daf-page` + `daf-page-header` + the toolbar + one
-     section component per view + pagination. Both sections are stateless shells:
+     section component per view + pagination (table view; the cards scroll instead). Both sections are stateless shells:
      search text, filters, selection and paging all live in the component, which
      is why switching view keeps every one of them.
 
@@ -62,7 +62,7 @@
       (filterApply)="applyFilters($event)"
       [views]="viewOptions()"
       [view]="viewMode()"
-      (viewChange)="viewMode.set($any($event))"
+      (viewChange)="onViewChange($any($event))"
       [table]="tableSection()?.table() ?? null" />
   </div>
 
@@ -76,23 +76,33 @@
   <!-- Content sits free in the page — never wrapped in an outer daf-card (§1). The
        plain div is the guide's anchor for whichever view is shown, not a card. -->
   <div data-guide="list">
-  @if (viewMode() === 'grid') {
+  @if (isGrid()) {
     <rh-profiles-cards-section
       [employees]="employees()"
       [selectedIds]="selectedIds()"
       [loading]="loading()"
-      [skeletonCount]="pageSize()"
+      [skeletonCount]="12"
+      [canView]="canView()"
       [canEdit]="canEdit()"
       [canCreateProfile]="canCreateProfile()"
       (viewProfile)="onViewProfile($event)"
       (toggleSelect)="toggleSelect($event)"
       (edit)="onEdit($event)" />
+
+    <!-- No pagination in the cards view: reaching the sentinel loads the next batch. -->
+    @if (appending()) {
+      <p class="py-6 text-center text-body-sm text-on-surface-variant">{{ 'PROFILES.LIST.LOADING_MORE' | translate }}</p>
+    } @else if (!loading() && employees().length && endReached()) {
+      <p class="py-6 text-center text-body-sm text-outline">{{ 'PROFILES.LIST.END_OF_LIST' | translate }}</p>
+    }
+    <div #scrollAnchor aria-hidden="true"></div>
   } @else {
     <rh-profiles-table-section
       [employees]="employees()"
       [selectedIds]="selectedIds()"
       [loading]="loading()"
       [skeletonCount]="pageSize()"
+      [canView]="canView()"
       [canEdit]="canEdit()"
       [canCreateProfile]="canCreateProfile()"
       (viewProfile)="onViewProfile($event)"
@@ -104,24 +114,26 @@
   }
   </div>
 
-  <div data-guide="pagination">
-  <daf-pagination
-    [currentPage]="currentPage()"
-    [totalPages]="totalPages()"
-    [totalElements]="totalElements()"
-    [pageSize]="pageSize()"
-    [pageSizeOptions]="pageSizeOptions"
-    [perPageLabel]="'PROFILES.LIST.PER_PAGE' | translate"
-    [summaryLabel]="'PROFILES.LIST.RANGE_SUMMARY' | translate"
-    (pageChange)="onPageChange($event)"
-    (pageSizeChange)="onPageSizeChange($event)" />
-  </div>
+  @if (!isGrid()) {
+    <div data-guide="pagination">
+    <daf-pagination
+      [currentPage]="currentPage()"
+      [totalPages]="totalPages()"
+      [totalElements]="totalElements()"
+      [pageSize]="pageSize()"
+      [pageSizeOptions]="pageSizeOptions"
+      [perPageLabel]="'PROFILES.LIST.PER_PAGE' | translate"
+      [summaryLabel]="'PROFILES.LIST.RANGE_SUMMARY' | translate"
+      (pageChange)="onPageChange($event)"
+      (pageSizeChange)="onPageSizeChange($event)" />
+    </div>
+  }
 
 </daf-page>
 
 <!-- Page guide, started from the header's « Aide » or the sidebar's « Centre d'aide ».
      Steps point at the `data-guide` attributes above. -->
-<rh-page-guide storageKey="profiles" [steps]="guideSteps" />
+<rh-page-guide storageKey="profiles" [steps]="guideSteps()" />
 
 <!-- Bulk bar: the @if unmounts it (rather than hiding it) once the count hits 0.
      `totalCount` is the loaded page length, so "Tout sélectionner (N)" can only

@@ -5061,6 +5061,8 @@
       "LOAD_ERROR": "Erreur lors du chargement",
       "RETRY": "Réessayer",
       "NO_EMPLOYEES": "Aucun employé trouvé",
+      "LOADING_MORE": "Chargement…",
+      "END_OF_LIST": "Tous les collaborateurs sont affichés",
       "ADJUST_FILTERS": "Modifiez vos filtres de recherche",
       "SUBTITLE": "Annuaire des collaborateurs",
       "PER_PAGE": "par page",
