@@ -2459,6 +2459,7 @@
       "RF_CV": "CV",
       "ERR_REQUIRED_STAR": "Please fill in all required fields (marked *).",
       "ERR_CV_AFTER_SAVE": "Candidate saved, but the CV upload failed. Try again from the profile.",
+      "CREATED": "Candidate created.",
       "ERR_CREATE": "Error while creating.",
       "PRE_LOADING": "Loading…",
       "PRE_NEW": "New candidate",

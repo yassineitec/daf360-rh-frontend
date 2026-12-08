@@ -2459,6 +2459,7 @@
       "RF_CV": "CV",
       "ERR_REQUIRED_STAR": "Veuillez remplir tous les champs obligatoires (marqués *).",
       "ERR_CV_AFTER_SAVE": "Candidat enregistré, mais le téléversement du CV a échoué. Réessayez depuis la fiche.",
+      "CREATED": "Candidature créée.",
       "ERR_CREATE": "Erreur lors de la création.",
       "PRE_LOADING": "Chargement…",
       "PRE_NEW": "Nouveau candidat",

@@ -6,6 +6,8 @@ import { Router } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 
 import { UserStore }        from '../../core/user.store';
+import { NotificationService } from '../../core/notification.service';
+import { CANDIDATE_ACCESS } from './candidate-access';
 import { CandidateService } from './candidate.service';
 import { CreateCandidateRequest } from './candidate.model';
 import { RefDataService } from '../../core/ref/ref-data.service';
@@ -86,6 +88,7 @@ export class CandidateFormComponent implements OnInit {
   private fb               = inject(FormBuilder);
   private candidateService = inject(CandidateService);
   private userStore        = inject(UserStore);
+  private notify           = inject(NotificationService);
   private refSvc           = inject(RefDataService);
   private listSvc          = inject(ConfigurableListService);
   private demandSvc        = inject(RecruitmentDemandService);
@@ -813,19 +816,33 @@ export class CandidateFormComponent implements OnInit {
     const file = this.cvFiles().find(f => !f.error)?.file ?? null;
     if (!file) {
       this.saving.set(false);
-      this.router.navigate(['/rh/candidates', candidateId]);
+      this.goToCreated(candidateId);
       return;
     }
     this.candidateService.uploadCv(candidateId, file).subscribe({
       next: () => {
         this.saving.set(false);
-        this.router.navigate(['/rh/candidates', candidateId]);
+        this.goToCreated(candidateId);
       },
       error: () => {
         this.saving.set(false);
         this.error.set(this.translate.instant('CANDIDATES.FORM.ERR_CV_AFTER_SAVE'));
-        setTimeout(() => this.router.navigate(['/rh/candidates', candidateId]), 3000);
+        setTimeout(() => this.goToCreated(candidateId), 3000);
       },
     });
+  }
+
+  /**
+   * The new candidate's page — or, for a creator who may not read it (e.g. CREATE_CANDIDATE
+   * alone), the Candidats board with « Candidature créée » instead of « Accès refusé »
+   * (review RH-009, line 37).
+   */
+  private goToCreated(candidateId: number): void {
+    if (CANDIDATE_ACCESS.DETAIL.some(p => this.userStore.hasPermission(p))) {
+      this.router.navigate(['/rh/candidates', candidateId]);
+      return;
+    }
+    this.notify.success(this.translate.instant('CANDIDATES.FORM.CREATED'));
+    this.router.navigate(['/rh/candidates']);
   }
 }

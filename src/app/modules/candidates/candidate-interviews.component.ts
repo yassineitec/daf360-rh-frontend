@@ -526,11 +526,8 @@ export class CandidateInterviewsComponent implements OnInit {
   typesLoading = signal(false);
   error        = signal<string | null>(null);
 
-  canManage = computed(() =>
-    this.userStore.hasPermission('RH_MANAGE_INTERVIEWS') ||
-    this.userStore.hasPermission('RH_ADMIN_INTERVIEW_TYPES') ||
-    this.userStore.isAdmin(),
-  );
+  /** Planifier / Modifier / Annuler — RH_MANAGE_INTERVIEWS, exactly the server (review RH-009). */
+  canManage = computed(() => this.userStore.hasPermission('RH_MANAGE_INTERVIEWS'));
 
   constructor() {
     // The modal lives in <body>: leaving the tab must not leave it behind.

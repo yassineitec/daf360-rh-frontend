@@ -9,6 +9,16 @@ export const CANDIDATE_ACCESS = {
    * onboarding). EDIT_CANDIDATE is used by nothing on it.
    */
   PAGE: ['VIEW_CANDIDATES', 'CREATE_CANDIDATE', 'RH_HIRE_CANDIDATE', 'HR_ONBOARDING'],
+  /**
+   * /rh/candidates/:id — the candidate page (RH-009): every code one of its elements uses.
+   * Mirror of rh-service InterviewAccess.DETAIL_READERS.
+   */
+  DETAIL: [
+    'VIEW_CANDIDATES', 'HR_ONBOARDING', 'IT_PROVISIONING', 'RH_HIRE_CANDIDATE', 'ACCEPT_REJECT_CANDIDATE',
+    'RH_MANAGE_INTERVIEWS', 'RH_VALIDATE_INTERVIEW', 'RH_VIEW_INTERVIEW_REPORTS',
+  ],
+  /** Entretiens tab of the candidate page — what GET /candidates/{id}/interviews accepts (RH-009). */
+  INTERVIEWS: ['RH_MANAGE_INTERVIEWS', 'RH_VALIDATE_INTERVIEW', 'RH_VIEW_INTERVIEW_REPORTS'],
   /** /rh/candidates/new — the creation wizard (RH-008): what POST /api/hr/candidates checks. */
   CREATE: ['CREATE_CANDIDATE'],
   /** Offer card of the kanban: salaries + Envoyer / Accepter / Renégocier / Refuser (RH-004). */

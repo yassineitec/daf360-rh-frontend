@@ -628,7 +628,10 @@ export class CandidateDetailComponent implements OnInit {
     }
     // Interviews are the first step: the tab is there from creation. The salary typed at
     // creation is read on the Profil tab — there is no Rémunération tab.
-    if (open('entretiens'))    items.push({ id: 'entretiens', label: t('CANDIDATES.DETAIL.TABS.INTERVIEWS') });
+    // Review RH-009: the Entretiens tab only for the codes that may list the interviews.
+    if (open('entretiens') && this.canManageInterviews()) {
+      items.push({ id: 'entretiens', label: t('CANDIDATES.DETAIL.TABS.INTERVIEWS') });
+    }
     if (open('offre'))         items.push({ id: 'offre',      label: t('CANDIDATES.DETAIL.TABS.OFFER')      });
     return items;
   });

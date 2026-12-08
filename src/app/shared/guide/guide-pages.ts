@@ -47,7 +47,7 @@ export const GUIDE_PAGES: GuidePageDef[] = [
   { guideKey: 'candidate-new', labelKey: 'GUIDE.PAGES.CANDIDATE_NEW', icon: 'person_add', route: 'candidates/new', permissions: [...CANDIDATE_ACCESS.CREATE],
     helpTab: 'candidates' },
   { guideKey: 'candidate-detail', labelKey: 'GUIDE.PAGES.CANDIDATE_DETAIL', icon: 'contact_page', route: 'candidates',
-    permissions: ['VIEW_CANDIDATES', 'HR_ONBOARDING', 'EDIT_CANDIDATE', 'CREATE_CANDIDATE'],
+    permissions: [...CANDIDATE_ACCESS.DETAIL],
     helpTab: 'candidates', pattern: /(^|\/)candidates\/\d+$/ },
   // Before 'it-provisioning', whose route would also match these two.
   { guideKey: 'it-provisioning-history', labelKey: 'NAV.IT_PROVISIONING_HISTORY', icon: 'history', route: 'it-provisioning/historique', permissions: ['IT_PROVISIONING'],
