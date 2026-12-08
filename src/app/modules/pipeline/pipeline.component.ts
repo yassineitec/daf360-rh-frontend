@@ -12,6 +12,7 @@ import {
 } from '@khalilrebhiitec/daf360';
 
 import { UserStore } from '../../core/user.store';
+import { CANDIDATE_ACCESS } from '../candidates/candidate-access';
 import { PageGuideComponent } from '../../shared/guide/page-guide.component';
 import { GuideStep } from '../../shared/guide/page-guide.types';
 import {
@@ -97,6 +98,12 @@ export class PipelineComponent implements OnInit {
   private translate       = inject(TranslateService);
 
   readonly guideSteps = GUIDE_STEPS;
+
+  /**
+   * Offer salaries + Envoyer / Accepter / Renégocier / Refuser — RH_HIRE_CANDIDATE, exactly
+   * what the offer endpoints check (review RH-004). They used to show to everyone and 403.
+   */
+  readonly canHire = computed(() => CANDIDATE_ACCESS.HIRE.some(c => this.userStore.hasPermission(c)));
 
   // ── Pays : les drapeaux cochés dans la navbar du shell ─────────────────────
   /** `179,64` ; undefined = « Tous les pays » (tout le périmètre du rôle). */

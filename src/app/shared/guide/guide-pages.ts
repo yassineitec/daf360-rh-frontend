@@ -1,4 +1,5 @@
 import { PROFILE_ACCESS } from '../../modules/profiles/profile-access';
+import { CANDIDATE_ACCESS } from '../../modules/candidates/candidate-access';
 
 /**
  * A page that has a guide, as listed by the « Centre d'aide » (/rh/aide).
@@ -118,7 +119,7 @@ export const GUIDE_PAGES: GuidePageDef[] = [
   { guideKey: 'home', labelKey: 'NAV.ACCUEIL', icon: 'home', route: 'accueil', permissions: [] },
   { guideKey: 'profiles', labelKey: 'NAV.PROFILES', icon: 'account_circle', route: 'profiles', permissions: [...PROFILE_ACCESS.LIST] },
   { guideKey: 'recruitment', labelKey: 'NAV.PIPELINE', icon: 'analytics', route: 'recrutement', permissions: ['VIEW_CANDIDATES', 'HR_ONBOARDING', 'EDIT_CANDIDATE'] },
-  { guideKey: 'candidates', labelKey: 'NAV.CANDIDATES', icon: 'group_add', route: 'candidates', permissions: ['VIEW_CANDIDATES', 'HR_ONBOARDING', 'EDIT_CANDIDATE', 'CREATE_CANDIDATE'] },
+  { guideKey: 'candidates', labelKey: 'NAV.CANDIDATES', icon: 'group_add', route: 'candidates', permissions: [...CANDIDATE_ACCESS.PAGE] },
   // Same order as the menu: « Provisioning IT » comes after « Candidats ».
   { guideKey: 'it-provisioning', labelKey: 'NAV.IT_PROVISIONING', icon: 'devices', route: 'it-provisioning', permissions: ['IT_PROVISIONING'] },
   { guideKey: 'onboarding', labelKey: 'NAV.ONBOARDING', icon: 'person_add', route: 'onboarding', permissions: ['HR_ONBOARDING'] },

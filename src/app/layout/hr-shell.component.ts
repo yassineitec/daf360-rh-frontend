@@ -17,6 +17,7 @@ import { resolveInitialLang } from '../core/language-preference';
 import { HelpCenterComponent } from '../shared/guide/help-center.component';
 import { HelpChatComponent } from '../shared/guide/help-chat.component';
 import { PROFILE_ACCESS } from '../modules/profiles/profile-access';
+import { CANDIDATE_ACCESS } from '../modules/candidates/candidate-access';
 interface AppNavDef {
   id: string;
   /** i18n key under NAV.*, resolved in `navItems` — never a literal label. */
@@ -80,7 +81,7 @@ const APP_NAV_DEFS: AppNavDef[] = [
         labelKey: 'NAV.CANDIDATES',
         icon: 'group_add',
         route: 'candidates',
-        permissions: ['VIEW_CANDIDATES', 'HR_ONBOARDING', 'EDIT_CANDIDATE', 'CREATE_CANDIDATE'],
+        permissions: [...CANDIDATE_ACCESS.PAGE],   // review RH-004
       },
       // « Dossiers en cours » and « Historique » are the two tabs of this page.
       {

@@ -90,6 +90,7 @@ import { FillViewportDirective } from '../../../shared/fill-viewport.directive';
                   [candidate]="c"
                   [stage]="col.key"
                   [actioning]="actioningId() === c.id"
+                  [canHire]="canHire()"
                   (open)="open.emit(c.id)"
                   (sendOffer)="sendOffer.emit({ candidate: c, event: $event })"
                   (acceptOffer)="acceptOffer.emit({ candidate: c, event: $event })"
@@ -116,6 +117,8 @@ export class PipelineBoardSectionComponent {
   readonly columns         = input.required<BoardColumn[]>();
   readonly loading         = input(false);
   readonly actioningId     = input<number | null>(null);
+  /** RH_HIRE_CANDIDATE — offer salaries + actions on the cards (review RH-004). */
+  readonly canHire         = input(false);
 
   readonly open            = output<number>();
   readonly toggleSort      = output<string>();

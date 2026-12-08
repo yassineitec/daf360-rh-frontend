@@ -1,6 +1,7 @@
 import { Routes } from '@angular/router';
 import { permissionGuard } from '@khalilrebhiitec/daf360';
 import { candidateDetailGuard } from './candidate-detail.guard';
+import { CANDIDATE_ACCESS } from './candidate-access';
 
 /** What the parent `candidates` route used to require — now set on each list page. */
 const CANDIDATE_PERMISSIONS = ['VIEW_CANDIDATES', 'HR_ONBOARDING', 'EDIT_CANDIDATE', 'CREATE_CANDIDATE'];
@@ -13,7 +14,7 @@ export const candidatesRoutes: Routes = [
     // through to the siblings), so « historique » / « archives » are never read as an id.
     path: '',
     canActivate: [permissionGuard],
-    data: { permissions: CANDIDATE_PERMISSIONS },
+    data: { permissions: [...CANDIDATE_ACCESS.PAGE] },   // review RH-004
     loadComponent: () =>
       import('../pipeline/candidates-page.component').then(m => m.CandidatesPageComponent),
     children: [

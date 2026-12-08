@@ -174,18 +174,22 @@ import { interviewTypeLabel } from '../../candidates/interview.model';
           }
 
           @case ('OFFER') {
-            <span class="flex items-center gap-1 min-w-0">
-              <span class="material-symbols-outlined text-[14px] shrink-0">payments</span>
-              <span class="truncate">{{ candidate().askedSalary || '—' }} ~ {{ candidate().proposedSalary || '—' }}</span>
-            </span>
-            @if (offerSendable()) {
+            <!-- Salaries and offer actions = RH_HIRE_CANDIDATE (review RH-004); the server
+                 no longer sends the amounts to anyone else. -->
+            @if (canHire()) {
+              <span class="flex items-center gap-1 min-w-0">
+                <span class="material-symbols-outlined text-[14px] shrink-0">payments</span>
+                <span class="truncate">{{ candidate().askedSalary || '—' }} ~ {{ candidate().proposedSalary || '—' }}</span>
+              </span>
+            }
+            @if (canHire() && offerSendable()) {
               <button type="button" [title]="'PIPELINE.CARD.SEND_OFFER_TITLE' | translate"
                 class="shrink-0 p-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container
                        hover:text-on-surface transition-colors"
                 (click)="sendOffer.emit($event)">
                 <span class="material-symbols-outlined text-[18px]">send</span>
               </button>
-            } @else if (offerPending()) {
+            } @else if (canHire() && offerPending()) {
               <div class="flex items-center gap-1 shrink-0">
                 <button type="button" [title]="'PIPELINE.CARD.ACCEPT_OFFER_TITLE' | translate" [disabled]="actioning()"
                   class="p-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface
@@ -223,6 +227,8 @@ export class PipelineKanbanCardComponent {
   readonly showChevron = input(false);
   /** An accept / refuse call is in flight for this candidate. */
   readonly actioning   = input(false);
+  /** Caller holds RH_HIRE_CANDIDATE — offer salaries + offer actions (review RH-004). */
+  readonly canHire     = input(false);
 
   readonly open        = output<void>();
   readonly sendOffer   = output<Event>();

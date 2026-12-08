@@ -79,6 +79,8 @@ export class PipelineTableSectionComponent {
   readonly sort = input<PipelineTableSort | null>(null);
   /** Candidat dont l'acceptation / le refus d'offre est en cours — boutons grisés, comme sur la carte. */
   readonly actioningId = input<number | null>(null);
+  /** RH_HIRE_CANDIDATE — the Salaire column and the offer actions, as on the card (review RH-004). */
+  readonly canHire = input(false);
 
   readonly open = output<number>();
   /** Actions d'offre, les mêmes que sur la carte du kanban (étape Offre). */
@@ -117,7 +119,8 @@ export class PipelineTableSectionComponent {
       { key: 'location',      label: t('PIPELINE.COL_LOCATION'), sortable: true,
         sortAccessor: (row) => src(row).location ?? null },
       { key: 'offer',         label: t('PIPELINE.COL_OFFER') },
-      { key: 'salary',        label: t('PIPELINE.COL_SALARY') },
+      // Salaries = RH_HIRE_CANDIDATE (review RH-004); the server sends them to nobody else.
+      ...(this.canHire() ? [{ key: 'salary', label: t('PIPELINE.COL_SALARY') }] : []),
     ];
   });
 
@@ -175,6 +178,7 @@ export class PipelineTableSectionComponent {
     this.translate.currentLang();
     // Suivi pour regriser / dégriser accepter-refuser quand l'appel démarre ou se termine.
     this.actioningId();
+    this.canHire();
     const t = (k: string) => this.translate.instant(k);
     const src = (row: TableRow) => row['_source'] as KanbanCandidate;
     return {
@@ -197,8 +201,9 @@ export class PipelineTableSectionComponent {
       ...(untracked(this.sort) ? { defaultSort: untracked(this.sort)! } : {}),
       actions: [
         // Actions d'offre de la carte du kanban, mêmes conditions d'affichage.
+        // Offer actions = RH_HIRE_CANDIDATE, exactly the server (review RH-004).
         { id: 'sendOffer', icon: 'send', tooltip: t('PIPELINE.CARD.SEND_OFFER_TITLE'),
-          hidden: (row) => !row['_offerStage'] || !canSendOffer(src(row)),
+          hidden: (row) => !this.canHire() || !row['_offerStage'] || !canSendOffer(src(row)),
           onClick: (row) => this.sendOffer.emit(this.offerAction(row)) },
         { id: 'acceptOffer', icon: 'check_circle', tooltip: t('PIPELINE.CARD.ACCEPT_OFFER_TITLE'),
           hidden: (row) => this.hideOfferDecision(row),
@@ -220,7 +225,7 @@ export class PipelineTableSectionComponent {
   /** Accepter / renégocier / refuser : offre en attente et pas d'envoi possible (cf. la carte). */
   private hideOfferDecision(row: TableRow): boolean {
     const c = row['_source'] as KanbanCandidate;
-    return !row['_offerStage'] || canSendOffer(c) || !isOfferPending(c);
+    return !this.canHire() || !row['_offerStage'] || canSendOffer(c) || !isOfferPending(c);
   }
 
   /** Les gestionnaires de la page appellent `event.stopPropagation()` : un clic d'action

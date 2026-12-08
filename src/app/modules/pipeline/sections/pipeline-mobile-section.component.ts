@@ -80,6 +80,7 @@ export interface MobilePipelineItem {
               [stage]="item.stage"
               [showChevron]="true"
               [actioning]="actioningId() === item.candidate.id"
+              [canHire]="canHire()"
               (open)="open.emit(item.candidate.id)"
               (sendOffer)="sendOffer.emit({ candidate: item.candidate, event: $event })"
               (acceptOffer)="acceptOffer.emit({ candidate: item.candidate, event: $event })"
@@ -103,6 +104,8 @@ export class PipelineMobileSectionComponent {
   readonly stageFilter     = input<string | null>(null);
   readonly loading         = input(false);
   readonly actioningId     = input<number | null>(null);
+  /** RH_HIRE_CANDIDATE — offer salaries + actions on the cards (review RH-004). */
+  readonly canHire         = input(false);
 
   readonly stageFilterChange = output<string | null>();
   readonly open              = output<number>();
