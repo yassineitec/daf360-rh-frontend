@@ -9,6 +9,8 @@ export const CANDIDATE_ACCESS = {
    * onboarding). EDIT_CANDIDATE is used by nothing on it.
    */
   PAGE: ['VIEW_CANDIDATES', 'CREATE_CANDIDATE', 'RH_HIRE_CANDIDATE', 'HR_ONBOARDING'],
+  /** /rh/candidates/new — the creation wizard (RH-008): what POST /api/hr/candidates checks. */
+  CREATE: ['CREATE_CANDIDATE'],
   /** Offer card of the kanban: salaries + Envoyer / Accepter / Renégocier / Refuser (RH-004). */
   HIRE: ['RH_HIRE_CANDIDATE'],
 } as const satisfies Record<string, readonly string[]>;

@@ -48,7 +48,7 @@ export const candidatesRoutes: Routes = [
   {
     path: 'new',
     canActivate: [permissionGuard],
-    data: { permissions: CANDIDATE_PERMISSIONS },
+    data: { permissions: [...CANDIDATE_ACCESS.CREATE] },   // review RH-008
     loadComponent: () =>
       import('./candidate-form.component').then(m => m.CandidateFormComponent),
   },

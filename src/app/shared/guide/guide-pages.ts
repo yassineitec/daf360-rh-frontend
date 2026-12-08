@@ -44,7 +44,7 @@ export const GUIDE_PAGES: GuidePageDef[] = [
     helpTab: 'profiles', pattern: /(^|\/)profiles\/\d+$/ },
   { guideKey: 'candidate-list', labelKey: 'GUIDE.PAGES.CANDIDATE_LIST', icon: 'table_rows', route: 'candidates/list',
     permissions: ['VIEW_CANDIDATES', 'HR_ONBOARDING', 'EDIT_CANDIDATE', 'CREATE_CANDIDATE'], helpTab: 'candidates' },
-  { guideKey: 'candidate-new', labelKey: 'GUIDE.PAGES.CANDIDATE_NEW', icon: 'person_add', route: 'candidates/new', permissions: ['CREATE_CANDIDATE'],
+  { guideKey: 'candidate-new', labelKey: 'GUIDE.PAGES.CANDIDATE_NEW', icon: 'person_add', route: 'candidates/new', permissions: [...CANDIDATE_ACCESS.CREATE],
     helpTab: 'candidates' },
   { guideKey: 'candidate-detail', labelKey: 'GUIDE.PAGES.CANDIDATE_DETAIL', icon: 'contact_page', route: 'candidates',
     permissions: ['VIEW_CANDIDATES', 'HR_ONBOARDING', 'EDIT_CANDIDATE', 'CREATE_CANDIDATE'],
