@@ -1,66 +1,130 @@
-<div class="rpt-container">
-  @if (error()) {
-    <div class="rpt-error">{{ error() }}</div>
-  }
-  @if (success()) {
-    <div class="rpt-success">{{ success() }}</div>
-  }
-
-  <div class="rpt-header">
-    <div class="rpt-header-left">
+<div class="rpt">
+  <!-- Header: title, how many are granted, bulk actions on the whole role -->
+  <div class="rpt-head">
+    <div class="rpt-head-text">
       <span class="rpt-title">{{ 'ADMIN.roles.permissions.TITLE' | translate:{ name: roleName() } }}</span>
-      <daf-badge [label]="'ADMIN.roles.permissions.ACTIVE_BADGE' | translate:{ checked: checkedCount(), total: totalPermissions() }" [options]="{ variant: 'neutral', size: 'sm' }" />
+      <span class="rpt-subtitle">{{ 'ADMIN.roles.permissions.SUBTITLE' | translate }}</span>
     </div>
-    <div class="rpt-header-actions">
-      <daf-button [label]="'ADMIN.roles.permissions.SELECT_ALL' | translate" variant="ghost" [options]="{ size: 'sm' }" (onClick)="selectAll()" />
-      <daf-button [label]="'ADMIN.roles.permissions.DESELECT_ALL' | translate" variant="ghost" [options]="{ size: 'sm' }" (onClick)="clearAll()" />
-      <daf-button
-        [label]="saving() ? ('ADMIN.roles.permissions.SAVING' | translate) : ('ADMIN.roles.permissions.SAVE_ALL' | translate)"
-        variant="teal"
-        [options]="{ size: 'sm', disabled: saving(), loading: saving() }"
-        (onClick)="saveAll()" />
-    </div>
+    <daf-badge
+      [label]="'ADMIN.roles.permissions.ACTIVE_BADGE' | translate:{ checked: checkedCount(), total: totalPermissions() }"
+      [options]="{ variant: 'teal', size: 'md', icon: 'verified_user' }" />
   </div>
 
+  @if (error()) {
+    <div class="rpt-alert rpt-alert--error" role="alert">
+      <span class="material-symbols-outlined">error</span>{{ error() }}
+    </div>
+  }
+  @if (success()) {
+    <div class="rpt-alert rpt-alert--success" role="status">
+      <span class="material-symbols-outlined">check_circle</span>{{ success() }}
+    </div>
+  }
+
+  <daf-search-toolbar
+    [card]="false"
+    [placeholder]="'ADMIN.roles.permissions.SEARCH_PLACEHOLDER' | translate"
+    [value]="search()"
+    (valueChange)="search.set($event)"
+    [debounce]="150"
+    [views]="filterViews()"
+    [view]="grantFilter()"
+    (viewChange)="setGrantFilter($event)" />
+
   @if (loadingCatalog()) {
-    <p class="rpt-loading">{{ 'ADMIN.roles.permissions.LOADING_CATALOG' | translate }}</p>
+    <p class="rpt-empty">{{ 'ADMIN.roles.permissions.LOADING_CATALOG' | translate }}</p>
+  } @else if (navSections().length === 0) {
+    <div class="rpt-empty">
+      <span class="material-symbols-outlined">search_off</span>
+      {{ 'ADMIN.roles.permissions.NO_RESULTS' | translate }}
+    </div>
   } @else {
-    <div class="rpt-groups">
-      @for (group of displayGroups(); track group.groupName) {
-        <div class="rpt-group">
-          <button class="rpt-group-header" (click)="toggleGroup(group.groupName)" type="button">
-            <span class="rpt-group-name">{{ group.groupName }}</span>
-            <daf-badge [label]="groupCheckedCount(group) + ' / ' + group.permissions.length" [options]="{ variant: 'neutral', size: 'sm' }" />
-            <span class="rpt-chevron material-symbols-outlined">{{ isExpanded(group.groupName) ? 'expand_less' : 'expand_more' }}</span>
+    <div class="rpt-body">
+      <!-- Sections -->
+      <nav class="rpt-nav" [attr.aria-label]="'ADMIN.roles.permissions.SECTIONS_ARIA' | translate">
+        @if (searching()) {
+          <p class="rpt-nav-hint">{{ 'ADMIN.roles.permissions.MATCHES' | translate:{ count: matchCount() } }}</p>
+        }
+        @for (s of navSections(); track s.key) {
+          <button type="button" class="rpt-nav-item"
+                  [class.rpt-nav-item--active]="!searching() && activeSection()?.key === s.key"
+                  [attr.aria-current]="!searching() && activeSection()?.key === s.key ? 'true' : null"
+                  (click)="selectSection(s.key); search.set('')">
+            <span class="material-symbols-outlined rpt-nav-icon">{{ s.icon }}</span>
+            <span class="rpt-nav-name">{{ s.name }}</span>
+            @if (s.changed) {
+              <span class="rpt-dot" [title]="'ADMIN.roles.permissions.SECTION_CHANGED' | translate"></span>
+            }
+            <span class="rpt-nav-count" [class.rpt-nav-count--on]="s.granted > 0">
+              {{ searching() ? s.rows.length : s.granted + '/' + s.total }}
+            </span>
           </button>
-          @if (isExpanded(group.groupName)) {
-            <div class="rpt-permissions">
-              @for (perm of group.permissions; track perm.code) {
-                <div
-                  class="rpt-perm-row"
-                  [class.rpt-perm-checked]="isChecked(perm.code)"
-                  [class.rpt-perm-pending]="isPending(perm.code)"
-                >
-                  <daf-checkbox
-                    [checked]="isChecked(perm.code)"
-                    (checkedChange)="toggle(perm.code)"
-                    [options]="{ disabled: isPending(perm.code) }" />
-                  <span class="rpt-code">{{ perm.code }}</span>
-                  <span class="rpt-text">
-                    <span class="rpt-label">{{ perm.label }}</span>
-                    @if (perm.description) {
-                      <span class="rpt-desc">{{ perm.description }}</span>
-                    }
-                  </span>
-                  @if (isPending(perm.code)) {
-                    <span class="rpt-spinner material-symbols-outlined">progress_activity</span>
-                  }
+        }
+      </nav>
+
+      <!-- Permissions of the selected section (or every match while searching) -->
+      <div class="rpt-panel">
+        @for (s of shownSections(); track s.key) {
+          <section class="rpt-section">
+            <header class="rpt-section-head">
+              <span class="material-symbols-outlined rpt-section-icon">{{ s.icon }}</span>
+              <div class="rpt-section-text">
+                <h3 class="rpt-section-name">{{ s.name }}</h3>
+                <span class="rpt-section-meta">{{ 'ADMIN.roles.permissions.SECTION_COUNT' | translate:{ granted: s.granted, total: s.total } }}</span>
+              </div>
+              @if (!searching()) {
+                <div class="rpt-section-actions">
+                  <daf-button [label]="'ADMIN.roles.permissions.GRANT_SECTION' | translate" variant="ghost"
+                              [options]="{ size: 'sm', iconStart: 'done_all', disabled: s.granted === s.total || saving() }"
+                              (onClick)="setSection(s, true)" />
+                  <daf-button [label]="'ADMIN.roles.permissions.REVOKE_SECTION' | translate" variant="ghost"
+                              [options]="{ size: 'sm', iconStart: 'remove_done', disabled: s.granted === 0 || saving() }"
+                              (onClick)="setSection(s, false)" />
                 </div>
               }
-            </div>
-          }
-        </div>
-      }
+            </header>
+
+            <ul class="rpt-list">
+              @for (perm of s.rows; track perm.code) {
+                <li class="rpt-row" [class.rpt-row--on]="isChecked(perm.code)" [class.rpt-row--changed]="isChanged(perm.code)">
+                  <div class="rpt-row-text">
+                    <span class="rpt-row-label">
+                      {{ perm.label }}
+                      @if (isChanged(perm.code)) {
+                        <span class="rpt-row-flag">{{ (isChecked(perm.code) ? 'ADMIN.roles.permissions.WILL_GRANT' : 'ADMIN.roles.permissions.WILL_REVOKE') | translate }}</span>
+                      }
+                    </span>
+                    @if (perm.description) {
+                      <span class="rpt-row-desc">{{ perm.description }}</span>
+                    }
+                  </div>
+                  <daf-toggle
+                    [checked]="isChecked(perm.code)"
+                    (checkedChange)="setChecked(perm.code, $event)"
+                    [options]="{ disabled: saving() }" />
+                </li>
+              } @empty {
+                <li class="rpt-row-empty">{{ 'ADMIN.roles.permissions.SECTION_EMPTY' | translate }}</li>
+              }
+            </ul>
+          </section>
+        }
+      </div>
+    </div>
+  }
+
+  <!-- Unsaved changes: one place to save or drop them -->
+  @if (dirty()) {
+    <div class="rpt-savebar" role="region" [attr.aria-label]="'ADMIN.roles.permissions.UNSAVED_ARIA' | translate">
+      <span class="material-symbols-outlined rpt-savebar-icon">edit_note</span>
+      <span class="rpt-savebar-text">{{ 'ADMIN.roles.permissions.UNSAVED' | translate:{ count: changedCodes().length } }}</span>
+      <daf-button [label]="'ADMIN.roles.permissions.CANCEL' | translate" variant="ghost"
+                  [options]="{ size: 'sm', disabled: saving() }" (onClick)="cancel()" />
+      <daf-button
+        [label]="saving() ? ('ADMIN.roles.permissions.SAVING' | translate) : ('ADMIN.roles.permissions.SAVE' | translate)"
+        variant="teal"
+        [options]="{ size: 'sm', iconStart: 'save', disabled: saving(), loading: saving() }"
+        (onClick)="save()" />
     </div>
   }
 </div>

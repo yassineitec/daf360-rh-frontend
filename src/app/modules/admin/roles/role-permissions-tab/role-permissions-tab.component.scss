@@ -1,167 +1,333 @@
-.rpt-container {
+// The editor's panel (.re-content) is the scroll container: the section list sticks to its
+// top and the save bar to its bottom, so both stay in reach on a long section.
+
+.rpt {
   display: flex;
   flex-direction: column;
   gap: 12px;
+  min-height: 100%;
 }
 
-.rpt-header {
+// ── Header ──────────────────────────────────────────────────────────────────
+.rpt-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 10px;
-  margin-bottom: 8px;
-}
-
-.rpt-header-left {
-  display: flex;
-  align-items: center;
   gap: 12px;
 }
 
+.rpt-head-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
 .rpt-title {
+  font-size: var(--text-title-sm, var(--text-body-lg));
+  font-weight: 700;
+  color: var(--color-on-surface);
+}
+
+.rpt-subtitle {
+  font-size: var(--text-label-md);
+  color: var(--color-on-surface-variant);
+}
+
+.rpt-alert {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-radius: 10px;
+  padding: 10px 14px;
+  font-size: var(--text-label-md);
+
+  .material-symbols-outlined { font-size: 18px; }
+
+  &--error   { background: var(--color-error-container);    color: var(--color-on-error-container); }
+  &--success { background: var(--color-tertiary-container); color: var(--color-on-tertiary-container); }
+}
+
+// The toolbar brings its own padding for card use; flatten it here.
+daf-search-toolbar ::ng-deep > div,
+daf-search-toolbar ::ng-deep > .flex {
+  padding: 0;
+}
+
+.rpt-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 40px 16px;
+  color: var(--color-on-surface-variant);
+  font-size: var(--text-body-md);
+  text-align: center;
+
+  .material-symbols-outlined { font-size: 32px; color: var(--color-outline); }
+}
+
+// ── Two panes ───────────────────────────────────────────────────────────────
+.rpt-body {
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.rpt-nav {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: calc(100vh - 220px);
+  overflow-y: auto;
+  padding: 6px;
+  border: 1px solid var(--color-outline-variant);
+  border-radius: 12px;
+  background: var(--color-surface);
+}
+
+.rpt-nav-hint {
+  margin: 4px 8px 6px;
+  font-size: var(--text-label-sm);
+  color: var(--color-on-surface-variant);
+}
+
+.rpt-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--color-on-surface);
+  font-size: var(--text-label-md);
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.12s;
+
+  &:hover { background: var(--color-surface-container-low); }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-tertiary);
+    outline-offset: -2px;
+  }
+
+  &--active {
+    background: var(--color-tertiary-container);
+    color: var(--color-on-tertiary-container);
+    font-weight: 600;
+
+    &:hover { background: var(--color-tertiary-container); }
+  }
+}
+
+.rpt-nav-icon {
+  font-size: 18px;
+  color: var(--color-on-surface-variant);
+
+  .rpt-nav-item--active & { color: var(--color-tertiary); }
+}
+
+.rpt-nav-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rpt-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-warning, #f59e0b);
+  flex-shrink: 0;
+}
+
+.rpt-nav-count {
+  font-size: var(--text-label-sm);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-on-surface-variant);
+  background: var(--color-surface-container);
+  border-radius: 999px;
+  padding: 1px 8px;
+  flex-shrink: 0;
+
+  &--on {
+    color: var(--color-on-tertiary-container);
+    background: color-mix(in srgb, var(--color-tertiary) 18%, transparent);
+  }
+}
+
+// ── Permissions ─────────────────────────────────────────────────────────────
+.rpt-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+
+.rpt-section {
+  border: 1px solid var(--color-outline-variant);
+  border-radius: 12px;
+  background: var(--color-surface);
+  overflow: hidden;
+}
+
+.rpt-section-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--color-outline-variant);
+  background: var(--color-surface-container-low);
+}
+
+.rpt-section-icon {
+  font-size: 22px;
+  color: var(--color-tertiary);
+}
+
+.rpt-section-text {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 160px;
+}
+
+.rpt-section-name {
+  margin: 0;
   font-size: var(--text-body-md);
   font-weight: 700;
   color: var(--color-on-surface);
 }
 
-.rpt-header-actions {
-  display: flex;
-  gap: 8px;
-  align-items: center;
+.rpt-section-meta {
+  font-size: var(--text-label-sm);
+  color: var(--color-on-surface-variant);
 }
 
-.rpt-groups {
+.rpt-section-actions {
   display: flex;
-  flex-direction: column;
   gap: 4px;
 }
 
-.rpt-group {
-  border: 1px solid var(--color-outline-variant);
-  border-radius: 8px;
-  overflow: hidden;
+.rpt-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
 }
 
-.rpt-group-header {
+.rpt-row {
   display: flex;
   align-items: center;
-  gap: 8px;
-  width: 100%;
-  background: var(--color-surface);
-  border: none;
-  padding: 10px 14px;
-  cursor: pointer;
-  font-size: var(--text-body-md);
+  gap: 16px;
+  padding: 12px 16px;
+  border-left: 3px solid transparent;
   transition: background 0.12s;
 
-  &:hover {
-    background: var(--color-surface-container-low);
-  }
+  & + & { border-top: 1px solid var(--color-outline-variant); }
+
+  &:hover { background: var(--color-surface-container-low); }
+
+  &--on { border-left-color: var(--color-tertiary); }
+
+  &--changed { background: color-mix(in srgb, var(--color-warning, #f59e0b) 8%, transparent); }
 }
 
-.rpt-group-name {
-  font-weight: 600;
-  flex: 1;
-  text-align: left;
-  color: var(--color-on-surface);
-}
-
-.rpt-chevron {
-  font-size: 18px;
-  color: var(--color-on-surface-variant);
-}
-
-.rpt-permissions {
-  padding: 4px 8px 8px;
+.rpt-row-text {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  background: var(--color-surface-container-low);
-  border-top: 1px solid var(--color-outline-variant);
-}
-
-.rpt-perm-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 6px 8px;
-  border-radius: 6px;
-  transition: background 0.1s;
-
-  &:hover {
-    background: var(--color-tertiary-container);
-  }
-}
-
-.rpt-perm-checked {
-  background: var(--color-tertiary-container);
-}
-
-.rpt-perm-pending {
-  opacity: 0.7;
-}
-
-.rpt-code {
-  font-size: var(--text-label-sm);
-  font-family: monospace;
-  color: var(--color-on-surface-variant);
-  background: var(--color-surface-container);
-  border-radius: 4px;
-  padding: 1px 5px;
-  white-space: nowrap;
-}
-
-.rpt-text {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
   flex: 1;
   min-width: 0;
 }
 
-.rpt-label {
-  font-size: var(--text-label-sm);
+.rpt-row-label {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: var(--text-body-md);
   font-weight: 600;
   color: var(--color-on-surface);
 }
 
-.rpt-desc {
+.rpt-row-flag {
   font-size: var(--text-label-sm);
+  font-weight: 600;
+  color: var(--color-on-surface-variant);
+  border: 1px dashed var(--color-outline);
+  border-radius: 999px;
+  padding: 0 8px;
+}
+
+.rpt-row-desc {
+  font-size: var(--text-label-md);
+  line-height: 1.4;
   color: var(--color-on-surface-variant);
 }
 
-.rpt-spinner {
-  font-size: var(--text-body-md);
-  color: var(--color-tertiary);
-  animation: spin 1s linear infinite;
-  display: inline-block;
-}
-
-@keyframes spin {
-  from { transform: rotate(0deg); }
-  to   { transform: rotate(360deg); }
-}
-
-.rpt-error {
-  background: var(--color-error-container);
-  border-radius: 8px;
-  padding: 10px 14px;
-  color: var(--color-on-error-container);
-  font-size: var(--text-label-sm);
-}
-
-.rpt-success {
-  background: var(--color-tertiary-container);
-  border-radius: 8px;
-  padding: 10px 14px;
-  color: var(--color-on-tertiary-container);
-  font-size: var(--text-label-sm);
-}
-
-.rpt-loading {
+.rpt-row-empty {
+  padding: 16px;
+  font-size: var(--text-label-md);
   color: var(--color-on-surface-variant);
-  font-size: var(--text-body-md);
-  text-align: center;
-  padding: 24px;
+}
+
+// ── Save bar ────────────────────────────────────────────────────────────────
+.rpt-savebar {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: auto;
+  padding: 10px 16px;
+  border: 1px solid var(--color-outline-variant);
+  border-radius: 12px;
+  background: var(--color-surface);
+  box-shadow: 0 -6px 18px rgb(0 0 0 / 0.08);
+}
+
+.rpt-savebar-icon {
+  font-size: 20px;
+  color: var(--color-warning, #f59e0b);
+}
+
+.rpt-savebar-text {
+  flex: 1;
+  font-size: var(--text-label-md);
+  font-weight: 600;
+  color: var(--color-on-surface);
+}
+
+// ── Narrow screens: the section list becomes a horizontal strip ──────────────
+@media (max-width: 767px) {
+  .rpt-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .rpt-nav {
+    position: static;
+    flex-direction: row;
+    max-height: none;
+    overflow-x: auto;
+  }
+
+  .rpt-nav-hint { display: none; }
+
+  .rpt-nav-item {
+    width: auto;
+    flex-shrink: 0;
+  }
+
+  .rpt-nav-name { overflow: visible; }
 }

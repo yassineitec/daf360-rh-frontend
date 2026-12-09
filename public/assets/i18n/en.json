@@ -1028,11 +1028,11 @@
         "ADMIN_ROLES": {
           "CREATE": {
             "Q": "How do I create a role?",
-            "A": "Administration, « Roles & Permissions » card, « New role »: the name (required), the English name, the parent role and the country scope, then « Create role ». The role opens: tick its permissions in the « Permissions » tab."
+            "A": "Administration, « Roles & Permissions » card, « New role »: the name (required), the English name, the parent role and the country scope, then « Create role ». The role opens: turn on its permissions in the « Permissions » tab."
           },
           "PERMISSIONS": {
             "Q": "How do I add or remove a permission for a role?",
-            "A": "Open the role, « Permissions » tab: each box you tick or untick is saved at once. After « Select all » or « Deselect all », click « Save all »."
+            "A": "Open the role, « Permissions » tab: pick a section on the left (or search by keyword), then turn each permission on or off. Changes are highlighted; click « Save » in the bottom bar to apply them, or « Cancel » to go back to the saved state."
           },
           "ASSIGN": {
             "Q": "How do I assign a role to a user?",
@@ -4147,7 +4147,7 @@
     },
     "PERMISSIONS": {
       "TITLE": "The permissions",
-      "TEXT": "Permissions are grouped by area; click a group to collapse it. Ticking or unticking a box saves it at once. « Select all » and « Deselect all » only change the display: then click « Save all »."
+      "TEXT": "Permissions are arranged in sections (left list, with how many are granted). Each permission is described in plain words; the search covers every section, and the filter shows granted or not granted permissions. « Grant all » / « Remove all » act on the section shown. Nothing is written until « Save » in the bottom bar."
     },
     "USERS": {
       "TITLE": "The users",
@@ -6574,19 +6574,34 @@
       "permissions": {
         "TITLE": "Permissions for {{name}}",
         "ACTIVE_BADGE": "{{checked}} / {{total}} active",
-        "SELECT_ALL": "Select all",
-        "DESELECT_ALL": "Deselect all",
         "SAVING": "Saving…",
-        "SAVE_ALL": "Save all",
         "LOADING_CATALOG": "Loading catalog…",
-        "TOGGLE_ERROR": "Unable to change the permission — try again",
         "OTHER_MODULES_GROUP": "Other modules (outside the HR catalog)",
         "OTHER_MODULES_FACT": "Invoicing module permission",
         "OTHER_MODULES_POINTAGE": "Time-tracking module permission",
         "OTHER_MODULES_PAYROLL": "Payroll module permission",
         "OTHER_MODULES_UNKNOWN": "Unknown code — belongs to no catalog",
         "SAVE_SUCCESS": "Permissions updated successfully.",
-        "SAVE_ERROR": "Error while saving."
+        "SAVE_ERROR": "Error while saving.",
+        "SUBTITLE": "Turn on what people in this role can see and do. Nothing is saved until « Save ».",
+        "SEARCH_PLACEHOLDER": "Search a permission (e.g. contract, candidate, leave)…",
+        "FILTER_ALL": "All",
+        "FILTER_GRANTED": "Granted",
+        "FILTER_MISSING": "Not granted",
+        "SECTIONS_ARIA": "Permission sections",
+        "MATCHES": "{{count}} result(s)",
+        "SECTION_CHANGED": "Unsaved changes in this section",
+        "SECTION_COUNT": "{{granted}} of {{total}} granted",
+        "GRANT_SECTION": "Grant all",
+        "REVOKE_SECTION": "Remove all",
+        "WILL_GRANT": "will be granted",
+        "WILL_REVOKE": "will be removed",
+        "SECTION_EMPTY": "No permission in this section matches the filter.",
+        "NO_RESULTS": "No permission matches the search.",
+        "UNSAVED": "{{count}} unsaved change(s)",
+        "UNSAVED_ARIA": "Unsaved changes",
+        "CANCEL": "Cancel",
+        "SAVE": "Save"
       },
       "users": {
         "TITLE": "Users — {{name}}",

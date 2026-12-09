@@ -1028,11 +1028,11 @@
         "ADMIN_ROLES": {
           "CREATE": {
             "Q": "Comment créer un rôle ?",
-            "A": "Administration, carte « Rôles & Permissions », « Nouveau rôle » : le nom (obligatoire), le nom anglais, le rôle parent et le périmètre pays, puis « Créer le rôle ». Le rôle s'ouvre : cochez ses permissions dans l'onglet « Permissions »."
+            "A": "Administration, carte « Rôles & Permissions », « Nouveau rôle » : le nom (obligatoire), le nom anglais, le rôle parent et le périmètre pays, puis « Créer le rôle ». Le rôle s'ouvre : activez ses permissions dans l'onglet « Permissions »."
           },
           "PERMISSIONS": {
             "Q": "Comment ajouter ou retirer une permission à un rôle ?",
-            "A": "Ouvrez le rôle, onglet « Permissions » : chaque case cochée ou décochée est enregistrée aussitôt. Après « Tout sélectionner » ou « Tout désélectionner », cliquez sur « Enregistrer tout »."
+            "A": "Ouvrez le rôle, onglet « Permissions » : choisissez une section à gauche (ou cherchez par mot-clé), puis activez ou désactivez chaque permission. Les changements sont signalés en couleur ; cliquez sur « Enregistrer » dans la barre du bas pour les appliquer, ou « Annuler » pour revenir à l'état enregistré."
           },
           "ASSIGN": {
             "Q": "Comment attribuer un rôle à un utilisateur ?",
@@ -4147,7 +4147,7 @@
     },
     "PERMISSIONS": {
       "TITLE": "Les permissions",
-      "TEXT": "Les permissions sont groupées par domaine ; cliquez sur un groupe pour le replier. Cocher ou décocher une case l'enregistre aussitôt. « Tout sélectionner » et « Tout désélectionner » ne changent que l'affichage : cliquez ensuite sur « Enregistrer tout »."
+      "TEXT": "Les permissions sont rangées en sections (liste de gauche, avec le nombre accordé). Chaque permission est décrite en clair ; la recherche porte sur toutes les sections, et le filtre montre les permissions accordées ou non. « Tout accorder » / « Tout retirer » agissent sur la section affichée. Rien n'est écrit avant « Enregistrer » dans la barre du bas."
     },
     "USERS": {
       "TITLE": "Les utilisateurs",
@@ -6574,19 +6574,34 @@
       "permissions": {
         "TITLE": "Permissions de {{name}}",
         "ACTIVE_BADGE": "{{checked}} / {{total}} actives",
-        "SELECT_ALL": "Tout sélectionner",
-        "DESELECT_ALL": "Tout désélectionner",
         "SAVING": "Enregistrement…",
-        "SAVE_ALL": "Enregistrer tout",
         "LOADING_CATALOG": "Chargement du catalogue…",
-        "TOGGLE_ERROR": "Impossible de modifier la permission — réessayez",
         "OTHER_MODULES_GROUP": "Autres modules (hors catalogue RH)",
         "OTHER_MODULES_FACT": "Permission du module Facturation",
         "OTHER_MODULES_POINTAGE": "Permission du module Pointage",
         "OTHER_MODULES_PAYROLL": "Permission du module Paie",
         "OTHER_MODULES_UNKNOWN": "Code inconnu — n'appartient à aucun catalogue",
         "SAVE_SUCCESS": "Permissions mises à jour avec succès.",
-        "SAVE_ERROR": "Erreur lors de la sauvegarde."
+        "SAVE_ERROR": "Erreur lors de la sauvegarde.",
+        "SUBTITLE": "Activez ce que les personnes de ce rôle peuvent voir et faire. Rien n'est enregistré avant « Enregistrer ».",
+        "SEARCH_PLACEHOLDER": "Rechercher une permission (ex. contrat, candidat, congé)…",
+        "FILTER_ALL": "Toutes",
+        "FILTER_GRANTED": "Accordées",
+        "FILTER_MISSING": "Non accordées",
+        "SECTIONS_ARIA": "Sections de permissions",
+        "MATCHES": "{{count}} résultat(s)",
+        "SECTION_CHANGED": "Modifications non enregistrées dans cette section",
+        "SECTION_COUNT": "{{granted}} sur {{total}} accordée(s)",
+        "GRANT_SECTION": "Tout accorder",
+        "REVOKE_SECTION": "Tout retirer",
+        "WILL_GRANT": "sera accordée",
+        "WILL_REVOKE": "sera retirée",
+        "SECTION_EMPTY": "Aucune permission ne correspond au filtre dans cette section.",
+        "NO_RESULTS": "Aucune permission ne correspond à la recherche.",
+        "UNSAVED": "{{count}} modification(s) non enregistrée(s)",
+        "UNSAVED_ARIA": "Modifications non enregistrées",
+        "CANCEL": "Annuler",
+        "SAVE": "Enregistrer"
       },
       "users": {
         "TITLE": "Utilisateurs — {{name}}",

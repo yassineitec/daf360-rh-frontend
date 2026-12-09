@@ -1,14 +1,63 @@
 import { Component, OnInit, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
-import { ButtonComponent, CheckboxComponent, StatusBadgeComponent } from '@khalilrebhiitec/daf360';
+import { forkJoin, of, switchMap } from 'rxjs';
+import { ButtonComponent, SearchToolbarComponent, StatusBadgeComponent, ToggleComponent } from '@khalilrebhiitec/daf360';
 import { RoleManagementService } from '../role-management.service';
-import { PermissionGroup, RoleListItem } from '../role.model';
+import { PermissionCodeItem, PermissionGroup, RoleListItem } from '../role.model';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { roleLabel } from '../../../../shared/utils/admin-label.utils';
 
+/** Which permissions the list shows: every one, only the granted ones, or only the others. */
+type GrantFilter = 'all' | 'granted' | 'missing';
+
+/** A section of the catalog with its filtered rows and counters, as the template renders it. */
+interface SectionView {
+  key: string;
+  name: string;
+  icon: string;
+  /** Rows after the search and the granted filter. */
+  rows: PermissionCodeItem[];
+  total: number;
+  granted: number;
+  /** Rows of this section whose state differs from what is saved. */
+  changed: number;
+}
+
+/** Leading icon of each catalog section (group names come from PermissionCatalog.java). */
+const SECTION_ICONS: Record<string, string> = {
+  'Consultation': 'visibility',
+  'Événements': 'event',
+  'Utilisateurs': 'group',
+  'Pays': 'public',
+  'Jours fériés': 'beach_access',
+  'Rôles & Permissions': 'admin_panel_settings',
+  'Congés': 'flight_takeoff',
+  'Modifications de congé': 'edit_calendar',
+  'Catégories': 'category',
+  'Timesheets': 'schedule',
+  'Timesheet — pilotage': 'monitoring',
+  'Dossier salarié (lecture)': 'badge',
+  'Dossier salarié (documents)': 'folder_shared',
+  'Module RH': 'diversity_3',
+  'Cycle de vie': 'autorenew',
+  'Entretiens': 'record_voice_over',
+  'Missions': 'luggage',
+  'Temps de travail': 'timer',
+  'Module IT': 'devices',
+  'Administration': 'settings',
+  'Module Payroll': 'payments',
+};
+const EXTERNAL_KEY = '__external__';
+
+/**
+ * « Permissions » tab of a role: a section list on the left, the section's permissions on
+ * the right (label + description, never the technical code), a search across every section
+ * and a granted / not granted filter. Changes are a draft: nothing is written until
+ * « Enregistrer », and « Annuler » puts the saved state back.
+ */
 @Component({
   selector: 'app-role-permissions-tab',
   standalone: true,
-  imports: [ButtonComponent, CheckboxComponent, StatusBadgeComponent, TranslatePipe],
+  imports: [ButtonComponent, SearchToolbarComponent, StatusBadgeComponent, ToggleComponent, TranslatePipe],
   templateUrl: './role-permissions-tab.component.html',
   styleUrl: './role-permissions-tab.component.scss',
 })
@@ -19,19 +68,25 @@ export class RolePermissionsTabComponent implements OnInit {
   private svc = inject(RoleManagementService);
   private translate = inject(TranslateService);
 
+  catalog        = signal<PermissionGroup[]>([]);
+  loadingCatalog = signal(true);
+  /** What the server holds for this role. */
+  savedSet       = signal<Set<string>>(new Set());
+  /** What the screen shows (saved state + unsaved changes). */
+  checkedSet     = signal<Set<string>>(new Set());
+  saving         = signal(false);
+  error          = signal<string | null>(null);
+  success        = signal<string | null>(null);
+
+  search         = signal('');
+  grantFilter    = signal<GrantFilter>('all');
+  /** Section shown on the right when no search is typed. */
+  activeKey      = signal<string | null>(null);
+
   /** The role's name in the UI language (tab title). */
   roleName(): string {
     return roleLabel(this.role(), this.translate);
   }
-
-  catalog        = signal<PermissionGroup[]>([]);
-  loadingCatalog = signal(true);
-  checkedSet     = signal<Set<string>>(new Set());
-  pendingCodes   = signal<Set<string>>(new Set());
-  saving         = signal(false);
-  error          = signal<string | null>(null);
-  success        = signal<string | null>(null);
-  expandedGroups = signal<Set<string>>(new Set());
 
   /** Every code the RH catalog knows about. */
   private catalogCodes = computed(
@@ -39,20 +94,14 @@ export class RolePermissionsTabComponent implements OnInit {
   );
 
   /**
-   * Codes this role actually holds that the catalog does NOT return, shown in their own
-   * group so the tab stops hiding part of the role's real permissions.
-   *
-   * GET /api/hr/admin/permissions/catalog only serves RH's own PermissionCatalog.GROUPS.
-   * The other modules keep their codes in their own catalogs — 26 FACT_* in
-   * FactPermissionCatalog and 2 POINTAGE_* in pointage — yet all of them are stored in the
-   * same RolePermissions table and are perfectly valid grants. Without this group a role
-   * holding them showed a checked count higher than the total, with the extra codes
-   * nowhere on screen.
+   * Codes the role holds that the RH catalog does not serve (FACT_* from facturation,
+   * POINTAGE_* from pointage): valid grants stored in the same RolePermissions table, shown
+   * in their own section so the role's real permissions are all on screen.
    */
-  extraGroup = computed<PermissionGroup | null>(() => {
+  private extraGroup = computed<PermissionGroup | null>(() => {
     const known = this.catalogCodes();
     if (known.size === 0) return null; // catalog still loading — do not flag everything
-    const extras = [...new Set([...this.role().permissions, ...this.checkedSet()])]
+    const extras = [...new Set([...this.savedSet(), ...this.checkedSet()])]
       .filter(code => !known.has(code))
       .sort();
     if (extras.length === 0) return null;
@@ -62,16 +111,107 @@ export class RolePermissionsTabComponent implements OnInit {
     };
   });
 
-  /** Catalog groups plus the out-of-catalog group, which is what the template renders. */
-  displayGroups = computed<PermissionGroup[]>(() => {
+  private allGroups = computed<{ key: string; group: PermissionGroup }[]>(() => {
+    const list = this.catalog().map(group => ({ key: group.groupName, group }));
     const extra = this.extraGroup();
-    return extra ? [...this.catalog(), extra] : this.catalog();
+    return extra ? [...list, { key: EXTERNAL_KEY, group: extra }] : list;
   });
 
   totalPermissions = computed(() =>
-    this.displayGroups().reduce((acc, g) => acc + g.permissions.length, 0),
+    this.allGroups().reduce((acc, g) => acc + g.group.permissions.length, 0),
   );
   checkedCount = computed(() => this.checkedSet().size);
+
+  /** Codes whose screen state differs from the saved one. */
+  changedCodes = computed(() => {
+    const saved = this.savedSet(), now = this.checkedSet();
+    return [...new Set([...saved, ...now])].filter(c => saved.has(c) !== now.has(c));
+  });
+  dirty = computed(() => this.changedCodes().length > 0);
+
+  searching = computed(() => this.search().trim().length > 0);
+
+  /** Every section with its filtered rows and counters. */
+  sections = computed<SectionView[]>(() => {
+    const q = this.normalize(this.search().trim());
+    const filter = this.grantFilter();
+    const checked = this.checkedSet();
+    const changed = new Set(this.changedCodes());
+    return this.allGroups().map(({ key, group }) => {
+      const rows = group.permissions.filter(p => {
+        if (filter === 'granted' && !checked.has(p.code)) return false;
+        if (filter === 'missing' && checked.has(p.code)) return false;
+        if (!q) return true;
+        // The code is not displayed, but still found: an administrator may know it.
+        return this.normalize(`${p.label} ${p.description ?? ''} ${p.code}`).includes(q);
+      });
+      return {
+        key,
+        name: group.groupName,
+        icon: key === EXTERNAL_KEY ? 'extension' : (SECTION_ICONS[group.groupName] ?? 'shield'),
+        rows,
+        total: group.permissions.length,
+        granted: group.permissions.filter(p => checked.has(p.code)).length,
+        changed: group.permissions.filter(p => changed.has(p.code)).length,
+      };
+    });
+  });
+
+  /** Left list: while searching (or filtering), only the sections that still have rows. */
+  navSections = computed(() =>
+    this.searching() || this.grantFilter() !== 'all'
+      ? this.sections().filter(s => s.rows.length > 0)
+      : this.sections(),
+  );
+
+  activeSection = computed<SectionView | null>(() => {
+    const list = this.navSections();
+    return list.find(s => s.key === this.activeKey()) ?? list[0] ?? null;
+  });
+
+  /** Right pane: every matching section while searching, otherwise the selected one. */
+  shownSections = computed<SectionView[]>(() => {
+    if (this.searching()) return this.navSections();
+    const active = this.activeSection();
+    return active ? [active] : [];
+  });
+
+  matchCount = computed(() => this.navSections().reduce((n, s) => n + s.rows.length, 0));
+
+  filterViews = computed(() => [
+    { id: 'all',     icon: 'list',             label: this.translate.instant('ADMIN.roles.permissions.FILTER_ALL') },
+    { id: 'granted', icon: 'check_circle',     label: this.translate.instant('ADMIN.roles.permissions.FILTER_GRANTED') },
+    { id: 'missing', icon: 'do_not_disturb_on', label: this.translate.instant('ADMIN.roles.permissions.FILTER_MISSING') },
+  ]);
+
+  // Track role ID so the state is re-initialised only when switching roles.
+  private readonly _roleId = computed(() => this.role().id);
+
+  constructor() {
+    // Load permission catalog once (cached in the service)
+    this.svc.getPermissionCatalog().subscribe(groups => {
+      this.catalog.set(groups);
+      this.loadingCatalog.set(false);
+    });
+
+    effect(() => {
+      this._roleId(); // tracked — fires only when role ID changes
+      untracked(() => this.resetFromRole());
+    });
+  }
+
+  ngOnInit(): void {
+    // Synchronous init so the toggles are never empty on first render.
+    this.resetFromRole();
+  }
+
+  private resetFromRole(): void {
+    const saved = new Set(this.role().permissions);
+    this.savedSet.set(saved);
+    this.checkedSet.set(new Set(saved));
+    this.error.set(null);
+    this.success.set(null);
+  }
 
   /** No label is available for another module's code, so name the owning module instead. */
   private describeExternal(code: string): string {
@@ -82,131 +222,65 @@ export class RolePermissionsTabComponent implements OnInit {
     return this.translate.instant(`ADMIN.roles.permissions.${key}`);
   }
 
-  /** True for codes that saveAll() cannot remove — see clearAll(). */
-  isExternal(code: string): boolean {
-    const known = this.catalogCodes();
-    return known.size > 0 && !known.has(code);
+  /** Case- and accent-insensitive search. */
+  private normalize(s: string): string {
+    return s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
   }
 
-  // Track role ID so we only re-initialise checkedSet when switching roles,
-  // NOT on every permission update emitted back from this component.
-  private readonly _roleId = computed(() => this.role().id);
-
-  constructor() {
-    // Load permission catalog once (cached in the service)
-    this.svc.getPermissionCatalog().subscribe(groups => {
-      this.catalog.set(groups);
-      this.loadingCatalog.set(false);
-      this.expandedGroups.set(new Set(groups.map(g => g.groupName)));
-    });
-
-    // Re-initialise checkedSet ONLY when a DIFFERENT role is selected (ID changes).
-    effect(() => {
-      this._roleId(); // tracked — fires only when role ID changes
-      untracked(() => {
-        this.checkedSet.set(new Set(this.role().permissions));
-        this.error.set(null);
-        this.success.set(null);
-      });
-    });
-  }
-
-  ngOnInit(): void {
-    // Synchronous init — populate checkedSet immediately from the role's current
-    // permissions so it's never empty on first render (effects run asynchronously).
-    this.checkedSet.set(new Set(this.role().permissions));
-  }
-
-  toggleGroup(groupName: string): void {
-    const s = new Set(this.expandedGroups());
-    if (s.has(groupName)) s.delete(groupName); else s.add(groupName);
-    this.expandedGroups.set(s);
-  }
-
-  isExpanded(groupName: string): boolean { return this.expandedGroups().has(groupName); }
   isChecked(code: string): boolean { return this.checkedSet().has(code); }
-  isPending(code: string): boolean { return this.pendingCodes().has(code); }
+  isChanged(code: string): boolean { return this.savedSet().has(code) !== this.checkedSet().has(code); }
 
-  groupCheckedCount(group: PermissionGroup): number {
-    return group.permissions.filter(p => this.isChecked(p.code)).length;
-  }
+  selectSection(key: string): void { this.activeKey.set(key); }
 
-  toggle(code: string): void {
-    const was = this.isChecked(code);
+  setGrantFilter(id: string): void { this.grantFilter.set(id as GrantFilter); }
 
-    // Optimistic local update — do NOT emit to parent (avoids resetting checkedSet via effect)
+  setChecked(code: string, value: boolean): void {
     const next = new Set(this.checkedSet());
-    if (was) next.delete(code); else next.add(code);
+    if (value) next.add(code); else next.delete(code);
     this.checkedSet.set(next);
-
-    const pending = new Set(this.pendingCodes());
-    pending.add(code);
-    this.pendingCodes.set(pending);
-
-    const call$ = was
-      ? this.svc.removePermission(this.role().id, code)
-      : this.svc.addPermission(this.role().id, code);
-
-    call$.subscribe({
-      next: () => {
-        const p = new Set(this.pendingCodes());
-        p.delete(code);
-        this.pendingCodes.set(p);
-        // Permission saved — no parent emit needed here; saveAll() will sync when user is done.
-      },
-      error: () => {
-        // Revert optimistic update
-        const revert = new Set(this.checkedSet());
-        if (was) revert.add(code); else revert.delete(code);
-        this.checkedSet.set(revert);
-
-        const p = new Set(this.pendingCodes());
-        p.delete(code);
-        this.pendingCodes.set(p);
-
-        this.error.set(this.translate.instant('ADMIN.roles.permissions.TOGGLE_ERROR'));
-      },
-    });
+    this.success.set(null);
   }
 
-  selectAll(): void {
-    // Union, not replace: dropping the out-of-catalog codes here would show them unchecked
-    // while they are still granted in the DB, since saveAll() cannot remove them.
-    this.checkedSet.set(new Set([
-      ...this.checkedSet(),
-      ...this.catalog().flatMap(g => g.permissions.map(p => p.code)),
-    ]));
+  /** Grants or removes every permission of a section (all of it, not only the filtered rows). */
+  setSection(section: SectionView, value: boolean): void {
+    const group = this.allGroups().find(g => g.key === section.key)?.group;
+    if (!group) return;
+    const next = new Set(this.checkedSet());
+    for (const p of group.permissions) { if (value) next.add(p.code); else next.delete(p.code); }
+    this.checkedSet.set(next);
+    this.success.set(null);
+  }
+
+  cancel(): void {
+    this.checkedSet.set(new Set(this.savedSet()));
+    this.error.set(null);
   }
 
   /**
-   * Clears only what saveAll() is able to remove. PATCH /permissions deliberately deletes
-   * just this module's codes and preserves other modules' grants, so clearing an external
-   * code here would leave the UI claiming it is gone while the row survives. Those are
-   * unchecked one at a time instead — the per-code DELETE does remove them.
+   * PATCH /permissions replaces this module's codes and keeps the other modules' grants, so
+   * an external code (FACT_*, POINTAGE_*) changed here is written with its own add / remove
+   * call after it.
    */
-  clearAll(): void {
-    this.checkedSet.set(new Set(
-      [...this.checkedSet()].filter(code => this.isExternal(code)),
-    ));
-  }
-
-  saveAll(): void {
-    // Snapshot current checkedSet BEFORE any async operation
+  save(): void {
     const codes = [...this.checkedSet()];
+    const saved = this.savedSet();
+    const roleId = this.role().id;
+    const externalCalls = this.changedCodes()
+      .filter(code => !this.catalogCodes().has(code))
+      .map(code => saved.has(code) ? this.svc.removePermission(roleId, code) : this.svc.addPermission(roleId, code));
+
     this.saving.set(true);
     this.error.set(null);
-
-    this.svc.updateAllPermissions(this.role().id, codes).subscribe({
+    this.svc.updateAllPermissions(roleId, codes).pipe(
+      switchMap(() => externalCalls.length ? forkJoin(externalCalls) : of(null)),
+    ).subscribe({
       next: () => {
         this.saving.set(false);
+        this.savedSet.set(new Set(codes));
         this.success.set(this.translate.instant('ADMIN.roles.permissions.SAVE_SUCCESS'));
-        // Emit using LOCAL codes (what we just saved) — not the server response,
-        // which avoids any risk of the parent resetting checkedSet via the effect.
-        this.permissionsUpdated.emit({
-          ...this.role(),
-          permissions: codes,
-          permissionCount: codes.length,
-        });
+        // Emit the local codes, not the server response: the parent hands the role back
+        // and must not reset the screen.
+        this.permissionsUpdated.emit({ ...this.role(), permissions: codes, permissionCount: codes.length });
         setTimeout(() => this.success.set(null), 3000);
       },
       error: (err) => {
