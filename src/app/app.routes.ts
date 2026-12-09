@@ -166,6 +166,9 @@ export const routes: Routes = [
       },
       // The audit log is a tab of Administration now — the old URL lands on it.
       { path: 'audit', redirectTo: 'admin?tab=audit', pathMatch: 'full' },
+      // Review RH-051: « Listes configurables » is served by its Administration tab only (shown
+      // with ADMIN_LISTS); the standalone route opened to every admin code and answered 403s.
+      { path: 'admin/lists', redirectTo: 'admin?tab=lists', pathMatch: 'full' },
       // Historique des demandes (HR requests + recruitment demands). Was /rh/recruitment-demands —
       // the old URL still redirects, so bookmarks and already-sent notification links keep working.
       { path: 'recruitment-demands', redirectTo: 'requests-history', pathMatch: 'full' },

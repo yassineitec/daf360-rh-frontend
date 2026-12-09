@@ -1,7 +1,8 @@
 import { Routes } from '@angular/router';
+// « Listes configurables » is no longer served alone: /admin/lists redirects to
+// admin?tab=lists in app.routes.ts (review RH-051).
 export const ADMIN_ROUTES: Routes = [
   { path: '', loadComponent: () => import('./admin.component').then(m => m.AdminComponent) },
-  { path: 'lists', loadComponent: () => import('./lists/list-manager.component').then(m => m.ListManagerComponent) },
   {
     path: 'notifications',
     loadComponent: () =>
