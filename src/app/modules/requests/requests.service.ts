@@ -75,7 +75,4 @@ export class RequestsService {
     return this.http.get<GeneratedDocument[]>(`${this.base}/requests/${requestId}/document`);
   }
 
-  generateDocument(requestId: number): Observable<GeneratedDocument[]> {
-    return this.http.post<GeneratedDocument[]>(`${this.base}/requests/${requestId}/generate`, null);
-  }
 }
