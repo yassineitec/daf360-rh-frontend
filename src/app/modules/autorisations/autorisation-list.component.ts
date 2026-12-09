@@ -349,7 +349,10 @@ export class AutorisationListComponent implements OnInit {
   private get canDecide(): boolean {
     return this.scope === 'queue' && this.userStore.hasPermission(LEAVE_ACCESS.DECIDE);
   }
-  private get canArchive(): boolean { return this.scope === 'global'; }
+  /** Archiver = DELETE_LEAVE, the code of PUT /{id}/archive (RH-042) — not the page's GET_GLOBAL_LEAVES. */
+  private get canArchive(): boolean {
+    return this.scope === 'global' && this.userStore.hasPermission(LEAVE_ACCESS.ARCHIVE);
+  }
   /** Retirer = ADD_LEAVE, the code of PUT /{id}/withdraw (RH-040) — not every GET_LEAVES visitor. */
   private get canWithdraw(): boolean {
     return this.scope === 'mine' && this.userStore.hasPermission(LEAVE_ACCESS.WITHDRAW);
