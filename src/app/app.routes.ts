@@ -169,6 +169,8 @@ export const routes: Routes = [
       // Review RH-051: « Listes configurables » is served by its Administration tab only (shown
       // with ADMIN_LISTS); the standalone route opened to every admin code and answered 403s.
       { path: 'admin/lists', redirectTo: 'admin?tab=lists', pathMatch: 'full' },
+      // Review RH-052: same for « Notifications & Emails » (tab shown with ADMIN_NOTIFICATIONS).
+      { path: 'admin/notifications', redirectTo: 'admin?tab=notifications', pathMatch: 'full' },
       // Historique des demandes (HR requests + recruitment demands). Was /rh/recruitment-demands —
       // the old URL still redirects, so bookmarks and already-sent notification links keep working.
       { path: 'recruitment-demands', redirectTo: 'requests-history', pathMatch: 'full' },
