@@ -12,6 +12,7 @@ import {
 } from '@khalilrebhiitec/daf360';
 
 import { NotificationService } from '../../core/notification.service';
+import { UserStore } from '../../core/user.store';
 import { saveBlob } from '../../shared/utils/file-download.utils';
 import { errorMessage, etatVariant } from '../autorisations/autorisation-display';
 import { TeletravailService } from './teletravail.service';
@@ -290,6 +291,7 @@ export class TeletravailListComponent implements OnInit {
   private readonly modal = inject(ModalService);
   private readonly notify = inject(NotificationService);
   private readonly translate = inject(TranslateService);
+  private readonly userStore = inject(UserStore);
 
   readonly firstLoad = signal(true);
   readonly loading = signal(false);
@@ -343,8 +345,10 @@ export class TeletravailListComponent implements OnInit {
   subtitleKey(): string { return 'TELETRAVAIL.SUB_' + this.scope.toUpperCase(); }
 
   private get canDecide(): boolean { return this.scope === 'queue'; }
-  private get canArchive(): boolean { return this.scope === 'global'; }
-  private get canWithdraw(): boolean { return this.scope === 'mine'; }
+  /** Review RH-046: PUT /{id}/archive demands DELETE_LEAVE — GET_GLOBAL_LEAVES alone got a 403. */
+  private get canArchive(): boolean { return this.scope === 'global' && this.userStore.hasPermission('DELETE_LEAVE'); }
+  /** Review RH-044: PUT /{id}/withdraw demands ADD_LEAVE — a GET_LEAVES-only reader got a 403. */
+  private get canWithdraw(): boolean { return this.scope === 'mine' && this.userStore.hasPermission('ADD_LEAVE'); }
 
   // ── Data ──────────────────────────────────────────────────────────────────
 
@@ -404,7 +408,9 @@ export class TeletravailListComponent implements OnInit {
 
   refreshAll(): void {
     this.load();
-    const countScope = this.scope === 'queue' ? 'manager' : this.scope === 'global' ? 'global' : 'mine';
+    // Review RH-045: « Mon équipe » counts the team (it fell back to "mine", the caller's own).
+    const countScope: 'manager' | 'mine' | 'team' | 'global' =
+      this.scope === 'queue' ? 'manager' : this.scope;
     this.svc.counts(countScope, countScope === 'global' ? this.pays() : undefined).subscribe({
       next: c => this.kpi.set(c),
       // A failed count costs the four figures and nothing else — the table still renders.

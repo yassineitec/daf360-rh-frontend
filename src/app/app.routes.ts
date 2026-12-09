@@ -162,6 +162,11 @@ export const routes: Routes = [
       },
       // The audit log is a tab of Administration now — the old URL lands on it.
       { path: 'audit', redirectTo: 'admin?tab=audit', pathMatch: 'full' },
+      // Review RH-051: « Listes configurables » is served by its Administration tab only (shown
+      // with ADMIN_LISTS); the standalone route opened to every admin code and answered 403s.
+      { path: 'admin/lists', redirectTo: 'admin?tab=lists', pathMatch: 'full' },
+      // Review RH-052: same for « Notifications & Emails » (tab shown with ADMIN_NOTIFICATIONS).
+      { path: 'admin/notifications', redirectTo: 'admin?tab=notifications', pathMatch: 'full' },
       // Historique des demandes (HR requests + recruitment demands). Was /rh/recruitment-demands —
       // the old URL still redirects, so bookmarks and already-sent notification links keep working.
       { path: 'recruitment-demands', redirectTo: 'requests-history', pathMatch: 'full' },
@@ -209,12 +214,13 @@ export const routes: Routes = [
         /**
          * Télétravail — a day or half a day of remote work. Its own tree beside congés and
          * autorisations, for the same reason: a shared workflow, not a shared model.
-         * The parent carries the UNION of its children's codes (see autorisations above).
+         * The parent carries the UNION of its children's codes (see autorisations above), and
+         * nothing more: SETTLE_LEAVES opened the module while no child accepts it (review RH-043).
          */
         path: 'teletravail',
         canActivate: [permissionGuard],
         data: { permissions: ['GET_LEAVES', 'ADD_LEAVE', 'RESPONSE_LEAVE',
-                              'GET_EMPLOYEES_LEAVES', 'GET_GLOBAL_LEAVES', 'SETTLE_LEAVES'] },
+                              'GET_EMPLOYEES_LEAVES', 'GET_GLOBAL_LEAVES'] },
         loadChildren: () =>
           import('./modules/teletravail/teletravail.routes').then(m => m.TELETRAVAIL_ROUTES),
       },

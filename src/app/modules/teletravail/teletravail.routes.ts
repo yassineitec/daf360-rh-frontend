@@ -15,7 +15,9 @@ export const TELETRAVAIL_ROUTES: Routes = [
   {
     path: 'queue',
     canActivate: [permissionGuard],
-    data: { permissions: ['GET_LEAVES', 'RESPONSE_LEAVE'], scope: 'queue' },
+    // Review RH-043: the queue exists to decide, and PUT /{id}/decision demands RESPONSE_LEAVE;
+    // GET_LEAVES (one's own absences) opened it to buttons that answered 403.
+    data: { permissions: ['RESPONSE_LEAVE'], scope: 'queue' },
     loadComponent: () => import('./teletravail-list.component').then(m => m.TeletravailListComponent),
   },
   {
