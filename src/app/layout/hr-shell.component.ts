@@ -264,7 +264,7 @@ const APP_NAV_DEFS: AppNavDef[] = [
         labelKey: 'NAV.TELETRAVAIL_QUEUE',
         icon: 'inbox',
         route: 'teletravail/queue',
-        permissions: ['GET_LEAVES', 'RESPONSE_LEAVE'],
+        permissions: ['RESPONSE_LEAVE'],   // review RH-043: same code as the route and GET /queue
       },
       {
         id: 'teletravail-mine',
