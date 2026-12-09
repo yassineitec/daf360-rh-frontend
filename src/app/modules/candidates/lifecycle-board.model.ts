@@ -7,6 +7,7 @@ import { OnboardingListItem } from '../onboarding/onboarding.model';
 import { CdiConversion } from '../cdi-conversions/cdi-conversion.model';
 import { OffboardingWorkflowInstance, isTerminal } from '../offboarding/models/offboarding.model';
 import { STAGES, resolveStageStates, stageProgressOf } from '../offboarding/offboarding-display';
+import { OFFBOARDING_ACCESS } from '../offboarding/offboarding-access';
 import { employeeAvatar } from '../../shared/utils/avatar.utils';
 import { CANDIDATE_ACCESS } from './candidate-access';
 
@@ -79,7 +80,7 @@ export const LIFECYCLE_COLUMNS: LifecycleColumnDef[] = [
                   'RH_MANAGE_LIFECYCLE', 'RH_VIEW_CONTRACTS'] },
   { key: 'OFFBOARDING', labelKey: 'CANDIDATES.LIFECYCLE.COL_OFFBOARDING', icon: 'logout',
     ...tone('on-surface-variant'),
-    permissions: ['RH_MANAGE_OFFBOARDING', 'RH_VIEW_CONTRACTS', 'RH_MANAGE_LIFECYCLE'] },
+    permissions: [...OFFBOARDING_ACCESS.PAGE] },   // review RH-022: GET /api/hr/offboarding's gate
 ];
 
 /** One line of the card under the identity row. */

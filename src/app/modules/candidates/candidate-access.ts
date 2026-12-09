@@ -1,3 +1,5 @@
+import { OFFBOARDING_ACCESS } from '../offboarding/offboarding-access';
+
 /**
  * Who may open the candidate screens — mirror of rh-service `PipelineController` /
  * `CandidateController` (permissions review). Change both together.
@@ -28,7 +30,8 @@ export const CANDIDATE_ACCESS = {
   PIPELINE: [
     'VIEW_CANDIDATES', 'CREATE_CANDIDATE', 'RH_HIRE_CANDIDATE', 'HR_ONBOARDING', 'IT_PROVISIONING',
     'RH_REQUEST_CDI_CONVERSION', 'RH_VALIDATE_CDI_CONVERSION', 'RH_ARBITRATE_CDI_CONVERSION',
-    'RH_MANAGE_LIFECYCLE', 'RH_VIEW_CONTRACTS', 'RH_MANAGE_OFFBOARDING',
+    'RH_MANAGE_LIFECYCLE', 'RH_VIEW_CONTRACTS',
+    ...OFFBOARDING_ACCESS.PAGE,   // Offboarding column (RH-022)
   ],
   /** « Liste » view of Pipeline RH — what GET /api/hr/candidates accepts, minus ADMIN_ROLES (RH-010). */
   LIST_VIEW: ['VIEW_CANDIDATES', 'HR_ONBOARDING', 'IT_PROVISIONING'],
