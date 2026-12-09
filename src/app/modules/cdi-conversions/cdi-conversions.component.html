@@ -1,15 +1,19 @@
 <!-- /rh/cdi-conversions — canonical page shape (UI-PLAYBOOK §1). `daf-page` owns the rhythm. -->
-<daf-page [loading]="firstLoad()" [kpis]="4">
+<daf-page [loading]="firstLoad()" [kpis]="canTreat ? 4 : 3">
 
   <daf-page-header
     [title]="'CDI_CONVERSION.TITLE' | translate"
     [subtitle]="'CDI_CONVERSION.SUBTITLE' | translate" />
 
-  <section data-guide="kpis" class="grid grid-cols-2 gap-2 sm:gap-6 lg:grid-cols-4">
-    <daf-metric-card
-      [label]="'CDI_CONVERSION.KPI.TODO' | translate"
-      [value]="stats().todo"
-      [options]="{ icon: 'pending_actions', iconColor: 'text-warning', iconBg: 'bg-warning/10' }" />
+  <section data-guide="kpis" class="grid grid-cols-2 gap-2 sm:gap-6"
+           [class]="canTreat ? 'lg:grid-cols-4' : 'lg:grid-cols-3'">
+    <!-- « À traiter par moi »: validator / arbiter / RH desk only (review RH-025). -->
+    @if (canTreat) {
+      <daf-metric-card
+        [label]="'CDI_CONVERSION.KPI.TODO' | translate"
+        [value]="stats().todo"
+        [options]="{ icon: 'pending_actions', iconColor: 'text-warning', iconBg: 'bg-warning/10' }" />
+    }
     <daf-metric-card
       [label]="'CDI_CONVERSION.KPI.PENDING' | translate"
       [value]="stats().pending"

@@ -12,6 +12,7 @@ import { InlineTranslateLoader } from './core/inline-translate.loader';
 import { environment } from '../environments/environment';
 
 import { CANDIDATE_ACCESS } from './modules/candidates/candidate-access';
+import { CDI_CONVERSION_ACCESS } from './modules/cdi-conversions/cdi-conversion-access';
 
 import en from '@public/assets/i18n/en.json';
 import fr from '@public/assets/i18n/fr.json';
@@ -132,7 +133,7 @@ export const routes: Routes = [
       {
         path: 'cdi-conversions',
         canActivate: [permissionGuard],
-        data: { permissions: ['RH_REQUEST_CDI_CONVERSION', 'RH_VALIDATE_CDI_CONVERSION', 'RH_ARBITRATE_CDI_CONVERSION', 'RH_MANAGE_LIFECYCLE', 'RH_VIEW_CONTRACTS'] },
+        data: { permissions: [...CDI_CONVERSION_ACCESS.PAGE] },   // review RH-025
         loadChildren: () =>
           import('./modules/cdi-conversions/cdi-conversions.routes').then(m => m.CDI_CONVERSIONS_ROUTES),
       },
