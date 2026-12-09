@@ -407,7 +407,9 @@ export class TeletravailListComponent implements OnInit {
 
   refreshAll(): void {
     this.load();
-    const countScope = this.scope === 'queue' ? 'manager' : this.scope === 'global' ? 'global' : 'mine';
+    // Review RH-045: « Mon équipe » counts the team (it fell back to "mine", the caller's own).
+    const countScope: 'manager' | 'mine' | 'team' | 'global' =
+      this.scope === 'queue' ? 'manager' : this.scope;
     this.svc.counts(countScope, countScope === 'global' ? this.pays() : undefined).subscribe({
       next: c => this.kpi.set(c),
       // A failed count costs the four figures and nothing else — the table still renders.

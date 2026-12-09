@@ -64,7 +64,7 @@ export class TeletravailService {
   }
 
   /** `pays` : drapeaux de la navbar, lus pour `global` seulement. */
-  counts(scope: 'mine' | 'manager' | 'global' = 'mine', pays?: string): Observable<TeletravailCounts> {
+  counts(scope: 'mine' | 'manager' | 'team' | 'global' = 'mine', pays?: string): Observable<TeletravailCounts> {
     return this.http.get<TeletravailCounts>(`${this.base}/counts`, {
       params: pays ? new HttpParams().set('scope', scope).set('paysId', pays) : new HttpParams().set('scope', scope),
     });
