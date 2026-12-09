@@ -140,8 +140,9 @@ export const routes: Routes = [
       // Old path — kept so bookmarks and the notification deep links still land.
       { path: 'lifecycle', redirectTo: 'offboarding' },
       { path: 'lifecycle/:id', redirectTo: 'offboarding/:id' },
-      // A manager plans missions for their own team. The role-descendant check belongs to
-      // MissionService, not to the guard — this only gates the screen.
+      // A planner plans missions for the active employees of their country scope and reads
+      // only the missions they planned (review RH-027). Both rules live in MissionService
+      // (eligibleEmployees / getById), not in the guard — this only gates the screen.
       {
         path: 'missions',
         canActivate: [permissionGuard],
