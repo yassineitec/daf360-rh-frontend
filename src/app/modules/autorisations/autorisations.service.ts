@@ -83,8 +83,8 @@ export class AutorisationsService {
     return this.http.get(`${this.base}/global/export`, { params: this.params(f, lang), responseType: 'blob' });
   }
 
-  /** `pays` : drapeaux de la navbar, lus pour `global` seulement. */
-  counts(scope: 'mine' | 'manager' | 'global' = 'mine', pays?: string): Observable<AutorisationCounts> {
+  /** `pays` : drapeaux de la navbar, lus pour `global` seulement. `team` = l'équipe de /team (RH-041). */
+  counts(scope: 'mine' | 'manager' | 'team' | 'global' = 'mine', pays?: string): Observable<AutorisationCounts> {
     return this.http.get<AutorisationCounts>(`${this.base}/counts`, {
       params: pays ? new HttpParams().set('scope', scope).set('paysId', pays) : new HttpParams().set('scope', scope),
     });

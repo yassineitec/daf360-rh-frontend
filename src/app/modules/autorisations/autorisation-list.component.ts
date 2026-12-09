@@ -413,7 +413,9 @@ export class AutorisationListComponent implements OnInit {
 
   refreshAll(): void {
     this.load();
-    const countScope = this.scope === 'queue' ? 'manager' : this.scope === 'global' ? 'global' : 'mine';
+    // « Mon équipe » counts the team, not the caller's own requests (review RH-041).
+    const countScope = this.scope === 'queue' ? 'manager' : this.scope === 'global' ? 'global'
+      : this.scope === 'team' ? 'team' : 'mine';
     this.svc.counts(countScope, countScope === 'global' ? this.pays() : undefined).subscribe({
       next: c => this.kpi.set(c),
       // A failed count costs the four figures and nothing else — the table still renders.
