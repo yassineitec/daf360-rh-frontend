@@ -345,7 +345,8 @@ export class TeletravailListComponent implements OnInit {
   subtitleKey(): string { return 'TELETRAVAIL.SUB_' + this.scope.toUpperCase(); }
 
   private get canDecide(): boolean { return this.scope === 'queue'; }
-  private get canArchive(): boolean { return this.scope === 'global'; }
+  /** Review RH-046: PUT /{id}/archive demands DELETE_LEAVE — GET_GLOBAL_LEAVES alone got a 403. */
+  private get canArchive(): boolean { return this.scope === 'global' && this.userStore.hasPermission('DELETE_LEAVE'); }
   /** Review RH-044: PUT /{id}/withdraw demands ADD_LEAVE — a GET_LEAVES-only reader got a 403. */
   private get canWithdraw(): boolean { return this.scope === 'mine' && this.userStore.hasPermission('ADD_LEAVE'); }
 
