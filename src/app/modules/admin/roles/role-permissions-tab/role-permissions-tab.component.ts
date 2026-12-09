@@ -111,10 +111,21 @@ export class RolePermissionsTabComponent implements OnInit {
     };
   });
 
+  /**
+   * Sections in alphabetical order, and the permissions of each section by name (UI language,
+   * accents and case ignored). The other modules' section stays last.
+   */
   private allGroups = computed<{ key: string; group: PermissionGroup }[]>(() => {
-    const list = this.catalog().map(group => ({ key: group.groupName, group }));
+    const collator = new Intl.Collator(this.translate.currentLang() || 'fr', { sensitivity: 'base', numeric: true });
+    const sorted = (group: PermissionGroup): PermissionGroup => ({
+      ...group,
+      permissions: [...group.permissions].sort((a, b) => collator.compare(a.label, b.label)),
+    });
+    const list = this.catalog()
+      .map(group => ({ key: group.groupName, group: sorted(group) }))
+      .sort((a, b) => collator.compare(a.group.groupName, b.group.groupName));
     const extra = this.extraGroup();
-    return extra ? [...list, { key: EXTERNAL_KEY, group: extra }] : list;
+    return extra ? [...list, { key: EXTERNAL_KEY, group: sorted(extra) }] : list;
   });
 
   totalPermissions = computed(() =>
