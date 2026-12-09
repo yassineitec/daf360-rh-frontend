@@ -66,10 +66,9 @@ export const CONGES_ROUTES: Routes = [
   // Administering the catalogue is NOT here. It is an Administration tab
   // (`/rh/admin?tab=absence-types`), with the holidays, the request types and the other
   // configurable lists — the screen answers "what is a congé", not "who is off next week",
-  // and that is a different question from the three above.
-  //
-  // The redirect keeps any link written while it briefly lived at this path working.
-  { path: 'types', redirectTo: '/admin?tab=absence-types' },
+  // and that is a different question from the three above. The former 'types' redirect is
+  // gone (review RH-038): it pointed at the shell's /admin, which does not exist, and nothing
+  // linked to it.
   {
     /** Country-wide. The one screen that also filters by leave type. */
     path: 'global',
