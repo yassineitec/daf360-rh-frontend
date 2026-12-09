@@ -1,5 +1,6 @@
 import { PROFILE_ACCESS } from '../../modules/profiles/profile-access';
 import { CANDIDATE_ACCESS } from '../../modules/candidates/candidate-access';
+import { OFFBOARDING_ACCESS } from '../../modules/offboarding/offboarding-access';
 
 /**
  * A page that has a guide, as listed by the « Centre d'aide » (/rh/aide).
@@ -63,7 +64,7 @@ export const GUIDE_PAGES: GuidePageDef[] = [
   { guideKey: 'onboarding-file', labelKey: 'GUIDE.PAGES.ONBOARDING_FILE', icon: 'assignment_ind', route: 'onboarding', permissions: ['HR_ONBOARDING'],
     helpTab: 'onboarding', pattern: /(^|\/)onboarding\/\d+$/ },
   { guideKey: 'offboarding-file', labelKey: 'GUIDE.PAGES.OFFBOARDING_FILE', icon: 'contact_page', route: 'offboarding',
-    permissions: ['RH_MANAGE_OFFBOARDING', 'RH_VIEW_CONTRACTS', 'RH_MANAGE_LIFECYCLE'],
+    permissions: [...OFFBOARDING_ACCESS.PAGE],
     helpTab: 'offboarding', pattern: /(^|\/)offboarding\/\d+$/ },
   { guideKey: 'conges-settle', labelKey: 'NAV.CONGES_SETTLE', icon: 'edit_calendar', route: 'conges/settle', permissions: ['SETTLE_LEAVES'],
     helpTab: 'conges-inbox' },
@@ -128,7 +129,7 @@ export const GUIDE_PAGES: GuidePageDef[] = [
   { guideKey: 'it-provisioning', labelKey: 'NAV.IT_PROVISIONING', icon: 'devices', route: 'it-provisioning', permissions: ['IT_PROVISIONING'] },
   { guideKey: 'onboarding', labelKey: 'NAV.ONBOARDING', icon: 'person_add', route: 'onboarding', permissions: ['HR_ONBOARDING'] },
   { guideKey: 'offboarding', labelKey: 'NAV.OFFBOARDING', icon: 'logout', route: 'offboarding',
-    permissions: ['RH_MANAGE_OFFBOARDING', 'RH_VIEW_CONTRACTS', 'RH_MANAGE_LIFECYCLE'] },
+    permissions: [...OFFBOARDING_ACCESS.PAGE] },
   { guideKey: 'cdi-conversions', labelKey: 'NAV.CDI_CONVERSIONS', icon: 'workspace_premium', route: 'cdi-conversions',
     permissions: ['RH_REQUEST_CDI_CONVERSION', 'RH_VALIDATE_CDI_CONVERSION', 'RH_ARBITRATE_CDI_CONVERSION', 'RH_MANAGE_LIFECYCLE', 'RH_VIEW_CONTRACTS'] },
   { guideKey: 'missions', labelKey: 'NAV.MISSIONS', icon: 'flight_takeoff', route: 'missions', permissions: ['RH_CREATE_MISSION'] },

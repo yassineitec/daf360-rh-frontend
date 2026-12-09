@@ -13,6 +13,7 @@ import {
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import { OffboardingService } from './offboarding.service';
+import { OFFBOARDING_ACCESS } from './offboarding-access';
 import {
   ASSET_TYPES, AssetType, ChecklistGroup, DEPARTURE_REASONS, DepartureReason, ExitInterview,
   OffboardingAssetReturn, OffboardingAuditEntry, OffboardingChecklistItem, OffboardingSettlement, OffboardingTask,
@@ -110,8 +111,15 @@ export class OffboardingDetailComponent implements OnInit {
 
   workflowId = 0;
 
-  /** Only RH_MANAGE_OFFBOARDING holders may run the file-level actions (cancel/validate). */
+  /** RH_MANAGE_OFFBOARDING — Annuler, the declaration, the Kit RH (what the server checks). */
   readonly canManage = computed(() => this.userStore.hasPermission('RH_MANAGE_OFFBOARDING'));
+
+  /**
+   * Valider (header + stage 7), Réouvrir, Archiver — RH_VALIDATE_OFFBOARDING, exactly what
+   * POST …/validate, …/reopen and …/archive check (review RH-024; MANAGE alone got a 403).
+   */
+  readonly canValidateFile = computed(() =>
+    OFFBOARDING_ACCESS.VALIDATE.some(p => this.userStore.hasPermission(p)));
 
   // ── Per-stage access ───────────────────────────────────────────────────────
   // Two distinct questions, and conflating them was the old file-wide `canEdit`
@@ -465,6 +473,11 @@ export class OffboardingDetailComponent implements OnInit {
   private stageSeeded = false;
 
   private loadInterview(): void {
+    // Review RH-024: the interview is read by its stage's codes only (server @PreAuthorize).
+    if (!OFFBOARDING_ACCESS.EXIT_INTERVIEW.some(p => this.userStore.hasPermission(p))) {
+      this.interview.set(null);
+      return;
+    }
     this.svc.getExitInterview(this.workflowId)
       .pipe(catchError(() => of(null)))
       .subscribe(iv => this.interview.set(iv));
@@ -747,7 +760,7 @@ export class OffboardingDetailComponent implements OnInit {
   showDeclarationModal = signal(false);
   savingDeclaration    = signal(false);
   declarationError     = signal<string | null>(null);
-  /** Reported separately: the upload can 403 on its own (see uploadJustification). */
+  /** Reported separately: the upload can fail on its own (size, type) — the rest is still saved. */
   justificationError   = signal<string | null>(null);
 
   declLastWorkingDay   = '';
@@ -793,9 +806,10 @@ export class OffboardingDetailComponent implements OnInit {
     this.justificationError.set(null);
     this.savingDeclaration.set(true);
 
-    const profileId = this.wf()?.employeeProfileId;
-    const upload$ = this.declFile && profileId
-      ? this.svc.uploadJustification(profileId, this.declFile).pipe(
+    // Review RH-024: the file's own upload endpoint (RH_MANAGE_OFFBOARDING, like the declaration),
+    // which also records the piece on the file — the declaration below carries no URL any more.
+    const upload$ = this.declFile
+      ? this.svc.uploadInstanceDocument(this.workflowId, 'justification', this.declFile).pipe(
           catchError(() => {
             this.justificationError.set(
               this.translate.instant('OFFBOARDING.DECLARATION.ERR_UPLOAD'));
@@ -805,14 +819,10 @@ export class OffboardingDetailComponent implements OnInit {
       : of(null);
 
     upload$.pipe(
-      switchMap(uploaded => this.svc.updateDeclaration(this.workflowId, {
+      switchMap(() => this.svc.updateDeclaration(this.workflowId, {
         lastWorkingDay:      this.declLastWorkingDay,
         noticeWaiverRequested: this.declNoticeWaiver,
         departureNotes:      this.declNotes || null,
-        ...(uploaded ? {
-          justificationDocumentUrl:  uploaded.fileUrl,
-          justificationDocumentName: uploaded.fileName,
-        } : {}),
       })),
       catchError(err => {
         this.declarationError.set(err?.error?.message
@@ -1047,16 +1057,16 @@ export class OffboardingDetailComponent implements OnInit {
   reopenReason     = '';
   reopenError      = signal<string | null>(null);
 
-  /** Same right as validating: un-closing a file is the same weight as closing it. */
+  /** Same right as validating: un-closing a file is the same weight as closing it (server: VALIDATE only). */
   readonly canReopen = computed(() =>
     this.isTerminal()
     && this.wf()?.status !== 'ARCHIVED'
-    && (this.heldPermissions().has('RH_VALIDATE_OFFBOARDING') || this.canManage()),
+    && this.canValidateFile(),
   );
 
   readonly canArchive = computed(() =>
     this.wf()?.status === 'VALIDATED'
-    && (this.heldPermissions().has('RH_VALIDATE_OFFBOARDING') || this.canManage()),
+    && this.canValidateFile(),
   );
 
   openReopenModal(): void {
@@ -1293,18 +1303,17 @@ export class OffboardingDetailComponent implements OnInit {
       });
   }
 
-  /** The PV reuses the employee's own documents, like the declaration's justification. */
+  /**
+   * The PV goes through the file's own endpoint (review RH-024): same rule as the rest of
+   * stage 3 (handover manager, STAGE_HANDOVER, MANAGE), filed in the employee's documents —
+   * it used to need profile-editing codes and was filed as a resignation letter.
+   */
   onMinutesPicked(event: Event): void {
     const file = (event.target as HTMLInputElement).files?.[0] ?? null;
-    const profileId = this.wf()?.employeeProfileId;
-    if (!file || !profileId) return;
+    if (!file) return;
     this.savingHandover.set(true);
     this.handoverError.set(null);
-    this.svc.uploadJustification(profileId, file).pipe(
-      switchMap(up => this.svc.updateHandover(this.workflowId, {
-        handoverMinutesUrl:  up.fileUrl,
-        handoverMinutesName: up.fileName,
-      })),
+    this.svc.uploadInstanceDocument(this.workflowId, 'minutes', file).pipe(
       catchError(err => {
         this.handoverError.set(err?.error?.message
           ?? this.translate.instant('OFFBOARDING.HANDOVER.ERR_PV'));

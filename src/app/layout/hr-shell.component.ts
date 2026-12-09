@@ -18,6 +18,7 @@ import { HelpCenterComponent } from '../shared/guide/help-center.component';
 import { HelpChatComponent } from '../shared/guide/help-chat.component';
 import { PROFILE_ACCESS } from '../modules/profiles/profile-access';
 import { CANDIDATE_ACCESS } from '../modules/candidates/candidate-access';
+import { OFFBOARDING_ACCESS } from '../modules/offboarding/offboarding-access';
 interface AppNavDef {
   id: string;
   /** i18n key under NAV.*, resolved in `navItems` — never a literal label. */
@@ -116,7 +117,7 @@ const APP_NAV_DEFS: AppNavDef[] = [
         icon: 'logout',
         route: 'offboarding/type/RESIGNATION',
         activeOn: ['offboarding'],
-        permissions: ['RH_MANAGE_OFFBOARDING', 'RH_VIEW_CONTRACTS', 'RH_MANAGE_LIFECYCLE'],
+        permissions: [...OFFBOARDING_ACCESS.PAGE],   // review RH-022
       },
     ],
   },

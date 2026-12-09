@@ -12,6 +12,7 @@ import { InlineTranslateLoader } from './core/inline-translate.loader';
 import { environment } from '../environments/environment';
 
 import { CANDIDATE_ACCESS } from './modules/candidates/candidate-access';
+import { OFFBOARDING_ACCESS } from './modules/offboarding/offboarding-access';
 
 import en from '@public/assets/i18n/en.json';
 import fr from '@public/assets/i18n/fr.json';
@@ -113,12 +114,11 @@ export const routes: Routes = [
       // congés inbox, whose own guards (/rh/conges) apply.
       { path: 'leave', redirectTo: 'conges/inbox', pathMatch: 'full' },
       {
-        // `RH_MANAGE_OFFBOARDING` is what `OffboardingController` actually enforces
-        // on every endpoint; `RH_MANAGE_LIFECYCLE` stays accepted so nobody who
-        // could reach this page yesterday is locked out today.
+        // The six departure codes — same list as OffboardingController's class gate
+        // (review RH-022). Contract codes (RH_VIEW_CONTRACTS / RH_MANAGE_LIFECYCLE) no longer open it.
         path: 'offboarding',
         canActivate: [permissionGuard],
-        data: { permissions: ['RH_MANAGE_OFFBOARDING', 'RH_VIEW_CONTRACTS', 'RH_MANAGE_LIFECYCLE'] },
+        data: { permissions: [...OFFBOARDING_ACCESS.PAGE] },
         loadChildren: () =>
           import('./modules/offboarding/offboarding.routes').then(m => m.OFFBOARDING_ROUTES),
       },

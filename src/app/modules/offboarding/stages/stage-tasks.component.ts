@@ -52,7 +52,7 @@ import { ListRowComponent } from '../../../shared/detail/list-row.component';
                 <daf-badge [label]="'OFFBOARDING.TASK_STATUS.' + task.status | translate"
                            [options]="{ variant: task.status === 'DONE' ? 'success' : 'neutral',
                                         size: 'sm', pill: true }" />
-              } @else if (canEdit()) {
+              } @else if (canEdit() && editableTask()(task)) {
                 <daf-button
                   [options]="{ variant: 'teal', size: 'sm', iconStart: 'check',
                                label: ('OFFBOARDING.DETAIL.COMPLETE' | translate) }"
@@ -88,6 +88,11 @@ export class StageTasksComponent {
   readonly tasks   = input.required<OffboardingTask[]>();
   /** The stage's own `canActOnStage`, not the file-wide gate. */
   readonly canEdit = input(false);
+  /**
+   * Per-task refinement of `canEdit`, for a stage whose tasks do not all share its code —
+   * stage 5 (RH-024): WORK_CERTIFICATE / INTERNAL_ANNOUNCEMENT are RH_MANAGE_OFFBOARDING on the server.
+   */
+  readonly editableTask = input<(task: OffboardingTask) => boolean>(() => true);
 
   readonly complete = output<OffboardingTask>();
   readonly skip     = output<OffboardingTask>();
