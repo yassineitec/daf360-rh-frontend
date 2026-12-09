@@ -11,6 +11,8 @@ import {
 } from '@khalilrebhiitec/daf360';
 
 import { NotificationService } from '../../core/notification.service';
+import { UserStore } from '../../core/user.store';
+import { LEAVE_ACCESS } from './conge-access';
 import { CongeListBase } from './conge-list-base';
 import { CongeCounts, CongeFilter, CongePage, CongeRow } from './models/conge.model';
 import { errorMessage } from './conge-display';
@@ -180,8 +182,13 @@ export class CongeHistoryComponent extends CongeListBase implements OnInit {
   private readonly modal = inject(ModalService);
   private readonly notify = inject(NotificationService);
 
-  /** Archiving is HR's act on the country-wide view, not a manager's on their team list. */
+  /**
+   * Archiving is HR's act on the country-wide view, not a manager's on their team list — and
+   * only for DELETE_LEAVE, the code of PUT /{id}/archive (review RH-037: the button followed
+   * the page's GET_GLOBAL_LEAVES and ended in a 403).
+   */
   protected canArchive = false;
+  private readonly userStore = inject(UserStore);
 
   private readonly detailTpl = viewChild.required<TemplateRef<unknown>>('detailTpl');
   /** The row the open modal is about — see CongeInboxComponent for why it is a signal. */
@@ -246,7 +253,7 @@ export class CongeHistoryComponent extends CongeListBase implements OnInit {
   ngOnInit(): void {
     const fromRoute = this.route.snapshot.data['scope'] as HistoryScope | undefined;
     if (fromRoute) this.scope = fromRoute;
-    this.canArchive = this.scope === 'global';
+    this.canArchive = this.scope === 'global' && this.userStore.hasPermission(LEAVE_ACCESS.ARCHIVE);
     this.loadedPays = this.pays();
 
     this.sortKey.set('dateDebut');
