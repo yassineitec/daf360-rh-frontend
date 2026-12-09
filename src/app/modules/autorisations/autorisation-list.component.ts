@@ -12,6 +12,8 @@ import {
 } from '@khalilrebhiitec/daf360';
 
 import { NotificationService } from '../../core/notification.service';
+import { UserStore } from '../../core/user.store';
+import { LEAVE_ACCESS } from '../conges/conge-access';
 import { saveBlob } from '../../shared/utils/file-download.utils';
 import { AutorisationsService } from './autorisations.service';
 import {
@@ -338,8 +340,15 @@ export class AutorisationListComponent implements OnInit {
   titleKey(): string    { return `AUTORISATIONS.TITLE_${this.scope.toUpperCase()}`; }
   subtitleKey(): string { return `AUTORISATIONS.SUB_${this.scope.toUpperCase()}`; }
 
-  /** Deciding belongs to the approver's queue; archiving to the country-wide view. */
-  private get canDecide(): boolean { return this.scope === 'queue'; }
+  /**
+   * Deciding belongs to the approver's queue; archiving to the country-wide view. Each action
+   * also needs the code the server checks on its call (review RH-039 … RH-042).
+   */
+  private readonly userStore = inject(UserStore);
+  /** Valider / Refuser = RESPONSE_LEAVE, the code of PUT /{id}/decision (RH-039). */
+  private get canDecide(): boolean {
+    return this.scope === 'queue' && this.userStore.hasPermission(LEAVE_ACCESS.DECIDE);
+  }
   private get canArchive(): boolean { return this.scope === 'global'; }
   private get canWithdraw(): boolean { return this.scope === 'mine'; }
 
