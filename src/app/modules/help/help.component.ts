@@ -71,12 +71,24 @@ export class HelpComponent {
   private readonly fromUrl = toSignal(
     this.route.queryParamMap.pipe(map(q => q.get('page'))), { initialValue: null });
 
-  /** Every guide the user may run. */
+  /**
+   * Every guide the user may run: one whose codes the user holds — the same codes as the
+   * route of the page it documents (review RH-031).
+   */
   readonly pages = computed(() =>
     GUIDE_PAGES.filter(p => p.permissions.length === 0 || this.perm.hasAny(p.permissions)));
 
-  /** Pages with their own tab — sub-pages are listed inside their parent's. */
-  private readonly tabPages = computed(() => this.pages().filter(p => !p.helpTab));
+  /**
+   * Pages with their own tab — sub-pages are listed inside their parent's. A tab shows as
+   * soon as ONE of its guides does (its own, or a sub-page's): a SETTLE_LEAVES holder sees
+   * « Congés » with the « Régularisations » guide even without the inbox's codes. The tab's
+   * own guide is listed only when its own codes are held (see `guides`).
+   */
+  private readonly tabPages = computed(() => {
+    const shown = this.pages();
+    return GUIDE_PAGES.filter(p => !p.helpTab
+      && (shown.includes(p) || shown.some(s => s.helpTab === p.guideKey)));
+  });
 
   readonly activeTab = tabParam(computed(() => this.tabPages().map(p => p.guideKey)), 'home');
 
@@ -90,11 +102,15 @@ export class HelpComponent {
     }));
   });
 
-  /** The active tab's guides: its own page first, then its sub-pages. */
+  /**
+   * The active tab's guides: its own page first (only when the user may open it), then its
+   * sub-pages the user may open.
+   */
   readonly guides = computed(() => {
     const own = this.tabPages().find(p => p.guideKey === this.activeTab()) ?? this.tabPages()[0];
     if (!own) return [];
-    return [own, ...this.pages().filter(p => p.helpTab === own.guideKey)];
+    const shown = this.pages();
+    return [...(shown.includes(own) ? [own] : []), ...shown.filter(p => p.helpTab === own.guideKey)];
   });
 
   /**

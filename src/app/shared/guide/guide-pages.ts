@@ -11,7 +11,11 @@ export interface GuidePageDef {
   labelKey: string;
   icon: string;
   route: string;
-  /** Any-of gate; empty = every user. Same rule as the sidebar's entries. */
+  /**
+   * Any-of gate; empty = every user. The SAME codes as the route of the page it documents
+   * (read from the module's access constant where one exists — PROFILE_ACCESS,
+   * CANDIDATE_ACCESS…), so a guide is listed exactly when its page opens (review RH-031).
+   */
   permissions: string[];
   /**
    * Help-center tab the guide is listed under, for a sub-page (the profile file sits
@@ -131,8 +135,10 @@ export const GUIDE_PAGES: GuidePageDef[] = [
   { guideKey: 'billeterie', labelKey: 'NAV.BILLETERIE', icon: 'confirmation_number', route: 'billeterie', permissions: ['RH_MANAGE_MISSION_BILLETERIE'] },
   { guideKey: 'conges-inbox', labelKey: 'NAV.CONGES', icon: 'beach_access', route: 'conges/inbox', permissions: ['GET_LEAVES', 'RESPONSE_LEAVE'] },
   { guideKey: 'requests', labelKey: 'NAV.REQUESTS', icon: 'inbox', route: 'requests', permissions: ['HR_UPDATE_PROFILE', 'HR_ADMIN_ROLES'] },
+  // Same list as the /rh/admin route (app.routes.ts), « Journal d'audit » codes included (RH-031).
   { guideKey: 'admin', labelKey: 'NAV.ADMIN', icon: 'admin_panel_settings', route: 'admin',
-    permissions: ['ADMIN_ROLES', 'HR_ADMIN_ROLES', 'GET_ROLES', 'ADMIN_LISTS', 'ADMIN_REGIMES', 'ADMIN_BREAKS', 'ADMIN_NOTIFICATIONS', 'CREATE_ABSENCE_TYPE'] },
+    permissions: ['ADMIN_ROLES', 'HR_ADMIN_ROLES', 'GET_ROLES', 'ADMIN_LISTS', 'ADMIN_REGIMES', 'ADMIN_BREAKS', 'ADMIN_NOTIFICATIONS', 'CREATE_ABSENCE_TYPE',
+                  'HR_CREATE_PROFILE', 'HR_UPDATE_PROFILE'] },
 ];
 
 /** Help-center tab of a guide. */
