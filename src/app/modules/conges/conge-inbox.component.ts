@@ -10,6 +10,8 @@ import {
 } from '@khalilrebhiitec/daf360';
 
 import { NotificationService } from '../../core/notification.service';
+import { UserStore } from '../../core/user.store';
+import { LEAVE_ACCESS } from './conge-access';
 import { CongeListBase } from './conge-list-base';
 import { CongeCounts, CongeFilter, CongePage, CongeRow, LeaveBalances } from './models/conge.model';
 import { errorMessage } from './conge-display';
@@ -127,7 +129,7 @@ const GUIDE_STEPS: GuideStep[] = [
            empty bar. totalCount is the WHOLE filtered queue, not the page — the shortcut it
            offers is "select the 43 that match", and passing the page length would silently
            make it mean "select these 10". -->
-      @if (selectedIds().length > 0) {
+      @if (canBulk() && selectedIds().length > 0) {
         <daf-bulk-action-bar
           [count]="bulkTargetCount()"
           [totalCount]="totalElements()"
@@ -145,14 +147,14 @@ const GUIDE_STEPS: GuideStep[] = [
       @if (viewMode() === 'grid') {
         <rh-conges-cards-section data-guide="items"
           [items]="rows()" [loading]="loading()" [skeletonCount]="pageSize()"
-          [emptyMessage]="emptyMessage()" [allowDecide]="true"
+          [emptyMessage]="emptyMessage()" [allowDecide]="canDecide()"
           (open)="openDetail($event)" (act)="onRowAction($event)" />
       } @else {
         <rh-conges-table-section data-guide="items"
           [items]="rows()" [loading]="loading()" [skeletonRows]="pageSize()"
-          [emptyMessage]="emptyMessage()" [allowDecide]="true" [busy]="working()"
+          [emptyMessage]="emptyMessage()" [allowDecide]="canDecide()" [busy]="working()"
           [sortKey]="sortKey()" [sortDir]="sortDir()"
-          [selectable]="pendingShown()" [selected]="selectedIds()"
+          [selectable]="canBulk() && pendingShown()" [selected]="selectedIds()"
           (selectedChange)="selectedIds.set($event)"
           (open)="openDetail($event)" (act)="onRowAction($event)" (sortChange)="onSort($event)" />
       }
@@ -267,6 +269,15 @@ export class CongeInboxComponent extends CongeListBase implements OnInit {
 
   private readonly modal = inject(ModalService);
   private readonly notify = inject(NotificationService);
+  private readonly userStore = inject(UserStore);
+
+  /**
+   * Valider / Refuser (rows, cards and the Consulter modal) = RESPONSE_LEAVE, the code of
+   * PUT /{id}/decision (review RH-032) — they were shown to every visitor of the queue.
+   */
+  readonly canDecide = computed(() => this.userStore.hasPermission(LEAVE_ACCESS.DECIDE));
+  /** « Tout valider », the checkboxes and the selection bar = BULK_APPROVE_LEAVES (RH-032). */
+  readonly canBulk = computed(() => this.userStore.hasPermission(LEAVE_ACCESS.BULK_APPROVE));
 
   /** The three modal bodies, handed to ModalService. */
   private readonly detailTpl = viewChild.required<TemplateRef<unknown>>('detailTpl');
@@ -382,7 +393,7 @@ export class CongeInboxComponent extends CongeListBase implements OnInit {
    */
   readonly toolbarActions = computed<ToolbarAction[]>(() => {
     this.translate.currentLang();
-    if (this.etat() !== 'EN_ATTENTE') return [];
+    if (this.etat() !== 'EN_ATTENTE' || !this.canBulk()) return [];
     return [{
       id: 'bulk',
       label: this.translate.instant('CONGES.INBOX.BULK_APPROVE'),
@@ -450,7 +461,7 @@ export class CongeInboxComponent extends CongeListBase implements OnInit {
         action: (r: ModalRef) => r.close(),
       },
     ];
-    if (row.etatDemande === 'EN_ATTENTE') {
+    if (row.etatDemande === 'EN_ATTENTE' && this.canDecide()) {
       buttons.push({
         label: this.translate.instant('CONGES.INBOX.APPROVE'), variant: 'primary',
         icon: 'check_circle',

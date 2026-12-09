@@ -12,6 +12,8 @@ import {
 } from '@khalilrebhiitec/daf360';
 
 import { NotificationService } from '../../core/notification.service';
+import { UserStore } from '../../core/user.store';
+import { LEAVE_ACCESS } from '../conges/conge-access';
 import { saveBlob } from '../../shared/utils/file-download.utils';
 import { AutorisationsService } from './autorisations.service';
 import {
@@ -338,10 +340,23 @@ export class AutorisationListComponent implements OnInit {
   titleKey(): string    { return `AUTORISATIONS.TITLE_${this.scope.toUpperCase()}`; }
   subtitleKey(): string { return `AUTORISATIONS.SUB_${this.scope.toUpperCase()}`; }
 
-  /** Deciding belongs to the approver's queue; archiving to the country-wide view. */
-  private get canDecide(): boolean { return this.scope === 'queue'; }
-  private get canArchive(): boolean { return this.scope === 'global'; }
-  private get canWithdraw(): boolean { return this.scope === 'mine'; }
+  /**
+   * Deciding belongs to the approver's queue; archiving to the country-wide view. Each action
+   * also needs the code the server checks on its call (review RH-039 … RH-042).
+   */
+  private readonly userStore = inject(UserStore);
+  /** Valider / Refuser = RESPONSE_LEAVE, the code of PUT /{id}/decision (RH-039). */
+  private get canDecide(): boolean {
+    return this.scope === 'queue' && this.userStore.hasPermission(LEAVE_ACCESS.DECIDE);
+  }
+  /** Archiver = DELETE_LEAVE, the code of PUT /{id}/archive (RH-042) — not the page's GET_GLOBAL_LEAVES. */
+  private get canArchive(): boolean {
+    return this.scope === 'global' && this.userStore.hasPermission(LEAVE_ACCESS.ARCHIVE);
+  }
+  /** Retirer = ADD_LEAVE, the code of PUT /{id}/withdraw (RH-040) — not every GET_LEAVES visitor. */
+  private get canWithdraw(): boolean {
+    return this.scope === 'mine' && this.userStore.hasPermission(LEAVE_ACCESS.WITHDRAW);
+  }
 
   // ── Data ──────────────────────────────────────────────────────────────────
 
@@ -401,7 +416,9 @@ export class AutorisationListComponent implements OnInit {
 
   refreshAll(): void {
     this.load();
-    const countScope = this.scope === 'queue' ? 'manager' : this.scope === 'global' ? 'global' : 'mine';
+    // « Mon équipe » counts the team, not the caller's own requests (review RH-041).
+    const countScope = this.scope === 'queue' ? 'manager' : this.scope === 'global' ? 'global'
+      : this.scope === 'team' ? 'team' : 'mine';
     this.svc.counts(countScope, countScope === 'global' ? this.pays() : undefined).subscribe({
       next: c => this.kpi.set(c),
       // A failed count costs the four figures and nothing else — the table still renders.

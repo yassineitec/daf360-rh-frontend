@@ -1,4 +1,4 @@
-import { Component, Input, OnInit, TemplateRef, effect, inject, signal, untracked, viewChild } from '@angular/core';
+import { Component, Input, OnInit, TemplateRef, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { injectHeaderPays } from '../../core/header-pays';
 import { ActivatedRoute } from '@angular/router';
 import { DatePipe } from '@angular/common';
@@ -12,6 +12,8 @@ import {
 } from '@khalilrebhiitec/daf360';
 
 import { NotificationService } from '../../core/notification.service';
+import { UserStore } from '../../core/user.store';
+import { LEAVE_ACCESS } from './conge-access';
 import { TableActionComponent } from '../../shared/table-action.component';
 import { CongeModificationsService } from './conge-modifications.service';
 import {
@@ -53,19 +55,24 @@ export type ModificationStage = 'manager' | 'hr';
     FormFieldComponent, TableActionComponent, TranslatePipe, DatePipe,
   ],
   template: `
-    <daf-page [loading]="firstLoad()" [kpis]="4">
+    <daf-page [loading]="firstLoad()" [kpis]="kpiCount()">
 
       <!-- No icon on the page header: platform convention. -->
       <daf-page-header
         [title]="(stage === 'hr' ? 'CONGES.MODIF.TITLE_HR' : 'CONGES.MODIF.TITLE_MANAGER') | translate"
         [subtitle]="(stage === 'hr' ? 'CONGES.MODIF.SUB_HR' : 'CONGES.MODIF.SUB_MANAGER') | translate" />
 
-      <!-- Counted over the whole scope by its own endpoint, never over the current page. -->
+      <!-- Counted over the whole scope by its own endpoint, never over the current page.
+           Each card follows its stage's code (review RH-034/035): « En attente responsable »
+           is the caller's own manager queue, the three others are the HR stage's totals. -->
       <section class="grid grid-cols-4 gap-2 sm:gap-6">
+        @if (canManagerStage()) {
         <daf-metric-card
           [label]="'CONGES.MODIF.KPI.PENDING_MANAGER' | translate" [value]="counts().manager"
           [options]="{ icon: 'supervisor_account', iconColor: 'text-warning', iconBg: 'bg-warning/10',
                        help: ('CONGES.MODIF.KPI.PENDING_MANAGER_HELP' | translate) }" />
+        }
+        @if (canHrStage()) {
         <daf-metric-card
           [label]="'CONGES.MODIF.KPI.PENDING_HR' | translate" [value]="counts().hr"
           [options]="{ icon: 'hourglass_top', iconColor: 'text-primary', iconBg: 'bg-primary/10',
@@ -76,6 +83,7 @@ export type ModificationStage = 'manager' | 'hr';
         <daf-metric-card
           [label]="'CONGES.MODIF.KPI.REJECTED' | translate" [value]="counts().rejected"
           [options]="{ icon: 'cancel', iconColor: 'text-danger', iconBg: 'bg-danger/10' }" />
+        }
       </section>
 
       @if (error()) {
@@ -258,6 +266,14 @@ export class CongeModificationsComponent implements OnInit {
   private readonly modal = inject(ModalService);
   private readonly notify = inject(NotificationService);
   private readonly translate = inject(TranslateService);
+  private readonly userStore = inject(UserStore);
+
+  /** « En attente responsable » card = RESPOND_MODIFICATION_MANAGER (review RH-034/035). */
+  readonly canManagerStage = computed(() => this.userStore.hasPermission(LEAVE_ACCESS.MODIF_MANAGER));
+  /** « En attente RH » / « Validées » / « Refusées » = RESPOND_MODIFICATION_HR (review RH-034/035). */
+  readonly canHrStage = computed(() => this.userStore.hasPermission(LEAVE_ACCESS.MODIF_HR));
+  /** Skeleton tiles of the first load = the cards this caller will see. */
+  readonly kpiCount = computed(() => (this.canManagerStage() ? 1 : 0) + (this.canHrStage() ? 3 : 0));
 
   readonly firstLoad = signal(true);
   readonly loading = signal(false);
