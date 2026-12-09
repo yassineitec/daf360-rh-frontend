@@ -52,9 +52,11 @@ const GUIDE_STEPS_GLOBAL: GuideStep[] = [
  *
  * WHAT EACH ONE ACTUALLY COVERS
  * -----------------------------------------------------------------------------
- *   team   — everyone below the caller in the role hierarchy, resolved server-side. No pays
- *            filter, deliberately: a manager with reports in Tunisia and Egypt manages both,
- *            and scoping this by country would hide half their own team from them.
+ *   team   — everyone below the caller in the role hierarchy AND in the caller's own country,
+ *            resolved server-side (LeaveApproverService.subordinateUserIds filters
+ *            Users.pays_id = the manager's). The navbar flags are not sent and change nothing
+ *            here. Kept on purpose (review RH-036): a manager with reports in two countries sees
+ *            those of his own country only.
  *   global — bounded by the CALLER'S ROLE PAYS SCOPE (V74), read from the token. The country
  *            filter in the panel narrows within that ceiling and can never widen it.
  */
@@ -211,7 +213,7 @@ export class CongeHistoryComponent extends CongeListBase implements OnInit {
   // ── Pays : les drapeaux cochés dans la navbar (vue « global » seulement) ───
   /**
    * `179,64` ; undefined = « Tous les pays » (tout le périmètre du rôle). La vue « équipe »
-   * n'en dépend pas : elle est bornée par la hiérarchie, pas par un pays.
+   * n'en dépend pas : elle est bornée par la hiérarchie et par le pays du manager (serveur).
    */
   readonly pays = injectHeaderPays();
   /** Pays des données affichées — ne recharger que sur un VRAI changement de drapeaux. */
