@@ -118,7 +118,7 @@ export const GUIDE_PAGES: GuidePageDef[] = [
     permissions: ['ADMIN_ROLES'], helpTab: 'admin', group: 'DOCS', query: { tab: 'contract-alerts' } },
   { guideKey: 'home', labelKey: 'NAV.ACCUEIL', icon: 'home', route: 'accueil', permissions: [] },
   { guideKey: 'profiles', labelKey: 'NAV.PROFILES', icon: 'account_circle', route: 'profiles', permissions: [...PROFILE_ACCESS.LIST] },
-  { guideKey: 'recruitment', labelKey: 'NAV.PIPELINE', icon: 'analytics', route: 'recrutement', permissions: ['VIEW_CANDIDATES', 'HR_ONBOARDING', 'EDIT_CANDIDATE'] },
+  { guideKey: 'recruitment', labelKey: 'NAV.PIPELINE', icon: 'analytics', route: 'recrutement', permissions: [...CANDIDATE_ACCESS.PIPELINE] },
   { guideKey: 'candidates', labelKey: 'NAV.CANDIDATES', icon: 'group_add', route: 'candidates', permissions: [...CANDIDATE_ACCESS.PAGE] },
   // Same order as the menu: « Provisioning IT » comes after « Candidats ».
   { guideKey: 'it-provisioning', labelKey: 'NAV.IT_PROVISIONING', icon: 'devices', route: 'it-provisioning', permissions: ['IT_PROVISIONING'] },

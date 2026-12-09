@@ -24,6 +24,7 @@ import { CandidateService } from './candidate.service';
 import { RejectModalComponent } from './reject-modal.component';
 import { RecrutementStateService } from './recrutement-state.service';
 import { UserStore } from '../../core/user.store';
+import { CANDIDATE_ACCESS } from './candidate-access';
 import { ConfirmService } from '../../core/confirm.service';
 import { statusBadge } from '../../shared/status-badge.utils';
 import {
@@ -264,6 +265,11 @@ export class CandidatesComponent implements OnInit {
     return this.visibleColumnDefs().some(d => d.key === key);
   }
 
+  /** KPI row + « Suivi recrutement » drawer: the Candidat column's codes (review RH-010). */
+  readonly canReadCandidates = computed(() => this.canRead('CANDIDATE'));
+  /** « Liste » view: what GET /api/hr/candidates accepts (review RH-010). */
+  readonly canList = computed(() => CANDIDATE_ACCESS.LIST_VIEW.some(p => this.userStore.hasPermission(p)));
+
   /** Each source mapped to cards, then narrowed by the search box. */
   readonly lifecycleColumns = computed<LifecycleColumn[]>(() => {
     const lang = this.translate.currentLang();
@@ -336,7 +342,7 @@ export class CandidatesComponent implements OnInit {
   private restoreState(): void {
     const s = this.pageState.restore();
     if (!s) return;
-    this.viewMode.set(s.viewMode);
+    this.viewMode.set(s.viewMode === 'list' && !this.canList() ? 'kanban' : s.viewMode);
     this.search.set(s.search);
     this.statusFilter.set(STATUS_CODES.includes(s.statusFilter as CandidateStatus) ? s.statusFilter : '');
     this.departmentFilter.set(s.departmentFilter);
@@ -419,6 +425,8 @@ export class CandidatesComponent implements OnInit {
 
   readonly viewOptions = computed<ToolbarToggleOption[]>(() => {
     this.translate.currentLang();
+    // No « Liste » for a code the list endpoint refuses (review RH-010): it stayed empty.
+    if (!this.canList()) return [];
     return [
       { id: 'kanban', icon: 'view_kanban', tooltip: this.translate.instant('CANDIDATES.PIPELINE_RH.VIEW_KANBAN') },
       { id: 'list',   icon: 'view_list',   tooltip: this.translate.instant('CANDIDATES.PIPELINE_RH.VIEW_LIST')   },
@@ -457,7 +465,10 @@ export class CandidatesComponent implements OnInit {
     if (this.viewMode() === 'list') this.loadCandidates();
 
     forkJoin({
-      stats:   this.svc.getDashboardStats(this.pays()).pipe(catchError(() => of(null))),
+      // KPIs only for the Candidat column's codes — the server refuses the others (RH-010).
+      stats:   this.canReadCandidates()
+        ? this.svc.getDashboardStats(this.pays()).pipe(catchError(() => of(null)))
+        : of(null),
       sources: this.fetchSources(),
     }).subscribe(({ stats, sources }) => {
       if (stats) this.dashStats.set(stats);
@@ -496,6 +507,8 @@ export class CandidatesComponent implements OnInit {
 
   /** The drawer's two feeds are independent — they must never hold up the board. */
   private loadExtras(): void {
+    // The drawer is the Candidat column's (review RH-010): nothing to fetch for the others.
+    if (!this.canReadCandidates()) { this.extrasLoading.set(false); return; }
     const seq = ++this.extrasSeq;
     const pays = this.pays();
     forkJoin({
@@ -543,6 +556,7 @@ export class CandidatesComponent implements OnInit {
   }
 
   private loadStats(): void {
+    if (!this.canReadCandidates()) return;
     this.svc.getDashboardStats(this.pays()).subscribe({ next: s => this.dashStats.set(s), error: () => {} });
   }
 

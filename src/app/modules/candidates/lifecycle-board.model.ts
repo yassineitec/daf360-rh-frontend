@@ -8,6 +8,7 @@ import { CdiConversion } from '../cdi-conversions/cdi-conversion.model';
 import { OffboardingWorkflowInstance, isTerminal } from '../offboarding/models/offboarding.model';
 import { STAGES, resolveStageStates, stageProgressOf } from '../offboarding/offboarding-display';
 import { employeeAvatar } from '../../shared/utils/avatar.utils';
+import { CANDIDATE_ACCESS } from './candidate-access';
 
 /**
  * « Pipeline RH » — the HR LIFECYCLE board, one column per process a person goes through:
@@ -65,7 +66,7 @@ function tone(token: string): { accent: string; badgeBg: string } {
 export const LIFECYCLE_COLUMNS: LifecycleColumnDef[] = [
   { key: 'CANDIDATE',   labelKey: 'CANDIDATES.LIFECYCLE.COL_CANDIDATE',   icon: 'person_search',
     ...tone('secondary'),
-    permissions: ['VIEW_CANDIDATES', 'EDIT_CANDIDATE', 'CREATE_CANDIDATE', 'HR_ONBOARDING'] },
+    permissions: [...CANDIDATE_ACCESS.PAGE] },   // review RH-010: same codes as the Candidats page
   { key: 'IT',          labelKey: 'CANDIDATES.LIFECYCLE.COL_IT',          icon: 'devices',
     ...tone('teal'),
     permissions: ['IT_PROVISIONING'] },

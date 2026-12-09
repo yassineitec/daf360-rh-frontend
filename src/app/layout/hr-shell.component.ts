@@ -60,7 +60,7 @@ const APP_NAV_DEFS: AppNavDef[] = [
     labelKey: 'NAV.PIPELINE',
     icon: 'analytics',
     route: 'recrutement',
-    permissions: ['VIEW_CANDIDATES', 'HR_ONBOARDING', 'EDIT_CANDIDATE'],
+    permissions: [...CANDIDATE_ACCESS.PIPELINE],   // review RH-010
   },
   // Lifecycle — ONE group for the screens of each step a person goes through, from
   // candidature to departure: candidatures, IT provisioning, onboarding, CDI conversions and

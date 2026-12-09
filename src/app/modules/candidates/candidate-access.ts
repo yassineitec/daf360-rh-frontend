@@ -21,6 +21,17 @@ export const CANDIDATE_ACCESS = {
   INTERVIEWS: ['RH_MANAGE_INTERVIEWS', 'RH_VALIDATE_INTERVIEW', 'RH_VIEW_INTERVIEW_REPORTS'],
   /** /rh/candidates/new — the creation wizard (RH-008): what POST /api/hr/candidates checks. */
   CREATE: ['CREATE_CANDIDATE'],
+  /**
+   * « Pipeline RH » /rh/recrutement, its menu entry and guide (RH-010): the union of the codes
+   * of its columns — Candidat (= PAGE), Provisioning IT, Onboarding, Passage en CDI, Offboarding.
+   */
+  PIPELINE: [
+    'VIEW_CANDIDATES', 'CREATE_CANDIDATE', 'RH_HIRE_CANDIDATE', 'HR_ONBOARDING', 'IT_PROVISIONING',
+    'RH_REQUEST_CDI_CONVERSION', 'RH_VALIDATE_CDI_CONVERSION', 'RH_ARBITRATE_CDI_CONVERSION',
+    'RH_MANAGE_LIFECYCLE', 'RH_VIEW_CONTRACTS', 'RH_MANAGE_OFFBOARDING',
+  ],
+  /** « Liste » view of Pipeline RH — what GET /api/hr/candidates accepts, minus ADMIN_ROLES (RH-010). */
+  LIST_VIEW: ['VIEW_CANDIDATES', 'HR_ONBOARDING', 'IT_PROVISIONING'],
   /** Offer card of the kanban: salaries + Envoyer / Accepter / Renégocier / Refuser (RH-004). */
   HIRE: ['RH_HIRE_CANDIDATE'],
 } as const satisfies Record<string, readonly string[]>;

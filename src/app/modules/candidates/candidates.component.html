@@ -3,7 +3,7 @@
      `space-y-*` between sections and no full-page spinner. `kpis="3"` matches
      the three funnel tiles, so the first-load skeleton doesn't draw a fourth
      that never resolves. No `icon` on the header — page titles carry none. -->
-<daf-page [loading]="firstLoad()" [kpis]="3">
+<daf-page [loading]="firstLoad()" [kpis]="canReadCandidates() ? 3 : 0">
 
   <daf-page-header
     [title]="'CANDIDATES.PIPELINE_RH.TITLE' | translate"
@@ -15,7 +15,9 @@
     </ng-container>
   </daf-page-header>
 
-  <!-- KPIs — one row at every width, never wraps -->
+  <!-- KPIs — one row at every width, never wraps. The Candidat column's codes only (review
+       RH-010): the server refuses the counts to the others. -->
+  @if (canReadCandidates()) {
   <section data-guide="kpis" class="grid grid-cols-3 gap-2 sm:gap-6">
     <daf-metric-card
       [label]="'CANDIDATES.PIPELINE_RH.KPI_ACTIVE' | translate"
@@ -33,6 +35,7 @@
       [value]="hiredMetricValue()"
       [options]="{ icon: 'how_to_reg', iconColor: 'text-teal', iconBg: 'bg-teal/10' }" />
   </section>
+  }
 
   <!-- Search + filters + view toggle: one lib toolbar, one card. The status
        dropdown lives inside the filter panel, not loose beside the search.
@@ -112,11 +115,13 @@
      `position: fixed`, and any ancestor carrying transform / filter /
      backdrop-filter — daf-card's glass variant, for one — would become its
      containing block and position it against the card instead of the viewport. -->
+@if (canReadCandidates()) {
 <rh-recruitment-insights-panel
   [activities]="recentActivities()"
   [objective]="currentObjective()"
   [progress]="objectiveProgress()"
   [loading]="extrasLoading()" />
+}
 
 <rh-page-guide storageKey="recruitment" [steps]="guideSteps" />
 

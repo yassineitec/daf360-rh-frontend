@@ -11,6 +11,8 @@ import { permissionGuard, provideDafAccess } from '@khalilrebhiitec/daf360';
 import { InlineTranslateLoader } from './core/inline-translate.loader';
 import { environment } from '../environments/environment';
 
+import { CANDIDATE_ACCESS } from './modules/candidates/candidate-access';
+
 import en from '@public/assets/i18n/en.json';
 import fr from '@public/assets/i18n/fr.json';
 import ar from '@public/assets/i18n/ar.json';
@@ -89,7 +91,7 @@ export const routes: Routes = [
       {
         path: 'recrutement',
         canActivate: [permissionGuard],
-        data: { permissions: ['VIEW_CANDIDATES', 'HR_ONBOARDING', 'EDIT_CANDIDATE'] },
+        data: { permissions: [...CANDIDATE_ACCESS.PIPELINE] },   // review RH-010
         loadChildren: () =>
           import('./modules/pipeline/pipeline.routes').then(m => m.pipelineRoutes),
       },
