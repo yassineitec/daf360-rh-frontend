@@ -98,6 +98,7 @@ import { StageTasksComponent } from './stage-tasks.component';
         <rh-stage-tasks
           [tasks]="tasks()"
           [canEdit]="canEdit()"
+          [editableTask]="taskEditable"
           (complete)="completeTask.emit($event)"
           (skip)="skipTask.emit($event)" />
 
@@ -126,7 +127,7 @@ import { StageTasksComponent } from './stage-tasks.component';
                       <span class="material-symbols-outlined text-[18px]">description</span>
                     </button>
                   }
-                  @if (canEdit()) {
+                  @if (canEdit() && canManageFile()) {
                     <!-- Generating is also the tick: the document and the checklist line are
                          the same fact, so there is one control, not two. -->
                     <button type="button"
@@ -185,6 +186,12 @@ export class StageHrDocsComponent {
   readonly interview = input<ExitInterview | null>(null);
   readonly tasks     = input<OffboardingTask[]>([]);
   readonly canEdit   = input(false);
+  /**
+   * RH_MANAGE_OFFBOARDING — the KIT group and the WORK_CERTIFICATE / INTERNAL_ANNOUNCEMENT tasks
+   * are RH-only on the server (OffboardingStagePermissions); RH_CONDUCT_EXIT_INTERVIEW opens the
+   * stage but does not generate the kit (RH-024).
+   */
+  readonly canManageFile = input(false);
   /** Item code currently being generated, so only that row spins. */
   readonly generating  = input<string | null>(null);
   readonly downloading = input(false);
@@ -199,6 +206,10 @@ export class StageHrDocsComponent {
 
   protected readonly shortDate = shortDate;
   protected readonly stamp     = stampDate;
+
+  /** Task → code, as the server: EXIT_INTERVIEW follows the stage, the other two need MANAGE. */
+  protected readonly taskEditable = (task: OffboardingTask): boolean =>
+    task.taskCode === 'EXIT_INTERVIEW' || this.canManageFile();
 
   protected readonly scheduled = computed(() => this.interview()?.status === 'SCHEDULED');
   protected readonly done      = computed(() => {

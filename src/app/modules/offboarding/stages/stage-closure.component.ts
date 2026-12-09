@@ -47,7 +47,7 @@ import { StageView, stampDate } from '../offboarding-display';
               }
             </ul>
           }
-          @if (canEdit()) {
+          @if (canEdit() && canValidate()) {
             <daf-button
               [options]="{
                 variant: 'teal', iconStart: 'check_circle',
@@ -66,6 +66,8 @@ export class StageClosureComponent {
   readonly wf         = input.required<OffboardingWorkflowInstance>();
   readonly blockers   = input<OffboardingTask[]>([]);
   readonly canEdit    = input(false);
+  /** RH_VALIDATE_OFFBOARDING — what POST …/validate checks; same rule as the header button (RH-024). */
+  readonly canValidate = input(false);
   readonly validating = input(false);
 
   readonly validate   = output<void>();

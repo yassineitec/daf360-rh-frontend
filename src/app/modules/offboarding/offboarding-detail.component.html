@@ -13,13 +13,15 @@
     [breadcrumbs]="breadcrumbs()"
     [breadcrumbLabel]="'OFFBOARDING.DETAIL.BREADCRUMB_ARIA' | translate">
     <ng-container pageActions>
+      <!-- Valider = RH_VALIDATE_OFFBOARDING, Annuler = RH_MANAGE_OFFBOARDING: each is what its
+           endpoint checks (review RH-024). -->
+      @if (!isTerminal() && canValidateFile() && canValidate()) {
+        <daf-button
+          [options]="{ variant: 'teal', iconStart: 'check_circle',
+                       label: ('OFFBOARDING.DETAIL.VALIDATE' | translate), loading: validating() }"
+          (onClick)="showValidateModal.set(true)" />
+      }
       @if (!isTerminal() && canManage()) {
-        @if (canValidate()) {
-          <daf-button
-            [options]="{ variant: 'teal', iconStart: 'check_circle',
-                         label: ('OFFBOARDING.DETAIL.VALIDATE' | translate), loading: validating() }"
-            (onClick)="showValidateModal.set(true)" />
-        }
         <daf-button
           [options]="{ variant: 'danger', iconStart: 'cancel',
                        label: ('OFFBOARDING.DETAIL.CANCEL' | translate), loading: cancelling() }"
@@ -312,6 +314,7 @@
             [interview]="interview()"
             [tasks]="tasksByStage()['HR_DOCS']"
             [canEdit]="canActOnStage('HR_DOCS')"
+            [canManageFile]="canManage()"
             [generating]="generatingKit()"
             [downloading]="downloadingKit()"
             (scheduleInterview)="openScheduleModal()"
@@ -365,6 +368,7 @@
             [wf]="w"
             [blockers]="blockers()"
             [canEdit]="canActOnStage('CLOSURE')"
+            [canValidate]="canValidateFile()"
             [validating]="validating()"
             (validate)="showValidateModal.set(true)" />
         } @else {

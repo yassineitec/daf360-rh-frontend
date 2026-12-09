@@ -17,26 +17,20 @@ import { HistoryEntry } from '../../shared/history/history.model';
 export class OffboardingService {
   private http      = inject(HttpClient);
   private base      = `${environment.hrApiUrl}/api/hr/offboarding`;
-  private profileBase = `${environment.hrApiUrl}/api/hr/profiles`;
 
   /**
-   * Uploads the resignation letter through the employee's OWN document set, with the
-   * existing `RESIGNATION` document type, rather than through a new offboarding upload
-   * endpoint. The letter belongs in the employee's file either way, and this reuses the
-   * storage, the size/type validation and the verification workflow already there.
+   * Uploads the file's own piece — the declaration's justification (stage 1) or the signed
+   * PV de passation (stage 3). The server files it in the employee's documents and points
+   * the file at it; returns the updated file.
    *
-   * Caveat: that endpoint is guarded by HR_CREATE_PROFILE | HR_UPDATE_PROFILE |
-   * HR_ADMIN_ROLES, which is a different set from RH_MANAGE_OFFBOARDING. A user who can
-   * fill the declaration but holds none of those gets a 403 here — so the caller treats
-   * the upload as independently failable and still saves the rest of the declaration.
+   * Permissions review RH-024: both went through the profile documents API, guarded by
+   * profile-editing codes the stage owners do not hold (403). Now the stage's own rule:
+   * justification = RH_MANAGE_OFFBOARDING, PV = the handover rule (stage 3).
    */
-  uploadJustification(profileId: number, file: File): Observable<{ fileUrl: string; fileName: string }> {
+  uploadInstanceDocument(id: number, kind: 'justification' | 'minutes', file: File): Observable<OffboardingWorkflowInstance> {
     const form = new FormData();
     form.append('file', file);
-    form.append('documentType', 'RESIGNATION');
-    return this.http.post<{ fileUrl: string; fileName: string }>(
-      `${this.profileBase}/${profileId}/documents`, form,
-    );
+    return this.http.post<OffboardingWorkflowInstance>(`${this.base}/${id}/documents/${kind}`, form);
   }
 
   // ── Workflows ─────────────────────────────────────────────────────────────
