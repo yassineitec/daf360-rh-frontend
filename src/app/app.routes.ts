@@ -109,13 +109,9 @@ export const routes: Routes = [
         loadChildren: () =>
           import('./modules/onboarding/onboarding.routes').then(m => m.ONBOARDING_ROUTES),
       },
-      {
-        path: 'leave',
-        canActivate: [permissionGuard],
-        data: { permissions: ['GET_LEAVES', 'ADD_LEAVE', 'RESPONSE_LEAVE'] },
-        loadChildren: () =>
-          import('./modules/leave/leave.routes').then(m => m.LEAVE_ROUTES),
-      },
+      // The old empty « Gestion des congés » page is gone (review RH-047); its URL lands on the
+      // congés inbox, whose own guards (/rh/conges) apply.
+      { path: 'leave', redirectTo: 'conges/inbox', pathMatch: 'full' },
       {
         // `RH_MANAGE_OFFBOARDING` is what `OffboardingController` actually enforces
         // on every endpoint; `RH_MANAGE_LIFECYCLE` stays accepted so nobody who
