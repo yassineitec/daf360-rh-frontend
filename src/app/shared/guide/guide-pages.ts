@@ -68,8 +68,6 @@ export const GUIDE_PAGES: GuidePageDef[] = [
     helpTab: 'conges-inbox' },
   { guideKey: 'conges-global', labelKey: 'NAV.CONGES_GLOBAL', icon: 'public', route: 'conges/global', permissions: ['GET_GLOBAL_LEAVES'],
     helpTab: 'conges-inbox' },
-  { guideKey: 'requests-inbox', labelKey: 'GUIDE.PAGES.REQ_INBOX', icon: 'move_to_inbox', route: 'requests/inbox', permissions: ['HR_UPDATE_PROFILE', 'HR_ADMIN_ROLES'],
-    helpTab: 'requests' },
   { guideKey: 'request-detail', labelKey: 'GUIDE.PAGES.REQUEST_DETAIL', icon: 'description', route: 'requests', permissions: [...REQUESTS_ACCESS.HR_REQUESTS],
     helpTab: 'requests', pattern: /(^|\/)requests\/\d+$/ },
   // A hiring request before the history, whose route would also match it.

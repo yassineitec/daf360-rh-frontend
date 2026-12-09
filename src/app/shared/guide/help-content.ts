@@ -571,7 +571,7 @@ export const HELP_CONTENT: Record<string, HelpPageContent> = {
     ],
     videos: [],
   },
-  // /rh/admin, /rh/candidates/list, /rh/profiles/user/:userId, /rh/onboarding/success, /rh/requests/inbox.
+  // /rh/admin, /rh/candidates/list, /rh/profiles/user/:userId, /rh/onboarding/success.
   'admin': {
     faq: [
       { id: 'admin-access', questionKey: 'GUIDE.CENTER.FAQ.ADMIN.ACCESS.Q', answerKey: 'GUIDE.CENTER.FAQ.ADMIN.ACCESS.A' },
@@ -940,16 +940,7 @@ export const HELP_CONTENT: Record<string, HelpPageContent> = {
     ],
     videos: [],
   },
-  'requests-inbox': {
-    faq: [
-      { id: 'requests-inbox-what', questionKey: 'GUIDE.CENTER.FAQ.REQ_INBOX.WHAT.Q', answerKey: 'GUIDE.CENTER.FAQ.REQ_INBOX.WHAT.A' },
-    ],
-    docs: [
-      { titleKey: 'REQ_INBOX_GUIDE.FILTERS.TITLE', textKey: 'REQ_INBOX_GUIDE.FILTERS.TEXT' },
-      { titleKey: 'REQ_INBOX_GUIDE.TABLE.TITLE', textKey: 'REQ_INBOX_GUIDE.TABLE.TEXT' },
-    ],
-    videos: [],
-  },
+  // 'requests-inbox' removed with the page (review RH-018: /rh/requests/inbox → /rh/requests).
 };
 
 /**
