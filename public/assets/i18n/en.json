@@ -4694,7 +4694,7 @@
     },
     "CARD": {
       "TITLE": "What next?",
-      "TEXT": "« View employee profile » opens their HR profile, to complete documents, contracts and equipment. « Back to list » returns to Onboarding."
+      "TEXT": "« View employee profile » opens their HR profile, to complete documents, contracts and equipment — the button only shows if you can open employee files. « Back to list » returns to Onboarding."
     },
     "END": {
       "TITLE": "You're all set!",

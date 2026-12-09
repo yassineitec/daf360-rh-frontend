@@ -1,8 +1,10 @@
-import { Component, OnInit, signal, inject } from '@angular/core';
+import { Component, OnInit, computed, signal, inject } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import { PageGuideComponent } from '../../shared/guide/page-guide.component';
 import { GuideStep } from '../../shared/guide/page-guide.types';
+import { UserStore } from '../../core/user.store';
+import { PROFILE_ACCESS } from '../profiles/profile-access';
 
 /** Steps of the page guide, started from « Aide & guides »; `target` = a `data-guide` anchor. */
 const GUIDE_STEPS: GuideStep[] = [
@@ -23,6 +25,14 @@ export class OnboardingSuccessComponent implements OnInit {
 
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly userStore = inject(UserStore);
+
+  /**
+   * Review RH-016: « Voir le profil » leads to /rh/profiles/:id, guarded by PROFILE_ACCESS.DETAIL —
+   * HR_ONBOARDING alone is not in it, so the button only shows to a holder of one of those codes.
+   */
+  readonly canOpenProfile = computed(() =>
+    PROFILE_ACCESS.DETAIL.some(p => this.userStore.hasPermission(p)));
 
   profileId  = signal(0);
   userId     = signal(0);

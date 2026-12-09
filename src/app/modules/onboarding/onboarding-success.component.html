@@ -20,7 +20,9 @@
     </p>
 
     <div class="success-actions">
-      <button class="btn-profile" type="button" (click)="goToProfile()">{{ 'ONBOARDING.SUCCESS.VIEW_PROFILE' | translate }}</button>
+      @if (canOpenProfile()) {
+        <button class="btn-profile" type="button" (click)="goToProfile()">{{ 'ONBOARDING.SUCCESS.VIEW_PROFILE' | translate }}</button>
+      }
       <button class="btn-list"    type="button" (click)="goToList()">{{ 'ONBOARDING.SUCCESS.BACK_TO_LIST' | translate }}</button>
     </div>
 
