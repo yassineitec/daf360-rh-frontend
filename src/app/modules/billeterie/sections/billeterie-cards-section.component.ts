@@ -5,6 +5,7 @@ import {
 import { TranslateService } from '@ngx-translate/core';
 
 import { Mission } from '../../missions/mission.model';
+import { isOwnMission } from '../billeterie-access';
 import {
   cardBadgeBg, cardStatus, daysUntil, destination, formatAmount, initialsOf, isLate,
   localeDate, localeOf,
@@ -62,6 +63,8 @@ export class BilleterieCardsSectionComponent {
   readonly loading       = input(false);
   readonly emptyMessage  = input('');
   readonly skeletonCount = input(6);
+  /** The signed-in user's id — four eyes on Renseigner / Valider (review RH-029). */
+  readonly selfId        = input<number | null>(null);
 
   readonly act = output<{ mission: Mission; action: BilleterieAction }>();
 
@@ -122,9 +125,13 @@ export class BilleterieCardsSectionComponent {
   private actionsFor(m: Mission, t: (k: string) => string): EntityCardAction[] {
     const actions: EntityCardAction[] = [
       { id: 'view',  icon: 'visibility',  tooltip: t('MISSIONS.LIST.VIEW') },
-      { id: 'price', icon: 'receipt_long', tooltip: t('BILLETERIE.PRICE') },
     ];
-    if (m.expenses) {
+    // Four eyes (RH-029): no pricing / validating of a mission the caller travels on or planned.
+    const own = isOwnMission(m, this.selfId());
+    if (!own) {
+      actions.push({ id: 'price', icon: 'receipt_long', tooltip: t('BILLETERIE.PRICE') });
+    }
+    if (m.expenses && !own) {
       actions.push({ id: 'validate', icon: 'check_circle', tooltip: t('BILLETERIE.VALIDATE') });
     }
     actions.push({ id: 'reject', icon: 'block', tooltip: t('BILLETERIE.REJECT'), variant: 'danger' });
