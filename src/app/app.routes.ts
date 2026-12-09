@@ -12,6 +12,7 @@ import { InlineTranslateLoader } from './core/inline-translate.loader';
 import { environment } from '../environments/environment';
 
 import { CANDIDATE_ACCESS } from './modules/candidates/candidate-access';
+import { REQUESTS_ACCESS } from './modules/requests/requests-access';
 
 import en from '@public/assets/i18n/en.json';
 import fr from '@public/assets/i18n/fr.json';
@@ -160,7 +161,7 @@ export const routes: Routes = [
       {
         path: 'requests',
         canActivate: [permissionGuard],
-        data: { permissions: ['HR_UPDATE_PROFILE', 'HR_ADMIN_ROLES'] },
+        data: { permissions: [...REQUESTS_ACCESS.PAGE] },   // review RH-017
         loadChildren: () =>
           import('./modules/requests/requests.routes').then(m => m.REQUESTS_ROUTES),
       },

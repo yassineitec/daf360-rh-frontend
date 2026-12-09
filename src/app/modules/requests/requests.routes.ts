@@ -1,4 +1,6 @@
 import { Routes } from '@angular/router';
+import { permissionGuard } from '@khalilrebhiitec/daf360';
+import { REQUESTS_ACCESS } from './requests-access';
 
 export const REQUESTS_ROUTES: Routes = [
   {
@@ -14,6 +16,10 @@ export const REQUESTS_ROUTES: Routes = [
   },
   {
     path: ':id',
+    // Review RH-017 / RH-019: the module is open to a recruitment approver alone; an HR
+    // request page is HR_UPDATE_PROFILE (what GET /api/hr/requests/{id} accepts besides the requester).
+    canActivate: [permissionGuard],
+    data: { permissions: [...REQUESTS_ACCESS.HR_REQUESTS] },
     loadComponent: () =>
       import('./request-detail.component').then(m => m.RequestDetailComponent),
   },

@@ -1,5 +1,6 @@
 import { PROFILE_ACCESS } from '../../modules/profiles/profile-access';
 import { CANDIDATE_ACCESS } from '../../modules/candidates/candidate-access';
+import { REQUESTS_ACCESS } from '../../modules/requests/requests-access';
 
 /**
  * A page that has a guide, as listed by the « Centre d'aide » (/rh/aide).
@@ -69,7 +70,7 @@ export const GUIDE_PAGES: GuidePageDef[] = [
     helpTab: 'conges-inbox' },
   { guideKey: 'requests-inbox', labelKey: 'GUIDE.PAGES.REQ_INBOX', icon: 'move_to_inbox', route: 'requests/inbox', permissions: ['HR_UPDATE_PROFILE', 'HR_ADMIN_ROLES'],
     helpTab: 'requests' },
-  { guideKey: 'request-detail', labelKey: 'GUIDE.PAGES.REQUEST_DETAIL', icon: 'description', route: 'requests', permissions: ['HR_UPDATE_PROFILE', 'HR_ADMIN_ROLES'],
+  { guideKey: 'request-detail', labelKey: 'GUIDE.PAGES.REQUEST_DETAIL', icon: 'description', route: 'requests', permissions: [...REQUESTS_ACCESS.HR_REQUESTS],
     helpTab: 'requests', pattern: /(^|\/)requests\/\d+$/ },
   // A hiring request before the history, whose route would also match it.
   { guideKey: 'recruitment-demand', labelKey: 'GUIDE.PAGES.DEMAND_DETAIL', icon: 'work', route: 'requests-history',
@@ -130,7 +131,7 @@ export const GUIDE_PAGES: GuidePageDef[] = [
   { guideKey: 'missions', labelKey: 'NAV.MISSIONS', icon: 'flight_takeoff', route: 'missions', permissions: ['RH_CREATE_MISSION'] },
   { guideKey: 'billeterie', labelKey: 'NAV.BILLETERIE', icon: 'confirmation_number', route: 'billeterie', permissions: ['RH_MANAGE_MISSION_BILLETERIE'] },
   { guideKey: 'conges-inbox', labelKey: 'NAV.CONGES', icon: 'beach_access', route: 'conges/inbox', permissions: ['GET_LEAVES', 'RESPONSE_LEAVE'] },
-  { guideKey: 'requests', labelKey: 'NAV.REQUESTS', icon: 'inbox', route: 'requests', permissions: ['HR_UPDATE_PROFILE', 'HR_ADMIN_ROLES'] },
+  { guideKey: 'requests', labelKey: 'NAV.REQUESTS', icon: 'inbox', route: 'requests', permissions: [...REQUESTS_ACCESS.PAGE] },
   { guideKey: 'admin', labelKey: 'NAV.ADMIN', icon: 'admin_panel_settings', route: 'admin',
     permissions: ['ADMIN_ROLES', 'HR_ADMIN_ROLES', 'GET_ROLES', 'ADMIN_LISTS', 'ADMIN_REGIMES', 'ADMIN_BREAKS', 'ADMIN_NOTIFICATIONS', 'CREATE_ABSENCE_TYPE'] },
 ];

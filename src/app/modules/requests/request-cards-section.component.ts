@@ -22,6 +22,8 @@ export interface RequestCardItem {
   slaVariant: 'success' | 'warning' | 'danger' | 'neutral';
   submissionDate: string;
   cancelDisabledReason: string | null;
+  /** The caller's own request: no « Approuver » on it (four-eyes, review RH-017). */
+  isOwn?: boolean;
   source: EmployeeRequest;
 }
 
@@ -106,7 +108,7 @@ export class RequestCardsSectionComponent {
     return this.items().map((item) => {
       const s = item.source.status;
       const actions: EntityCardAction[] = [];
-      if (this.canApprove() && item.isActive) {
+      if (this.canApprove() && item.isActive && !item.isOwn) {
         actions.push({ id: 'approve', icon: 'check_circle', tooltip: t('REQUESTS.DETAIL.APPROVE_BTN'), iconColor: 'text-success' });
       }
       if (!this.history() && !item.cancelDisabledReason) {
