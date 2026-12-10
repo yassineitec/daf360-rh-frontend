@@ -5,6 +5,7 @@ import { tap } from 'rxjs/operators';
 import { environment } from '../../../../environments/environment';
 import {
   RoleListItem,
+  RoleOption,
   RoleUserItem,
   PaysOption,
   PermissionGroup,
@@ -22,6 +23,15 @@ export class RoleManagementService {
 
   getRoles(): Observable<RoleListItem[]> {
     return this.http.get<RoleListItem[]>(`${this.base}/roles`);
+  }
+
+  /**
+   * GET /roles/options — id, names and user count only: the role PICKERS of other admin
+   * screens (régimes, offboarding validator, leave types, new account). Readable by their own
+   * codes; the full list above needs a role-administration code (review RH-050).
+   */
+  getRoleOptions(): Observable<RoleOption[]> {
+    return this.http.get<RoleOption[]>(`${this.base}/roles/options`);
   }
 
   updateAllPermissions(roleId: number, codes: string[]): Observable<void> {

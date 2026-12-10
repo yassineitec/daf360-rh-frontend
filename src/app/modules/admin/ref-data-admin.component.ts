@@ -69,7 +69,8 @@ const TABS: TabConfig[] = [
   { key: 'departments',   label: 'ADMIN.data.refData.TAB_DEPARTMENTS',   hasPays: true,  endpoint: 'departments'   },
   { key: 'banks',         label: 'ADMIN.data.refData.TAB_BANKS',         hasPays: true,  endpoint: 'banks'         },
   { key: 'nationalities', label: 'ADMIN.data.refData.TAB_NATIONALITIES', hasPays: false, endpoint: 'nationalities' },
-  { key: 'type-contrat',    label: 'ADMIN.data.refData.TAB_TYPE_CONTRAT', hasPays: false, endpoint: 'type-contrat'   },
+  // « Types de contrat » hidden (review RH-050): it duplicated Listes configurables › Type de
+  // contrat, the only source since V141. The tab code stays (TABS no longer lists it).
   { key: 'it-asset-types',  label: 'ADMIN.data.refData.TAB_IT_ASSETS',    hasPays: false, endpoint: 'it-asset-types' },
 ];
 

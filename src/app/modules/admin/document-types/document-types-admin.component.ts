@@ -50,7 +50,7 @@ const DOC_TYPE_SORT: Record<string, (t: DocumentTypeRow) => string | number | nu
  * catalogue (its « Documents requis » checklist and its « Chemins » type dropdown).
  *
  * The API still lives on rh-service's SharePointAdminController (/api/hr/sharepoint/document-types),
- * gated by ADMIN_SHAREPOINT / ADMIN_ROLES / HR_ADMIN_ROLES.
+ * gated by ADMIN_SHAREPOINT alone (review RH-050).
  */
 @Component({
   selector: 'app-document-types-admin',

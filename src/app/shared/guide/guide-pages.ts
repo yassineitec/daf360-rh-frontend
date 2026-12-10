@@ -3,6 +3,7 @@ import { CANDIDATE_ACCESS } from '../../modules/candidates/candidate-access';
 import { OFFBOARDING_ACCESS } from '../../modules/offboarding/offboarding-access';
 import { CDI_CONVERSION_ACCESS } from '../../modules/cdi-conversions/cdi-conversion-access';
 import { REQUESTS_ACCESS } from '../../modules/requests/requests-access';
+import { ADMIN_ACCESS, ADMIN_TAB_ACCESS } from '../../modules/admin/admin-access';
 
 /**
  * A page that has a guide, as listed by the « Centre d'aide » (/rh/aide).
@@ -86,41 +87,41 @@ export const GUIDE_PAGES: GuidePageDef[] = [
     helpTab: 'missions' },
   // An /rh/admin card, before 'admin' whose route also matches it.
   { guideKey: 'admin-roles', labelKey: 'ADMIN.shell.tabs.roles', icon: 'admin_panel_settings', route: 'admin',
-    permissions: ['GET_ROLES'], helpTab: 'admin', group: 'ACCESS', query: { tab: 'roles' } },
+    permissions: [...ADMIN_TAB_ACCESS['roles']], helpTab: 'admin', group: 'ACCESS', query: { tab: 'roles' } },
   { guideKey: 'admin-users', labelKey: 'ADMIN.shell.tabs.users', icon: 'person', route: 'admin',
-    permissions: ['GET_USERS'], helpTab: 'admin', group: 'ACCESS', query: { tab: 'users' } },
+    permissions: [...ADMIN_TAB_ACCESS['users']], helpTab: 'admin', group: 'ACCESS', query: { tab: 'users' } },
   { guideKey: 'admin-parameters', labelKey: 'ADMIN.shell.tabs.parameters', icon: 'tune', route: 'admin',
-    permissions: ['GET_PAYS'], helpTab: 'admin', group: 'DOCS', query: { tab: 'parameters' } },
+    permissions: [...ADMIN_TAB_ACCESS['parameters']], helpTab: 'admin', group: 'DOCS', query: { tab: 'parameters' } },
   { guideKey: 'admin-holidays', labelKey: 'ADMIN.shell.tabs.holidays', icon: 'event', route: 'admin',
-    permissions: ['GET_HOLIDAYS'], helpTab: 'admin', group: 'TIME', query: { tab: 'holidays' } },
+    permissions: [...ADMIN_TAB_ACCESS['holidays']], helpTab: 'admin', group: 'TIME', query: { tab: 'holidays' } },
   { guideKey: 'admin-absence-types', labelKey: 'ADMIN.shell.tabs.absenceTypes', icon: 'beach_access', route: 'admin',
-    permissions: ['CREATE_ABSENCE_TYPE'], helpTab: 'admin', group: 'TIME', query: { tab: 'absence-types' } },
+    permissions: [...ADMIN_TAB_ACCESS['absence-types']], helpTab: 'admin', group: 'TIME', query: { tab: 'absence-types' } },
   { guideKey: 'admin-pays-calendar', labelKey: 'ADMIN.shell.tabs.paysCalendar', icon: 'calendar_month', route: 'admin',
-    permissions: ['ADMIN_REGIMES'], helpTab: 'admin', group: 'TIME', query: { tab: 'pays-calendar' } },
+    permissions: [...ADMIN_TAB_ACCESS['pays-calendar']], helpTab: 'admin', group: 'TIME', query: { tab: 'pays-calendar' } },
   { guideKey: 'admin-request-types', labelKey: 'ADMIN.shell.tabs.requestTypes', icon: 'description', route: 'admin',
-    permissions: ['GET_ROLES'], helpTab: 'admin', group: 'REQUESTS', query: { tab: 'request-types' } },
+    permissions: [...ADMIN_TAB_ACCESS['request-types']], helpTab: 'admin', group: 'REQUESTS', query: { tab: 'request-types' } },
   { guideKey: 'admin-regimes', labelKey: 'ADMIN.shell.tabs.regimes', icon: 'schedule', route: 'admin',
-    permissions: ['GET_ROLES'], helpTab: 'admin', group: 'TIME', query: { tab: 'regimes' } },
+    permissions: [...ADMIN_TAB_ACCESS['regimes']], helpTab: 'admin', group: 'TIME', query: { tab: 'regimes' } },
   { guideKey: 'admin-breaks', labelKey: 'ADMIN.shell.tabs.breaks', icon: 'free_breakfast', route: 'admin',
-    permissions: ['ADMIN_BREAKS'], helpTab: 'admin', group: 'TIME', query: { tab: 'breaks' } },
+    permissions: [...ADMIN_TAB_ACCESS['breaks']], helpTab: 'admin', group: 'TIME', query: { tab: 'breaks' } },
   { guideKey: 'admin-overtime', labelKey: 'ADMIN.shell.tabs.overtime', icon: 'more_time', route: 'admin',
-    permissions: ['GET_PAYS'], helpTab: 'admin', group: 'TIME', query: { tab: 'overtime' } },
+    permissions: [...ADMIN_TAB_ACCESS['overtime']], helpTab: 'admin', group: 'TIME', query: { tab: 'overtime' } },
   { guideKey: 'admin-lists', labelKey: 'ADMIN.shell.tabs.lists', icon: 'list_alt', route: 'admin',
-    permissions: ['ADMIN_LISTS'], helpTab: 'admin', group: 'REQUESTS', query: { tab: 'lists' } },
+    permissions: [...ADMIN_TAB_ACCESS['lists']], helpTab: 'admin', group: 'REQUESTS', query: { tab: 'lists' } },
   { guideKey: 'admin-ref-data', labelKey: 'ADMIN.shell.tabs.refData', icon: 'storage', route: 'admin',
-    permissions: ['ADMIN_LISTS'], helpTab: 'admin', group: 'REQUESTS', query: { tab: 'ref-data' } },
+    permissions: [...ADMIN_TAB_ACCESS['ref-data']], helpTab: 'admin', group: 'REQUESTS', query: { tab: 'ref-data' } },
   { guideKey: 'admin-notifications', labelKey: 'ADMIN.shell.tabs.notifications', icon: 'notifications', route: 'admin',
-    permissions: ['ADMIN_NOTIFICATIONS'], helpTab: 'admin', group: 'DOCS', query: { tab: 'notifications' } },
+    permissions: [...ADMIN_TAB_ACCESS['notifications']], helpTab: 'admin', group: 'DOCS', query: { tab: 'notifications' } },
   { guideKey: 'admin-interview-types', labelKey: 'ADMIN.shell.tabs.interviewTypes', icon: 'forum', route: 'admin',
-    permissions: ['RH_ADMIN_INTERVIEW_TYPES'], helpTab: 'admin', group: 'REQUESTS', query: { tab: 'interview-types' } },
+    permissions: [...ADMIN_TAB_ACCESS['interview-types']], helpTab: 'admin', group: 'REQUESTS', query: { tab: 'interview-types' } },
   { guideKey: 'admin-offboarding-catalog', labelKey: 'ADMIN.shell.tabs.offboardingCatalog', icon: 'logout', route: 'admin',
-    permissions: ['RH_MANAGE_OFFBOARDING'], helpTab: 'admin', group: 'DOCS', query: { tab: 'offboarding-catalog' } },
+    permissions: [...ADMIN_TAB_ACCESS['offboarding-catalog']], helpTab: 'admin', group: 'DOCS', query: { tab: 'offboarding-catalog' } },
   { guideKey: 'admin-document-templates', labelKey: 'ADMIN.shell.tabs.documentTemplates', icon: 'article', route: 'admin',
-    permissions: ['HR_ADMIN_ROLES'], helpTab: 'admin', group: 'DOCS', query: { tab: 'document-templates' } },
+    permissions: [...ADMIN_TAB_ACCESS['document-templates']], helpTab: 'admin', group: 'DOCS', query: { tab: 'document-templates' } },
   { guideKey: 'admin-sharepoint', labelKey: 'ADMIN.shell.tabs.sharepoint', icon: 'folder_shared', route: 'admin',
-    permissions: ['ADMIN_SHAREPOINT'], helpTab: 'admin', group: 'DOCS', query: { tab: 'sharepoint' } },
+    permissions: [...ADMIN_TAB_ACCESS['sharepoint']], helpTab: 'admin', group: 'DOCS', query: { tab: 'sharepoint' } },
   { guideKey: 'admin-contract-alerts', labelKey: 'ADMIN.shell.tabs.contractAlerts', icon: 'event_upcoming', route: 'admin',
-    permissions: ['ADMIN_ROLES'], helpTab: 'admin', group: 'DOCS', query: { tab: 'contract-alerts' } },
+    permissions: [...ADMIN_TAB_ACCESS['contract-alerts']], helpTab: 'admin', group: 'DOCS', query: { tab: 'contract-alerts' } },
   { guideKey: 'home', labelKey: 'NAV.ACCUEIL', icon: 'home', route: 'accueil', permissions: [] },
   { guideKey: 'profiles', labelKey: 'NAV.PROFILES', icon: 'account_circle', route: 'profiles', permissions: [...PROFILE_ACCESS.LIST] },
   { guideKey: 'recruitment', labelKey: 'NAV.PIPELINE', icon: 'analytics', route: 'recrutement', permissions: [...CANDIDATE_ACCESS.PIPELINE] },
@@ -138,8 +139,7 @@ export const GUIDE_PAGES: GuidePageDef[] = [
   { guideKey: 'requests', labelKey: 'NAV.REQUESTS', icon: 'inbox', route: 'requests', permissions: [...REQUESTS_ACCESS.PAGE] },
   // Same list as the /rh/admin route (app.routes.ts), « Journal d'audit » codes included (RH-031).
   { guideKey: 'admin', labelKey: 'NAV.ADMIN', icon: 'admin_panel_settings', route: 'admin',
-    permissions: ['ADMIN_ROLES', 'HR_ADMIN_ROLES', 'GET_ROLES', 'ADMIN_LISTS', 'ADMIN_REGIMES', 'ADMIN_BREAKS', 'ADMIN_NOTIFICATIONS', 'CREATE_ABSENCE_TYPE',
-                  'HR_CREATE_PROFILE', 'HR_UPDATE_PROFILE'] },
+    permissions: [...ADMIN_ACCESS] },
 ];
 
 /** Help-center tab of a guide. */

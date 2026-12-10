@@ -10,7 +10,7 @@ import {
 import { RegimeService } from '../regime.service';
 import { WorkingTimeRegime, RegimeRoleAssignmentResponse, AssignRegimeToRoleRequest, RoleRow } from '../regime.model';
 import { RoleManagementService } from '../../roles/role-management.service';
-import { RoleListItem } from '../../roles/role.model';
+import { RoleOption } from '../../roles/role.model';
 import { TableSort, searchRows, sortByColumn, toTableSort } from '../../../../shared/table-sort.utils';
 
 /** What each column sorts on. A role with no assignment has no regime / dates → sorts last.
@@ -52,7 +52,7 @@ export class RegimeRoleAssignmentComponent implements OnChanges {
   // ── State ──────────────────────────────────────────────────────────────────
   regimes        = signal<WorkingTimeRegime[]>([]);
   assignments    = signal<RegimeRoleAssignmentResponse[]>([]);
-  allRoles       = signal<RoleListItem[]>([]);
+  allRoles       = signal<RoleOption[]>([]);
   loading        = signal(true);
   isAssigning    = signal(false);
   selectedRow    = signal<RoleRow | null>(null);
@@ -303,7 +303,9 @@ export class RegimeRoleAssignmentComponent implements OnChanges {
 
     this.svc.getRegimes(this.paysId()).subscribe({ next: rs => { this.regimes.set(rs); done(); }, error: done });
     this.svc.getRoleAssignments(this.paysId()).subscribe({ next: as => { this.assignments.set(as); done(); }, error: done });
-    this.roleSvc.getRoles().subscribe({ next: rs => { this.allRoles.set(rs); done(); }, error: done });
+    // Light list (review RH-050): the full /roles needs a role-administration code, so an
+    // ADMIN_REGIMES holder saw a table without roles.
+    this.roleSvc.getRoleOptions().subscribe({ next: rs => { this.allRoles.set(rs); done(); }, error: done });
   }
 
   openAssignModal(row: RoleRow): void {

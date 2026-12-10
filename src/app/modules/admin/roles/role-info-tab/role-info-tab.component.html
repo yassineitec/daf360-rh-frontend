@@ -9,13 +9,13 @@
 
   <!-- Nom du role -->
   <daf-form-field
-    [options]="{ label: ('ADMIN.roles.info.NAME_LABEL' | translate), placeholder: ('ADMIN.roles.info.NAME_PLACEHOLDER' | translate), fullWidth: true }"
+    [options]="{ label: ('ADMIN.roles.info.NAME_LABEL' | translate), placeholder: ('ADMIN.roles.info.NAME_PLACEHOLDER' | translate), fullWidth: true, readonly: !canManage() }"
     [value]="frenchName()"
     (valueChange)="frenchName.set($any($event) ?? '')" />
 
   <!-- Nom anglais (optionnel) -->
   <daf-form-field
-    [options]="{ label: ('ADMIN.roles.info.NAME_EN_LABEL' | translate), placeholder: ('ADMIN.roles.info.NAME_EN_PLACEHOLDER' | translate), hint: ('ADMIN.roles.info.NAME_EN_HINT' | translate), fullWidth: true }"
+    [options]="{ label: ('ADMIN.roles.info.NAME_EN_LABEL' | translate), placeholder: ('ADMIN.roles.info.NAME_EN_PLACEHOLDER' | translate), hint: ('ADMIN.roles.info.NAME_EN_HINT' | translate), fullWidth: true, readonly: !canManage() }"
     [value]="englishName()"
     (valueChange)="englishName.set($any($event) ?? '')" />
 
@@ -23,14 +23,14 @@
   <daf-select
     [selected]="parentRoleSelected()"
     [options]="parentRoleOptions()"
-    [config]="{ label: ('ADMIN.roles.info.PARENT_LABEL' | translate), placeholder: ('ADMIN.roles.info.PARENT_PLACEHOLDER' | translate), fullWidth: true }"
+    [config]="{ label: ('ADMIN.roles.info.PARENT_LABEL' | translate), placeholder: ('ADMIN.roles.info.PARENT_PLACEHOLDER' | translate), fullWidth: true, disabled: !canManage() }"
     (selectedChange)="onParentRoleChange($event)" />
 
   <!-- Perimetre pays -->
   <daf-select
     [selected]="scopeModeSelected()"
     [options]="scopeModeOptions()"
-    [config]="{ label: ('ADMIN.roles.info.SCOPE_MODE_LABEL' | translate), hint: scopeModeHint(), fullWidth: true }"
+    [config]="{ label: ('ADMIN.roles.info.SCOPE_MODE_LABEL' | translate), hint: scopeModeHint(), fullWidth: true, disabled: !canManage() }"
     (selectedChange)="onScopeModeChange($event)" />
 
   @if (showCountryPicker()) {
@@ -43,7 +43,8 @@
         hint: ('ADMIN.roles.info.SCOPE_COUNTRIES_HINT' | translate),
         multiple: true,
         searchable: true,
-        fullWidth: true
+        fullWidth: true,
+        disabled: !canManage()
       }"
       (selectedChange)="onPaysScopeChange($event)" />
   }
@@ -53,12 +54,14 @@
     {{ 'ADMIN.roles.info.USER_COUNT' | translate:{ count: role().userCount } }}
   </div>
 
-  <!-- Bouton sauvegarder -->
+  <!-- Bouton sauvegarder — ADMIN_ROLES | HR_ADMIN_ROLES (RH-050) -->
+  @if (canManage()) {
   <daf-button
     [label]="saving() ? ('ADMIN.roles.info.SAVING' | translate) : ('ADMIN.roles.info.SAVE' | translate)"
     variant="teal"
     [options]="{ disabled: saving(), loading: saving() }"
     (onClick)="save()" />
+  }
 
   <!-- Renommage d'un role deja attribue : le backend exige forceRename -->
   @if (renameConflict()) {
@@ -81,7 +84,8 @@
     </div>
   }
 
-  <!-- Zone de suppression -->
+  <!-- Zone de suppression — ADMIN_ROLES | HR_ADMIN_ROLES (RH-050) -->
+  @if (canManage()) {
   <div class="rit-delete-zone">
     <daf-button
       [label]="'ADMIN.roles.info.DELETE' | translate"
@@ -115,5 +119,6 @@
       </div>
     }
   </div>
+  }
 
 </div>

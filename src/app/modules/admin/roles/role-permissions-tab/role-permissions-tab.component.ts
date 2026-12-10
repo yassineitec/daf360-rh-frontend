@@ -5,6 +5,8 @@ import { RoleManagementService } from '../role-management.service';
 import { PermissionCodeItem, PermissionGroup, RoleListItem } from '../role.model';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { roleLabel } from '../../../../shared/utils/admin-label.utils';
+import { UserStore } from '../../../../core/user.store';
+import { ADMIN_WRITE } from '../../admin-access';
 
 /** Which permissions the list shows: every one, only the granted ones, or only the others. */
 type GrantFilter = 'all' | 'granted' | 'missing';
@@ -67,6 +69,14 @@ export class RolePermissionsTabComponent implements OnInit {
 
   private svc = inject(RoleManagementService);
   private translate = inject(TranslateService);
+  private userStore = inject(UserStore);
+
+  /**
+   * Toggles, « Tout accorder / Tout retirer » and the save bar: POST / DELETE
+   * /roles/{id}/permissions/{code} check ADMIN_ROLES | HR_ADMIN_ROLES (review RH-050). A
+   * GET_ROLES reader sees the same tab read-only.
+   */
+  readonly canManage = computed(() => ADMIN_WRITE.ROLES.some(p => this.userStore.hasPermission(p)));
 
   catalog        = signal<PermissionGroup[]>([]);
   loadingCatalog = signal(true);

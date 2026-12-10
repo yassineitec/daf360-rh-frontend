@@ -94,11 +94,13 @@ const DEFAULT_BADGE_COLOR = '#b45309';
       [view]="viewMode()"
       (viewChange)="viewMode.set($any($event))"
       [table]="table() ?? null">
-      <daf-button data-guide="holidays-add"
-        [label]="'ADMIN.catalog.holidays.add' | translate"
-        variant="teal"
-        [options]="{ iconStart: 'add' }"
-        (onClick)="openAdd()" />
+      @if (canCreate()) {
+        <daf-button data-guide="holidays-add"
+          [label]="'ADMIN.catalog.holidays.add' | translate"
+          variant="teal"
+          [options]="{ iconStart: 'add' }"
+          (onClick)="openAdd()" />
+      }
     </daf-search-toolbar>
 
     @if (loading()) { <div class="center"><app-spinner /></div> }
@@ -155,9 +157,9 @@ const DEFAULT_BADGE_COLOR = '#b45309';
          Footer lives in here too since ModalConfig.buttons can't react to saving() / form. -->
     <ng-template #bodyTpl>
       <div class="modal-form">
-        @if (isSuperAdmin()) {
-          <!-- Super admin only: pick which country this holiday belongs to, instead of the
-               connected admin's own pays. -->
+        @if (canPickPays()) {
+          <!-- Pick which country this holiday belongs to when the role's perimeter covers
+               several entities (review RH-050 — was RH_SUPER_ADMIN, which the server ignores). -->
           <div class="field-row">
             <daf-select
               [selected]="selectedPaysSelected()"
@@ -200,7 +202,7 @@ const DEFAULT_BADGE_COLOR = '#b45309';
         <daf-button
           [label]="(editTarget() ? 'ADMIN.catalog.holidays.save' : 'ADMIN.catalog.holidays.create') | translate"
           variant="teal"
-          [options]="{ disabled: !form.dateHoliday || !form.frenchLabel || saving() || (isSuperAdmin() && !selectedPaysId()), loading: saving() }"
+          [options]="{ disabled: !form.dateHoliday || !form.frenchLabel || saving() || (canPickPays() && !selectedPaysId()), loading: saving() }"
           (onClick)="save()"
         />
       </div>
@@ -245,8 +247,18 @@ export class HolidaysAdminComponent implements OnChanges {
   paysLabel = input('—');
   paysIsoCode = input('');
 
-  readonly isSuperAdmin = this.userStore.isSuperAdmin;
   availablePays = signal<HolidayPaysOption[]>([]);
+  /**
+   * Country picker of the modal: shown when the scoped list (GET /admin/holidays/pays, already
+   * bounded to the caller's perimeter) has several entities — no code (review RH-050). The
+   * server refuses an entity outside the perimeter (HolidayService.assertInScope).
+   */
+  readonly canPickPays = computed(() => this.availablePays().length > 1);
+
+  /** Ajouter / Modifier / Suppr. = what HolidayController checks (review RH-050). */
+  readonly canCreate = computed(() => this.userStore.hasPermission('CREATE_HOLIDAY'));
+  readonly canUpdate = computed(() => this.userStore.hasPermission('UPDATE_HOLIDAY'));
+  readonly canDelete = computed(() => this.userStore.hasPermission('DELETE_HOLIDAY'));
   selectedPaysId = signal<number | null>(null);
 
   // imageUrl draws the country's flag on the option row AND on the trigger's selected
@@ -430,11 +442,13 @@ export class HolidaysAdminComponent implements OnChanges {
       actions: [
         {
           id: 'edit', icon: 'edit',
+          hidden: () => !this.canUpdate(),
           tooltip: this.translate.instant('ADMIN.catalog.holidays.actionEdit'),
           onClick: (row: TableRow) => this.openEdit(row['_source'] as Holiday),
         },
         {
           id: 'delete', icon: 'delete', variant: 'danger',
+          hidden: () => !this.canDelete(),
           tooltip: this.translate.instant('ADMIN.catalog.holidays.actionDelete'),
           onClick: (row: TableRow) => this.del(row['_source'] as Holiday),
         },
@@ -545,10 +559,12 @@ export class HolidaysAdminComponent implements OnChanges {
   }
 
   onCalendarDayClick(date: Date): void {
+    if (!this.canCreate()) return;   // RH-050: a reader clicks a day without opening the form
     this.openAdd(this.toLocalIso(date));
   }
 
   openEdit(h: Holiday) {
+    if (!this.canUpdate()) return;   // RH-050: the calendar opens a holiday for editing
     this.editTarget.set(h);
     this.form = { dateHoliday: h.dateHoliday, frenchLabel: h.frenchLabel, englishLabel: h.englishLabel, isRecurring: h.isRecurring };
     this.selectedPaysId.set(h.paysId);

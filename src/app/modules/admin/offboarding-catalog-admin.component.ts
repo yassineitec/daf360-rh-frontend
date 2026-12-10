@@ -9,10 +9,11 @@ import { BodyPortalDirective } from '../../shared/body-portal.directive';
 import { ActivityFeedComponent } from '../../shared/history/activity-feed.component';
 import { DrawerComponent, type DrawerConfig } from '@khalilrebhiitec/daf360';
 import {
-  OffboardingCatalogTask, Role, SaveCatalogTaskRequest,
+  OffboardingCatalogTask, SaveCatalogTaskRequest,
 } from './models/admin.model';
 import { ConfigurableListService } from '../../core/lists/configurable-list.service';
 import { ListValue } from '../../core/lists/configurable-list.model';
+import { RoleOption } from './roles/role.model';
 
 /**
  * Un onglet du catalogue : un code de type de contrat, avec sa valeur CONTRACT_TYPE quand
@@ -323,7 +324,7 @@ export class OffboardingCatalogAdminComponent implements OnChanges {
   rows     = signal<OffboardingCatalogTask[]>([]);
 
   // ── Validator role for this pays (V66) ─────────────────────────────────────
-  roles           = signal<Role[]>([]);
+  roles           = signal<RoleOption[]>([]);
   /** null = no row configured, i.e. the pays falls back to the RH permission. */
   validatorRoleId: number | null = null;
   savingValidator = signal(false);
@@ -548,7 +549,7 @@ export class OffboardingCatalogAdminComponent implements OnChanges {
    * than picked from a hardcoded shortlist, because role naming is per-deployment.
    */
   private loadValidator() {
-    this.svc.listRoles().pipe(catchError(() => of([] as Role[])))
+    this.svc.listRoles().pipe(catchError(() => of([] as RoleOption[])))
       .subscribe(list => this.roles.set(list));
 
     this.svc.getOffboardingValidator(this.paysId())

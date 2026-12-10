@@ -33,7 +33,7 @@ export interface SaveHelpFaqRequest {
   isActive: boolean;
 }
 
-/** `/api/hr/help-faq` — writes need HR_ADMIN_ROLES; `/active` is open to every signed-in user. */
+/** `/api/hr/help-faq` — writes need RH_ADMIN_HELP_FAQ (RH-050); `/active` is open to every signed-in user. */
 @Injectable({ providedIn: 'root' })
 export class HelpFaqService {
   private readonly http = inject(HttpClient);

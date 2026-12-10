@@ -39,10 +39,10 @@ import { PaysTimezone, TimezoneOption } from '../../../core/ref/ref-data.model';
       </div>
 
       <!-- Whoever configures the hours must be able to configure the clock they are read
-           in; ADMIN_LISTS is accepted too because the column lives on [pays]. The help text
+           in: ADMIN_REGIMES only, like PUT /pays/{id}/timezone since review RH-050. The help text
            is the select's hint: one compact row instead of a card that pushed the catalogue
            below the fold. -->
-      <div class="etz-row" *dafHasPermission="['ADMIN_REGIMES', 'ADMIN_LISTS']">
+      <div class="etz-row" *dafHasPermission="['ADMIN_REGIMES']">
         <daf-select
           [selected]="selected()"
           [options]="options()"

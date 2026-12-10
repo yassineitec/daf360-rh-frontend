@@ -21,6 +21,7 @@ import { CANDIDATE_ACCESS } from '../modules/candidates/candidate-access';
 import { OFFBOARDING_ACCESS } from '../modules/offboarding/offboarding-access';
 import { CDI_CONVERSION_ACCESS } from '../modules/cdi-conversions/cdi-conversion-access';
 import { REQUESTS_ACCESS } from '../modules/requests/requests-access';
+import { ADMIN_ACCESS } from '../modules/admin/admin-access';
 interface AppNavDef {
   id: string;
   /** i18n key under NAV.*, resolved in `navItems` — never a literal label. */
@@ -329,10 +330,8 @@ const APP_NAV_DEFS: AppNavDef[] = [
     labelKey: 'NAV.ADMIN',
     icon: 'admin_panel_settings',
     route: 'admin',
-    // Same codes as the route guard: CREATE_ABSENCE_TYPE opens the « Types de congés » tab,
-    // HR_CREATE_PROFILE / HR_UPDATE_PROFILE the « Journal d'audit » one (no sidebar entry).
-    permissions: ['ADMIN_ROLES', 'HR_ADMIN_ROLES', 'GET_ROLES', 'ADMIN_LISTS', 'ADMIN_REGIMES', 'ADMIN_BREAKS', 'ADMIN_NOTIFICATIONS', 'CREATE_ABSENCE_TYPE',
-                  'HR_CREATE_PROFILE', 'HR_UPDATE_PROFILE'],
+    // Same codes as the route guard: the OR of every card's codes (review RH-050).
+    permissions: [...ADMIN_ACCESS],
   },
 ];
 

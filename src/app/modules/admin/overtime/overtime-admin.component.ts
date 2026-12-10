@@ -17,6 +17,7 @@ import {
   TYPE_CALCUL_OPTIONS, DAYS_OPTIONS, OvertimeCalculationRequest, OvertimeCalculationResult,
 } from './overtime.model';
 import { UserStore } from '../../../core/user.store';
+import { ADMIN_WRITE } from '../admin-access';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { PageGuideComponent } from '../../../shared/guide/page-guide.component';
 import { GuideStep } from '../../../shared/guide/page-guide.types';
@@ -112,11 +113,13 @@ const GUIDE_STEPS: GuideStep[] = [
     [debounce]="200"
     (valueChange)="onSearch($event)"
     [table]="ovaTable() ?? null">
-    <daf-button
-      [label]="'ADMIN.regimes.overtime.newRule' | translate"
-      variant="teal"
-      [options]="{ iconStart: 'add' }"
-      (onClick)="openNewForm()" />
+    @if (canEdit()) {
+      <daf-button
+        [label]="'ADMIN.regimes.overtime.newRule' | translate"
+        variant="teal"
+        [options]="{ iconStart: 'add' }"
+        (onClick)="openNewForm()" />
+    }
   </daf-search-toolbar>
 
   <!-- Rules table -->
@@ -222,6 +225,12 @@ export class OvertimeAdminComponent implements OnChanges {
 
   readonly paysId = input<number>(179);
 
+  /**
+   * Nouvelle règle / Modifier / Désactiver = UPDATE_PAYS, what ParametrageHSController writes
+   * with since review RH-050 (it accepted GET_PAYS — a read code). The simulator stays open.
+   */
+  readonly canEdit = computed(() => ADMIN_WRITE.OVERTIME.some(p => this.userStore.hasPermission(p)));
+
   /** Steps of this card's guide (see `GUIDE_STEPS`). */
   readonly guideSteps = GUIDE_STEPS;
 
@@ -314,13 +323,13 @@ export class OvertimeAdminComponent implements OnChanges {
         {
           id: 'edit', icon: 'edit',
           tooltip: this.translate.instant('ADMIN.regimes.common.edit'),
-          hidden: (row: TableRow) => !(row['_source'] as ParametrageHSDto).actif,
+          hidden: (row: TableRow) => !this.canEdit() || !(row['_source'] as ParametrageHSDto).actif,
           onClick: (row: TableRow) => this.openEditForm(row['_source'] as ParametrageHSDto),
         },
         {
           id: 'deactivate', icon: 'toggle_on', variant: 'danger',
           tooltip: this.translate.instant('ADMIN.regimes.overtime.deactivate'),
-          hidden: (row: TableRow) => !(row['_source'] as ParametrageHSDto).actif,
+          hidden: (row: TableRow) => !this.canEdit() || !(row['_source'] as ParametrageHSDto).actif,
           onClick: (row: TableRow) => this.deactivate((row['_source'] as ParametrageHSDto).idParametrage),
         },
       ],
