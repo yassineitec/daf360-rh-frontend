@@ -17,6 +17,10 @@ import { NewEmployeesWidgetComponent, NouveauItem } from '../components/new-empl
   host: { class: 'block' },
   imports: [TranslatePipe, EmployeeCardComponent, AnniversaryWidgetComponent, NewEmployeesWidgetComponent],
   template: `
+    <!-- Review RH-030: the joiner cards and « Nouveaux employés » need showDirectory
+         (PROFILE_ACCESS.LIST); the birthdays are open to everyone (day + month only).
+         Without the directory, only the birthday widget is left. -->
+    @if (showDirectory()) {
     <!-- Desktop / tablet -->
     <section class="hidden md:block border-t border-outline-variant pt-8">
       <h2 class="text-body-lg font-bold text-on-surface mb-6">
@@ -93,12 +97,20 @@ import { NewEmployeesWidgetComponent, NouveauItem } from '../components/new-empl
         </div>
       }
     </div>
+    } @else {
+    <!-- Birthdays only — no switcher: the « Annuaire » tab would be empty. -->
+    <section class="border-t border-outline-variant pt-8 md:max-w-sm">
+      <rh-anniversary-widget [items]="anniversaires()" />
+    </section>
+    }
   `,
 })
 export class JoinersSectionComponent {
   readonly employees     = input<EmployeeCardData[]>([]);
   readonly anniversaires = input<AnniversaireItem[]>([]);
   readonly nouveaux      = input<NouveauItem[]>([]);
+  /** Joiner cards + « Nouveaux employés » (review RH-030: PROFILE_ACCESS.LIST). */
+  readonly showDirectory = input(true);
 
   readonly viewProfile = output<number | null>();
 

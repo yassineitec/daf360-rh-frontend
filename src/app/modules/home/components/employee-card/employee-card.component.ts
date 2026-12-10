@@ -95,6 +95,8 @@ export interface EmployeeCardSection {
         <!-- Onboarding file — one bar per wizard step, documents last. A section at
              0 is red, partial is amber, complete is teal, so RH can see at a glance
              which step still needs infos or docs. -->
+        <!-- No sections = the reader has no HR_ONBOARDING (review RH-030): no onboarding block. -->
+        @if (employee().sections.length) {
         <div class="emp-card__progress">
           <div class="flex items-center gap-3 mb-2.5">
             <div class="min-w-0 flex-1">
@@ -140,6 +142,7 @@ export interface EmployeeCardSection {
             }
           </div>
         </div>
+        }
 
         <!-- Footer — same markup, classes and hover behaviour as daf-entity-card's:
              collapsed to h-0 until hover, click stops propagation. -->

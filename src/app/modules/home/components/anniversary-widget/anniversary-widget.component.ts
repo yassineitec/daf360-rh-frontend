@@ -6,7 +6,8 @@ import { CardComponent } from '@khalilrebhiitec/daf360';
 export interface AnniversaireItem {
   profileId:   number | null;
   fullName:    string;
-  dateOfBirth: string | null;
+  /** This year's birthday — day and month only, the server never sends the year (review RH-030). */
+  birthday:    Date | null;
 }
 
 @Component({
@@ -24,7 +25,7 @@ export interface AnniversaireItem {
           <li class="flex items-center justify-between">
             <span class="text-[14px] text-on-surface">{{ item.fullName }}</span>
             <span class="text-[12px] font-medium text-outline">
-              {{ item.dateOfBirth | date:'d MMM' }}
+              {{ item.birthday | date:'d MMM' }}
             </span>
           </li>
         } @empty {

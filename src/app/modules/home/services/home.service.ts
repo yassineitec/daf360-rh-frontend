@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable, forkJoin, catchError, of, map } from 'rxjs';
 import { environment } from '../../../../environments/environment';
+import { HomeVisibility } from '../home-access';
 
 export interface HomeStats {
   totalActifs:               number;
@@ -121,7 +122,9 @@ export interface AnniversaireDto {
   profileId:   number;
   fullName:    string;
   photoUrl:    string | null;
-  dateOfBirth: string;
+  /** Day and month of birth only — the year is not sent (review RH-030). */
+  birthMonth:  number;
+  birthDay:    number;
   joursAvant:  number;
 }
 
@@ -250,19 +253,24 @@ export class HomeService {
   /**
    * `paysIds` empty = no filter: every country of the caller's scope.
    * `departmentId` only reaches the workforce cards — alerts and joiners stay per country.
+   * `visible` (review RH-030): a block the user may not see is not requested at all — its
+   * endpoint would answer 403 — and is not counted as a failure.
    */
-  load(paysIds: readonly number[] = [], departmentId: number | null = null): Observable<HomeData> {
+  load(paysIds: readonly number[] = [], departmentId: number | null = null,
+       visible: HomeVisibility = { list: true, documents: true, contracts: true, onboarding: true }): Observable<HomeData> {
     const failed: string[] = [];
     const fail = (key: string) => { failed.push(key); };
+    const when = <T>(allowed: boolean, call: () => Observable<T>, empty: T): Observable<T> =>
+      allowed ? call() : of(empty);
 
     return forkJoin({
-      stats:            this.getStats(paysIds).pipe(catchError(() => { fail('stats');            return of(null); })),
-      workforce:        this.getWorkforce(paysIds, departmentId).pipe(catchError(() => { fail('workforce');    return of(null); })),
-      completion:       this.getCompletion(paysIds).pipe(catchError(() => { fail('completion');  return of(null); })),
-      probation:        this.getFinPeriodeEssai(paysIds).pipe(catchError(() => { fail('probation');        return of(this.emptyPreview<ProbationAlertDto>()); })),
-      missingDocuments: this.getMissingDocs(paysIds).pipe(catchError(() => { fail('missingDocuments');     return of(this.emptyPreview<MissingDocumentDto>()); })),
+      stats:            when(visible.list, () => this.getStats(paysIds), null as HomeStats | null).pipe(catchError(() => { fail('stats');            return of(null); })),
+      workforce:        when(visible.list, () => this.getWorkforce(paysIds, departmentId), null as WorkforceData | null).pipe(catchError(() => { fail('workforce');    return of(null); })),
+      completion:       when(visible.list, () => this.getCompletion(paysIds), null as ProfileCompletionData | null).pipe(catchError(() => { fail('completion');  return of(null); })),
+      probation:        when(visible.contracts, () => this.getFinPeriodeEssai(paysIds), this.emptyPreview<ProbationAlertDto>()).pipe(catchError(() => { fail('probation');        return of(this.emptyPreview<ProbationAlertDto>()); })),
+      missingDocuments: when(visible.documents, () => this.getMissingDocs(paysIds), this.emptyPreview<MissingDocumentDto>()).pipe(catchError(() => { fail('missingDocuments');     return of(this.emptyPreview<MissingDocumentDto>()); })),
       anniversaires:    this.getAnniversaires(paysIds).pipe(catchError(() => { fail('anniversaires');      return of([] as AnniversaireDto[]); })),
-      nouveauxEmployes: this.getNouveauxEmployes(10, paysIds).pipe(catchError(() => { fail('nouveauxEmployes'); return of([] as NouveauEmployeDto[]); })),
+      nouveauxEmployes: when(visible.list, () => this.getNouveauxEmployes(10, paysIds), [] as NouveauEmployeDto[]).pipe(catchError(() => { fail('nouveauxEmployes'); return of([] as NouveauEmployeDto[]); })),
     }).pipe(map(result => ({ ...result, failed })));
   }
 }

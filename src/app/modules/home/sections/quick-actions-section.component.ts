@@ -1,6 +1,8 @@
 import { Component, computed, inject, input, output } from '@angular/core';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { QuickActionCardComponent, QuickActionColor } from '../components/quick-action-card/quick-action-card.component';
+import { UserStore } from '../../../core/user.store';
+import { HOME_ACCESS } from '../home-access';
 
 interface QuickActionDef {
   icon:     string;
@@ -8,6 +10,8 @@ interface QuickActionDef {
   sublabel: string;
   route:    string;
   color:    QuickActionColor;
+  /** The guard of the route it opens (review RH-030) — no code, no shortcut (it led to /forbidden). */
+  permissions: readonly string[];
 }
 
 // Same per-action palette as the desktop QuickActionCardComponent's COLOR_CLASSES,
@@ -70,6 +74,7 @@ const MOBILE_QUICK_ACTION_CLASSES: Record<QuickActionColor, { bg: string; color:
 })
 export class QuickActionsSectionComponent {
   private translate = inject(TranslateService);
+  private userStore = inject(UserStore);
 
   readonly pendingRequests = input<number>(0);
 
@@ -78,12 +83,13 @@ export class QuickActionsSectionComponent {
 
   readonly quickActions = computed<QuickActionDef[]>(() => {
     const t = (key: string, p?: object) => this.translate.instant(key, p);
-    return [
-      { icon: 'inbox',        label: t('HOME.QUICK_ACTIONS.REQUESTS_LABEL'),    sublabel: t('HOME.QUICK_ACTIONS.REQUESTS_SUBLABEL', { count: this.pendingRequests() }), route: 'requests',    color: 'secondary' },
-      { icon: 'person_add',   label: t('HOME.QUICK_ACTIONS.ONBOARDING_LABEL'),  sublabel: t('HOME.QUICK_ACTIONS.ONBOARDING_SUBLABEL'),                                   route: 'onboarding',  color: 'amber' },
-      { icon: 'beach_access', label: t('HOME.QUICK_ACTIONS.LEAVE_LABEL'),       sublabel: t('HOME.QUICK_ACTIONS.LEAVE_SUBLABEL'),                                        route: 'conges/inbox', color: 'tertiary' },
-      { icon: 'analytics',    label: t('HOME.QUICK_ACTIONS.RECRUITMENT_LABEL'), sublabel: t('HOME.QUICK_ACTIONS.RECRUITMENT_SUBLABEL'),                                  route: 'recrutement', color: 'teal' },
+    const actions: QuickActionDef[] = [
+      { icon: 'inbox',        label: t('HOME.QUICK_ACTIONS.REQUESTS_LABEL'),    sublabel: t('HOME.QUICK_ACTIONS.REQUESTS_SUBLABEL', { count: this.pendingRequests() }), route: 'requests',    color: 'secondary', permissions: HOME_ACCESS.REQUESTS },
+      { icon: 'person_add',   label: t('HOME.QUICK_ACTIONS.ONBOARDING_LABEL'),  sublabel: t('HOME.QUICK_ACTIONS.ONBOARDING_SUBLABEL'),                                   route: 'onboarding',  color: 'amber',     permissions: HOME_ACCESS.ONBOARDING },
+      { icon: 'beach_access', label: t('HOME.QUICK_ACTIONS.LEAVE_LABEL'),       sublabel: t('HOME.QUICK_ACTIONS.LEAVE_SUBLABEL'),                                        route: 'conges/inbox', color: 'tertiary', permissions: HOME_ACCESS.LEAVES },
+      { icon: 'analytics',    label: t('HOME.QUICK_ACTIONS.RECRUITMENT_LABEL'), sublabel: t('HOME.QUICK_ACTIONS.RECRUITMENT_SUBLABEL'),                                  route: 'recrutement', color: 'teal',      permissions: HOME_ACCESS.RECRUITMENT },
     ];
+    return actions.filter(a => a.permissions.some(code => this.userStore.hasPermission(code)));
   });
 
   mobileClasses(color: QuickActionColor): { bg: string; color: string } {
