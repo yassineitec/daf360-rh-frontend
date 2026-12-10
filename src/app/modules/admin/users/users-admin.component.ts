@@ -381,7 +381,7 @@ const PAGE_SIZE_OPTIONS = [10, 20, 50, 100];
       <div slot="footer">
         <daf-button [label]="'ADMIN.users.actions.cancel' | translate" variant="secondary" (onClick)="showCreate.set(false)" />
         <daf-button [label]="'ADMIN.users.actions.create' | translate" variant="teal"
-                    [options]="{ loading: creating(), disabled: !canCreate() }"
+                    [options]="{ loading: creating(), disabled: !formValid() }"
                     (onClick)="submitCreate()" />
       </div>
     </app-daf-modal>
@@ -470,7 +470,8 @@ export class UsersAdminComponent implements OnInit {
   readonly selectedPaysValue = computed<string[]>(() =>
     this.form().paysId == null ? [] : [String(this.form().paysId)]);
 
-  readonly canCreate = computed(() => {
+  /** The « Nouveau compte » form is complete (the permission is `canCreate`). */
+  readonly formValid = computed(() => {
     const f = this.form();
     return !!f.firstName.trim() && !!f.lastName.trim() && !!f.email.trim()
       && f.roleId != null && f.paysId != null;
@@ -924,7 +925,7 @@ export class UsersAdminComponent implements OnInit {
   }
 
   submitCreate(): void {
-    if (!this.canCreate() || this.creating()) return;
+    if (!this.canCreate() || !this.formValid() || this.creating()) return;
     this.creating.set(true);
     this.createError.set(null);
     this.http.post<AdminUserRow>(this.base, this.form()).subscribe({
