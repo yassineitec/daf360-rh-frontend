@@ -14,6 +14,7 @@ import { environment } from '../environments/environment';
 import { CANDIDATE_ACCESS } from './modules/candidates/candidate-access';
 import { OFFBOARDING_ACCESS } from './modules/offboarding/offboarding-access';
 import { CDI_CONVERSION_ACCESS } from './modules/cdi-conversions/cdi-conversion-access';
+import { REQUESTS_ACCESS } from './modules/requests/requests-access';
 
 import en from '@public/assets/i18n/en.json';
 import fr from '@public/assets/i18n/fr.json';
@@ -158,7 +159,7 @@ export const routes: Routes = [
       {
         path: 'requests',
         canActivate: [permissionGuard],
-        data: { permissions: ['HR_UPDATE_PROFILE', 'HR_ADMIN_ROLES'] },
+        data: { permissions: [...REQUESTS_ACCESS.PAGE] },   // review RH-017
         loadChildren: () =>
           import('./modules/requests/requests.routes').then(m => m.REQUESTS_ROUTES),
       },
@@ -242,7 +243,7 @@ export const routes: Routes = [
       {
         path: 'requests-history',
         canActivate: [permissionGuard],
-        data: { permissions: ['RH_VIEW_RECRUITMENT_DEMAND', 'RH_CREATE_RECRUITMENT_DEMAND', 'RH_APPROVE_RECRUITMENT_DEMAND'] },
+        data: { permissions: [...REQUESTS_ACCESS.HISTORY] },   // review RH-020
         loadChildren: () =>
           import('./modules/recruitment-demands/recruitment-demands.routes').then(m => m.RECRUITMENT_DEMANDS_ROUTES),
       },

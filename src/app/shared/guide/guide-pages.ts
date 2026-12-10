@@ -2,6 +2,7 @@ import { PROFILE_ACCESS } from '../../modules/profiles/profile-access';
 import { CANDIDATE_ACCESS } from '../../modules/candidates/candidate-access';
 import { OFFBOARDING_ACCESS } from '../../modules/offboarding/offboarding-access';
 import { CDI_CONVERSION_ACCESS } from '../../modules/cdi-conversions/cdi-conversion-access';
+import { REQUESTS_ACCESS } from '../../modules/requests/requests-access';
 
 /**
  * A page that has a guide, as listed by the « Centre d'aide » (/rh/aide).
@@ -73,16 +74,14 @@ export const GUIDE_PAGES: GuidePageDef[] = [
     helpTab: 'conges-inbox' },
   { guideKey: 'conges-global', labelKey: 'NAV.CONGES_GLOBAL', icon: 'public', route: 'conges/global', permissions: ['GET_GLOBAL_LEAVES'],
     helpTab: 'conges-inbox' },
-  { guideKey: 'requests-inbox', labelKey: 'GUIDE.PAGES.REQ_INBOX', icon: 'move_to_inbox', route: 'requests/inbox', permissions: ['HR_UPDATE_PROFILE', 'HR_ADMIN_ROLES'],
-    helpTab: 'requests' },
-  { guideKey: 'request-detail', labelKey: 'GUIDE.PAGES.REQUEST_DETAIL', icon: 'description', route: 'requests', permissions: ['HR_UPDATE_PROFILE', 'HR_ADMIN_ROLES'],
+  { guideKey: 'request-detail', labelKey: 'GUIDE.PAGES.REQUEST_DETAIL', icon: 'description', route: 'requests', permissions: [...REQUESTS_ACCESS.HR_REQUESTS],
     helpTab: 'requests', pattern: /(^|\/)requests\/\d+$/ },
   // A hiring request before the history, whose route would also match it.
   { guideKey: 'recruitment-demand', labelKey: 'GUIDE.PAGES.DEMAND_DETAIL', icon: 'work', route: 'requests-history',
-    permissions: ['RH_VIEW_RECRUITMENT_DEMAND', 'RH_CREATE_RECRUITMENT_DEMAND', 'RH_APPROVE_RECRUITMENT_DEMAND'],
+    permissions: [...REQUESTS_ACCESS.RECRUITMENT_READ],
     helpTab: 'requests', pattern: /(^|\/)requests-history\/\d+$/ },
   { guideKey: 'requests-history', labelKey: 'NAV.REQUESTS_HISTORY', icon: 'history', route: 'requests-history',
-    permissions: ['RH_VIEW_RECRUITMENT_DEMAND', 'RH_CREATE_RECRUITMENT_DEMAND', 'RH_APPROVE_RECRUITMENT_DEMAND'], helpTab: 'requests' },
+    permissions: [...REQUESTS_ACCESS.HISTORY], helpTab: 'requests' },
   { guideKey: 'missions-history', labelKey: 'NAV.MISSIONS_HISTORY', icon: 'history', route: 'missions/historique', permissions: ['RH_CREATE_MISSION'],
     helpTab: 'missions' },
   // An /rh/admin card, before 'admin' whose route also matches it.
@@ -136,7 +135,7 @@ export const GUIDE_PAGES: GuidePageDef[] = [
   { guideKey: 'missions', labelKey: 'NAV.MISSIONS', icon: 'flight_takeoff', route: 'missions', permissions: ['RH_CREATE_MISSION'] },
   { guideKey: 'billeterie', labelKey: 'NAV.BILLETERIE', icon: 'confirmation_number', route: 'billeterie', permissions: ['RH_MANAGE_MISSION_BILLETERIE'] },
   { guideKey: 'conges-inbox', labelKey: 'NAV.CONGES', icon: 'beach_access', route: 'conges/inbox', permissions: ['GET_LEAVES', 'RESPONSE_LEAVE'] },
-  { guideKey: 'requests', labelKey: 'NAV.REQUESTS', icon: 'inbox', route: 'requests', permissions: ['HR_UPDATE_PROFILE', 'HR_ADMIN_ROLES'] },
+  { guideKey: 'requests', labelKey: 'NAV.REQUESTS', icon: 'inbox', route: 'requests', permissions: [...REQUESTS_ACCESS.PAGE] },
   // Same list as the /rh/admin route (app.routes.ts), « Journal d'audit » codes included (RH-031).
   { guideKey: 'admin', labelKey: 'NAV.ADMIN', icon: 'admin_panel_settings', route: 'admin',
     permissions: ['ADMIN_ROLES', 'HR_ADMIN_ROLES', 'GET_ROLES', 'ADMIN_LISTS', 'ADMIN_REGIMES', 'ADMIN_BREAKS', 'ADMIN_NOTIFICATIONS', 'CREATE_ABSENCE_TYPE',

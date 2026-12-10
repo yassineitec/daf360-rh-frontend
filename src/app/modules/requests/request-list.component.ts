@@ -37,6 +37,7 @@ import {
   RecruitmentValidationSectionComponent,
   RECRUITMENT_APPROVE_PERMISSION,
 } from '../recruitment-demands/recruitment-validation-section.component';
+import { REQUESTS_ACCESS } from './requests-access';
 type MainTab = 'other' | 'recruitment';
 
 const ACTIVE_STATUSES: RequestStatus[] = ['SUBMITTED', 'IN_REVIEW', 'PENDING_L2'];
@@ -82,6 +83,8 @@ interface RequestCard {
   submissionDate: string;
   /** null when the request can be cancelled; otherwise the reason to show as a tooltip. */
   cancelDisabledReason: string | null;
+  /** The caller's own request — four-eyes: no « Approuver » on it (review RH-017). */
+  isOwn: boolean;
   source: EmployeeRequest;
 }
 
@@ -172,7 +175,7 @@ interface RequestCard {
 
       @if (canValidateRecruitment() && mainTab() === 'recruitment') {
         <app-recruitment-validation-section />
-      } @else {
+      } @else if (canViewInbox()) {
         <!-- Always-on search by employee name — a non-technical user should never need to
              scan a long list by eye to find one person. No status filter here: this list is
              the "en cours" view only (not yet answered) — a request that already has a
@@ -237,9 +240,18 @@ interface RequestCard {
   `,
 })
 export class RequestListComponent implements OnInit {
-  /** Without the recruitment right there is no recruitment tab: its step is dropped. */
-  readonly guideSteps = computed(() =>
-    GUIDE_STEPS.filter(st => st.tab !== 'recruitment' || this.canValidateRecruitment()));
+  /**
+   * Without the recruitment right there is no recruitment tab: its step is dropped. Without
+   * HR_UPDATE_PROFILE there is no « Demande RH » tab: its list steps are dropped and the
+   * general ones (welcome, KPIs, end) stay on the recruitment tab (review RH-017).
+   */
+  readonly guideSteps = computed(() => {
+    const steps = GUIDE_STEPS.filter(st => st.tab !== 'recruitment' || this.canValidateRecruitment());
+    if (this.canViewInbox()) return steps;
+    return steps
+      .filter(st => st.target !== 'toolbar' && st.target !== 'items')
+      .map(st => ({ ...st, tab: 'recruitment' }));
+  });
 
   /** Table view only (undefined in cards view) — its `daf-data-table` goes to the toolbar's `[table]`. */
   readonly tableSection = viewChild(RequestTableSectionComponent);
@@ -304,7 +316,12 @@ export class RequestListComponent implements OnInit {
 
   protected readonly statusBadge = (s: string) => statusBadge(s, this.translate);
 
-  canViewInbox = computed(() => this.userStore.isHrManager() || this.userStore.isAdmin());
+  /**
+   * The « Demande RH » tab, its KPIs and « Approuver » — review RH-017: exactly what
+   * POST /api/hr/requests/{id}/process checks (HR_UPDATE_PROFILE), not isHrManager | isAdmin.
+   */
+  canViewInbox = computed(() =>
+    REQUESTS_ACCESS.HR_REQUESTS.some(p => this.userStore.hasPermission(p)));
 
   /**
    * Gates the recruitment-validation section. Permission-based, not role-based: V31 grants
@@ -317,9 +334,10 @@ export class RequestListComponent implements OnInit {
   /** Only the tabs the caller may open; the strip is hidden when that leaves just one. */
   readonly mainTabs = computed<TabItem[]>(() => {
     this.translate.currentLang();
-    const tabs: TabItem[] = [
-      { id: 'other', label: this.translate.instant('REQUESTS.LIST.MAIN_TAB_OTHER') },
-    ];
+    const tabs: TabItem[] = [];
+    if (this.canViewInbox()) {
+      tabs.push({ id: 'other', label: this.translate.instant('REQUESTS.LIST.MAIN_TAB_OTHER') });
+    }
     if (this.canValidateRecruitment()) {
       tabs.push({ id: 'recruitment', label: this.translate.instant('REQUESTS.LIST.MAIN_TAB_RECRUITMENT') });
     }
@@ -327,7 +345,9 @@ export class RequestListComponent implements OnInit {
   });
 
   onMainTabChange(id: string): void {
-    if (id === 'other' || id === 'recruitment') this.mainTab.set(id);
+    if ((id === 'other' || id === 'recruitment') && this.mainTabs().some(t => t.id === id)) {
+      this.mainTab.set(id);
+    }
   }
 
   // ── Mémoire de la page ─────────────────────────────────────────────────────
@@ -563,6 +583,7 @@ export class RequestListComponent implements OnInit {
         slaVariant: sla ? SLA_BADGE_VARIANT[sla.level] : 'neutral',
         submissionDate: r.submissionDate,
         cancelDisabledReason: this.cancelDisabledReason(r),
+        isOwn: r.employeeProfileId === this.currentProfileId(),
         source: r,
       };
     });
@@ -656,7 +677,16 @@ export class RequestListComponent implements OnInit {
 
   ngOnInit() {
     this.restoreState();
+    // The default tab is the first one the caller may open (a recruitment approver alone has
+    // no « Demande RH » tab) — also corrects a restored tab that is no longer allowed.
+    const tabs = this.mainTabs();
+    if (tabs.length && !tabs.some(t => t.id === this.mainTab())) this.mainTab.set(tabs[0].id as MainTab);
     this.loadedPays = this.pays();
+    // Nothing to list without the « Demande RH » tab (GET /api/hr/requests is HR_UPDATE_PROFILE).
+    if (!this.canViewInbox()) {
+      this.firstLoad.set(false);
+      return;
+    }
     // `false` : garder la page restaurée — `reload()` repart sinon de la première.
     this.reload(false);
     this.svc.listTypes(this.currentPaysId())
@@ -667,16 +697,12 @@ export class RequestListComponent implements OnInit {
   reload(resetPage = true) {
     if (resetPage) this.page.set(0);
     this.loading.set(true);
-    // Same permission-gated "own vs everyone" split as /rh/requests-history
-    // (canViewAll there, canViewInbox here): HR managers and admins already see
-    // every pending request through the inbox, so the same role sees every
-    // request here too — everyone else still sees only their own.
+    // Review RH-017: the HR view only — the « own requests » branch is gone (the route never let
+    // a plain employee in, and the shell's Self-service › Mes demandes is that view).
     const sort = this.sort() ?? undefined;
     // Vue RH : les drapeaux de la navbar (absent = tout le périmètre du rôle), au lieu du
     // pays de l'utilisateur (`?? 1`) — que le serveur, sans statut, ignorait (tous les pays).
-    const filter = this.canViewInbox()
-      ? { paysId: this.pays(), sort, page: this.page(), size: this.pageSize() }
-      : { profileId: this.currentProfileId() || undefined, sort, page: this.page(), size: this.pageSize() };
+    const filter = { paysId: this.pays(), sort, page: this.page(), size: this.pageSize() };
     const seq = ++this.loadSeq;
     this.svc
       .listRequests(filter)
@@ -740,8 +766,7 @@ export class RequestListComponent implements OnInit {
       });
   }
 
-  /** Same processRequest flow as the officer inbox's quickApprove — available here too,
-   *  gated by `canViewInbox` since it's the same manager/admin audience. */
+  /** processRequest — gated by `canViewInbox` (HR_UPDATE_PROFILE), never on one's own request. */
   async approve(row: EmployeeRequest) {
     if (!(await this.confirm.ask({
       title: this.translate.instant('REQUESTS.APPROVE.TITLE'),

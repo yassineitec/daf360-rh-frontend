@@ -20,6 +20,7 @@ import { PROFILE_ACCESS } from '../modules/profiles/profile-access';
 import { CANDIDATE_ACCESS } from '../modules/candidates/candidate-access';
 import { OFFBOARDING_ACCESS } from '../modules/offboarding/offboarding-access';
 import { CDI_CONVERSION_ACCESS } from '../modules/cdi-conversions/cdi-conversion-access';
+import { REQUESTS_ACCESS } from '../modules/requests/requests-access';
 interface AppNavDef {
   id: string;
   /** i18n key under NAV.*, resolved in `navItems` — never a literal label. */
@@ -302,7 +303,8 @@ const APP_NAV_DEFS: AppNavDef[] = [
   },
   {
     id: 'requests', labelKey: 'NAV.REQUESTS', icon: 'inbox',
-    permissions: ['HR_UPDATE_PROFILE', 'HR_ADMIN_ROLES'],
+    // Review RH-017 / RH-020: the group = the union of its two entries.
+    permissions: [...REQUESTS_ACCESS.PAGE, ...REQUESTS_ACCESS.HISTORY],
     children: [
       {
         // L'écran que « Demandes » ouvrait avant de devenir un groupe.
@@ -310,7 +312,7 @@ const APP_NAV_DEFS: AppNavDef[] = [
         labelKey: 'NAV.REQUESTS_INBOX',
         icon: 'inbox',
         route: 'requests',
-        permissions: ['HR_UPDATE_PROFILE', 'HR_ADMIN_ROLES'],
+        permissions: [...REQUESTS_ACCESS.PAGE],   // review RH-017
       },
       {
         id: 'requests-history',
@@ -318,7 +320,7 @@ const APP_NAV_DEFS: AppNavDef[] = [
         icon: 'history',
         // The historique page: decided HR requests + recruitment demands, one tab each.
         route: 'requests-history',
-        permissions: ['RH_VIEW_RECRUITMENT_DEMAND', 'RH_CREATE_RECRUITMENT_DEMAND', 'RH_APPROVE_RECRUITMENT_DEMAND'],
+        permissions: [...REQUESTS_ACCESS.HISTORY],   // review RH-020
       },
     ],
   },

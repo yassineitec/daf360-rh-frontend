@@ -32,6 +32,7 @@ import { RequestTableSectionComponent } from '../requests/request-table-section.
 import { RecruitmentDemandCardsSectionComponent } from './sections/recruitment-demand-cards-section.component';
 import { RecruitmentDemandTableSectionComponent } from './sections/recruitment-demand-table-section.component';
 import { RequestsHistoryStateService } from './requests-history-state.service';
+import { REQUESTS_ACCESS } from '../requests/requests-access';
 
 /** "En cours" (no response yet) belongs to /rh/requests — this page's "Demande" tab is
  *  the historique, so every other (decided) status shows here instead. */
@@ -158,12 +159,14 @@ const STATUS_KPI_ORDER: DecidedStatus[] = ['APPROUVEE', 'REJETEE', 'ANNULEE', 'C
       <!-- Two tabs: this page is "Historique de demande" now, not just recruitment —
            its history must cover both demand types, same daf-tabs pattern as the
            Demandes page's own "Demande" / "Demande de recrutement" split. -->
-      <daf-tabs data-guide="tabs"
-        variant="underline"
-        [tabs]="mainTabs()"
-        [active]="mainTab()"
-        (activeChange)="onMainTabChange($event)"
-        [tabsLabel]="'RECRUITMENT_DEMANDS.LIST.MAIN_TABS_ARIA' | translate" />
+      @if (mainTabs().length > 1) {
+        <daf-tabs data-guide="tabs"
+          variant="underline"
+          [tabs]="mainTabs()"
+          [active]="mainTab()"
+          (activeChange)="onMainTabChange($event)"
+          [tabsLabel]="'RECRUITMENT_DEMANDS.LIST.MAIN_TABS_ARIA' | translate" />
+      }
 
       @if (mainTab() === 'recruitment') {
         <!-- Same daf-search-toolbar as the "Demande de recrutement" tab on the Demandes
@@ -272,11 +275,22 @@ const STATUS_KPI_ORDER: DecidedStatus[] = ['APPROUVEE', 'REJETEE', 'ANNULEE', 'C
     </daf-page>
 
     <!-- The guide opens the tab each step is about (tabChange carries the tab id). -->
-    <rh-page-guide storageKey="requests-history" [steps]="guideSteps" (tabChange)="onMainTabChange($event)" />
+    <rh-page-guide storageKey="requests-history" [steps]="guideSteps()" (tabChange)="onMainTabChange($event)" />
   `,
 })
 export class RecruitmentDemandListComponent implements OnInit {
-  readonly guideSteps = GUIDE_STEPS;
+  /**
+   * Review RH-020: with a single tab, the « Onglets » step and the other tab's steps are dropped;
+   * the general steps (welcome, end) open the tab the caller has.
+   */
+  readonly guideSteps = computed(() => {
+    const ids = this.mainTabs().map(t => t.id);
+    if (ids.length > 1) return GUIDE_STEPS;
+    const only = ids[0] ?? 'other';
+    return GUIDE_STEPS
+      .filter(st => st.target !== 'tabs' && (st.target !== 'toolbar' || st.tab === only))
+      .map(st => ({ ...st, tab: only }));
+  });
 
   /** "Demande de recrutement" tab, table view only — its `daf-data-table` goes to the toolbar's `[table]`. */
   readonly recruitmentTableSection = viewChild(RecruitmentDemandTableSectionComponent);
@@ -290,17 +304,15 @@ export class RecruitmentDemandListComponent implements OnInit {
   private route        = inject(ActivatedRoute);
   private translate    = inject(TranslateService);
 
-  readonly canViewAll = () => this.userStore.hasPermission('RH_VIEW_RECRUITMENT_DEMAND');
-  /** Same gate as the Demandes page's own "Demande" tab — HR managers/admins see
-   *  every employee's request history here too, not just their own. */
-  readonly canViewAllRequests = () => this.userStore.isHrManager() || this.userStore.isAdmin();
-
-  readonly currentProfileId = computed(() => {
-    const u = this.userStore.currentUser();
-    if (!u) return 0;
-    const fromEmployee = parseInt(u.employeeId ?? '', 10);
-    return isNaN(fromEmployee) ? u.userId : fromEmployee;
-  });
+  /**
+   * Every recruitment demand of the caller's entities — review RH-020: VIEW or APPROVE (the server
+   * list accepts both); RH_CREATE_RECRUITMENT_DEMAND alone gets its own demands (GET /mine).
+   */
+  readonly canViewAll = () => REQUESTS_ACCESS.RECRUITMENT_ALL.some(p => this.userStore.hasPermission(p));
+  /** « Demande RH » tab — review RH-020: HR_UPDATE_PROFILE (was isHrManager | isAdmin + a « mine » branch). */
+  readonly canViewAllRequests = () => REQUESTS_ACCESS.HR_REQUESTS.some(p => this.userStore.hasPermission(p));
+  /** « Demande de recrutement » tab (RH-020). */
+  readonly canViewRecruitment = () => REQUESTS_ACCESS.RECRUITMENT_READ.some(p => this.userStore.hasPermission(p));
 
   readonly currentPaysId = computed(() => this.userStore.currentUser()?.paysId ?? 1);
 
@@ -326,14 +338,20 @@ export class RecruitmentDemandListComponent implements OnInit {
 
   readonly mainTabs = computed<TabItem[]>(() => {
     this.translate.currentLang();
-    return [
-      { id: 'other',       label: this.translate.instant('RECRUITMENT_DEMANDS.LIST.MAIN_TAB_OTHER') },
-      { id: 'recruitment', label: this.translate.instant('RECRUITMENT_DEMANDS.LIST.MAIN_TAB_RECRUITMENT') },
-    ];
+    // Review RH-020: only the tabs the caller may open; the strip is hidden when one is left.
+    const tabs: TabItem[] = [];
+    if (this.canViewAllRequests()) {
+      tabs.push({ id: 'other', label: this.translate.instant('RECRUITMENT_DEMANDS.LIST.MAIN_TAB_OTHER') });
+    }
+    if (this.canViewRecruitment()) {
+      tabs.push({ id: 'recruitment', label: this.translate.instant('RECRUITMENT_DEMANDS.LIST.MAIN_TAB_RECRUITMENT') });
+    }
+    return tabs;
   });
 
   onMainTabChange(id: string): void {
     if (id !== 'recruitment' && id !== 'other') return;
+    if (!this.mainTabs().some(t => t.id === id)) return;
     this.mainTab.set(id);
     // Lazy: no point fetching the recruitment history until someone actually looks.
     if (id === 'recruitment' && !this.recruitmentLoaded) {
@@ -771,9 +789,9 @@ export class RecruitmentDemandListComponent implements OnInit {
     // tiles above can be counted straight from this batch, no separate count-per-status call.
     const typeId = this.otherTypeFilter() ? Number(this.otherTypeFilter()) : undefined;
     // Vue RH : les drapeaux de la navbar, au lieu du pays de l'utilisateur.
-    const filter = this.canViewAllRequests()
-      ? { paysId: this.pays(), typeId, page: this.otherPage(), size: this.otherPageSize() }
-      : { profileId: this.currentProfileId() || undefined, typeId, page: this.otherPage(), size: this.otherPageSize() };
+    // Review RH-020: the RH view only (GET /api/hr/requests = HR_UPDATE_PROFILE) — the « mine »
+    // branch is gone, the employee has his history in the shell's Self-service.
+    const filter = { paysId: this.pays(), typeId, page: this.otherPage(), size: this.otherPageSize() };
     const sort = this.otherSort() ?? undefined;
     const seq = ++this.otherSeq;
 
@@ -802,8 +820,13 @@ export class RecruitmentDemandListComponent implements OnInit {
 
   ngOnInit(): void {
     this.restoreState();
+    // Default tab = the first one the caller may open (also corrects a restored tab no longer allowed).
+    const tabs = this.mainTabs();
+    if (tabs.length && !tabs.some(t => t.id === this.mainTab())) {
+      this.mainTab.set(tabs[0].id as 'recruitment' | 'other');
+    }
     this.loadedPays = this.pays();
-    this.loadOther();
+    if (this.canViewAllRequests()) this.loadOther();
     // Retour sur l'onglet « Recrutement » : il ne se charge sinon qu'à la bascule
     // (`onMainTabChange`). `load()` et non `reload()`, pour garder la page restaurée.
     if (this.mainTab() === 'recruitment') {

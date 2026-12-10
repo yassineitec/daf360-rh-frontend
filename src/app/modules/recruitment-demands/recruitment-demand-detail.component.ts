@@ -556,10 +556,12 @@ export class RecruitmentDemandDetailComponent implements OnInit {
   readonly canApprove = () =>
     this.userStore.hasPermission('RH_APPROVE_RECRUITMENT_DEMAND')
     && this.demand()?.createdByUserId !== this.userStore.currentUser()?.userId;
+  /** Review RH-021: exactly POST /{id}/cancel — RH_CREATE_RECRUITMENT_DEMAND + author + EN_ATTENTE. */
   readonly canCancel  = () => {
     const d = this.demand();
     const uid = this.userStore.currentUser()?.userId;
-    return d?.statut === 'EN_ATTENTE' && d?.createdByUserId === uid;
+    return d?.statut === 'EN_ATTENTE' && d?.createdByUserId === uid
+      && this.userStore.hasPermission('RH_CREATE_RECRUITMENT_DEMAND');
   };
 
   readonly statusVariant = (s: RecruitmentDemandStatus) => STATUS_VARIANT[s];

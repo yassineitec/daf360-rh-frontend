@@ -1,5 +1,6 @@
 import { PROFILE_ACCESS } from '../profiles/profile-access';
 import { CANDIDATE_ACCESS } from '../candidates/candidate-access';
+import { REQUESTS_ACCESS } from '../requests/requests-access';
 
 /**
  * Accueil RH (/rh/accueil) — review RH-030. The page itself stays open (it is where /rh
@@ -20,9 +21,8 @@ export const HOME_ACCESS = {
   // Anniversaires: open to every user — the server sends day and month only, never the year.
 
   // ── Quick actions = the guard of the route each one opens ────────────────
-  /** /rh/requests — the route guard as set by review RH-017 (requests-access.ts on that branch;
-   *  import it from there once merged). HR_ADMIN_ROLES no longer opens it. */
-  REQUESTS: ['HR_UPDATE_PROFILE', 'RH_APPROVE_RECRUITMENT_DEMAND'],
+  /** /rh/requests — same list as its route guard (RH-017). */
+  REQUESTS: REQUESTS_ACCESS.PAGE,
   /** /rh/onboarding */
   ONBOARDING: ['HR_ONBOARDING'],
   /** /rh/conges/inbox */

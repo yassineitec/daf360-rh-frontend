@@ -17,6 +17,8 @@ import { EmployeeRequest, GeneratedDocument, requestTypeName } from './models/re
 import { PdfDownloadButtonComponent } from '../../shared/pdf-download-button/pdf-download-button.component';
 import { PdfDownloadService, GeneratedDocumentResponse } from '../../core/pdf/pdf-download.service';
 import { UserStore }       from '../../core/user.store';
+import { PROFILE_ACCESS }  from '../profiles/profile-access';
+import { REQUESTS_ACCESS } from './requests-access';
 import { ConfirmService }  from '../../core/confirm.service';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { PageGuideComponent } from '../../shared/guide/page-guide.component';
@@ -81,7 +83,7 @@ const GUIDE_STEPS: GuideStep[] = [
         [breadcrumbs]="breadcrumbs()"
         [breadcrumbLabel]="'REQUESTS.DETAIL.BREADCRUMB' | translate">
         <ng-container pageActions>
-          @if (req()?.status === 'SUBMITTED' && !isOfficer()) {
+          @if (req()?.status === 'SUBMITTED' && isOwn()) {
             <daf-button
               [options]="{ variant: 'ghost', size: 'sm', label: ('REQUESTS.DETAIL.CANCEL_BTN' | translate) }"
               (onClick)="cancelRequest()" />
@@ -149,7 +151,7 @@ const GUIDE_STEPS: GuideStep[] = [
                     </div>
                   }
                 </div>
-                @if (isOfficer()) {
+                @if (canOpenProfile()) {
                   <a [routerLink]="['/rh/profiles', req()!.employeeProfileId]"
                      class="mt-4 inline-block w-fit cursor-pointer text-[13px] font-medium text-tertiary underline underline-offset-2 hover:text-teal">
                     {{ 'REQUESTS.DETAIL.VIEW_FULL_PROFILE' | translate }}
@@ -364,23 +366,6 @@ const GUIDE_STEPS: GuideStep[] = [
               </div>
             </daf-card>
 
-            <!-- Generate document (officer + approved + document type) -->
-            @if (isDocumentType() && req()!.status === 'APPROVED' && isOfficer()) {
-              <daf-card [options]="{ variant: 'glass', padding: 'lg', radius: 'xl' }">
-                <h3 class="m-0 mb-2 flex items-center gap-2 text-[13px] font-semibold uppercase tracking-wider text-on-surface-variant">
-                  <span class="material-symbols-outlined text-[18px] text-teal">picture_as_pdf</span>
-                  {{ 'REQUESTS.DETAIL.DOC_GEN_TITLE' | translate }}
-                </h3>
-                <p class="m-0 mb-3 text-[13px] text-on-surface-variant">
-                  {{ 'REQUESTS.DETAIL.DOC_GEN_DESC' | translate }}
-                </p>
-                <daf-button
-                  [options]="{ variant: 'teal', iconStart: 'picture_as_pdf', disabled: generating(), loading: generating(),
-                               label: ('REQUESTS.DETAIL.GENERATE_DOC' | translate) }"
-                  (onClick)="generateDocument()" />
-              </daf-card>
-            }
-
           </div>
 
         </div>
@@ -425,7 +410,6 @@ export class RequestDetailComponent implements OnInit {
   });
   loading      = signal(true);
   saving       = signal(false);
-  generating   = signal(false);
   req          = signal<EmployeeRequest | null>(null);
   documents    = signal<GeneratedDocument[]>([]);
   errorMsg     = signal<string | null>(null);
@@ -440,12 +424,19 @@ export class RequestDetailComponent implements OnInit {
     'ATTESTATION_DOMICILIATION_SALAIRE',
   ];
 
-  isOfficer  = computed(() => this.userStore.isHrManager() || this.userStore.isAdmin());
+  /** The RH desk — review RH-019: exactly what POST /process checks, not isHrManager | isAdmin. */
+  isOfficer  = computed(() => REQUESTS_ACCESS.HR_REQUESTS.some(p => this.userStore.hasPermission(p)));
+  /** The caller filed this request: may cancel it, may not process it (four-eyes, RH-017/019). */
+  isOwn      = computed(() => {
+    const r = this.req();
+    return !!r && r.employeeProfileId === this.currentProfileId();
+  });
   canProcess = computed(() => {
     const s = this.req()?.status;
-    return this.isOfficer() && (s === 'SUBMITTED' || s === 'IN_REVIEW' || s === 'PENDING_L2');
+    return this.isOfficer() && !this.isOwn() && (s === 'SUBMITTED' || s === 'IN_REVIEW' || s === 'PENDING_L2');
   });
-  isDocumentType    = computed(() => false);
+  /** « Voir le profil complet » — the codes of /rh/profiles/:id (PROFILE_ACCESS.DETAIL, RH-002). */
+  canOpenProfile = computed(() => PROFILE_ACCESS.DETAIL.some(p => this.userStore.hasPermission(p)));
   isDocumentRequest = computed(() => {
     const r = this.req();
     return r ? this.DOCUMENT_TYPES.includes(r.typeCode ?? '') : false;
@@ -645,15 +636,6 @@ export class RequestDetailComponent implements OnInit {
       .subscribe(updated => {
         this.saving.set(false);
         if (updated) { this.req.set(updated); this.actionComment = ''; }
-      });
-  }
-
-  generateDocument() {
-    this.generating.set(true);
-    this.svc.generateDocument(this.requestId).pipe(catchError(() => of(null)))
-      .subscribe(docs => {
-        this.generating.set(false);
-        if (docs) this.documents.set(docs);
       });
   }
 

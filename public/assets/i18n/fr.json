@@ -4694,7 +4694,7 @@
     },
     "CARD": {
       "TITLE": "Et ensuite ?",
-      "TEXT": "« Voir le profil employé » ouvre sa fiche RH, pour compléter les documents, contrats et matériel. « Retour à la liste » revient à l'Onboarding."
+      "TEXT": "« Voir le profil employé » ouvre sa fiche RH, pour compléter les documents, contrats et matériel — le bouton n'apparaît que si vous avez accès aux fiches salariés. « Retour à la liste » revient à l'Onboarding."
     },
     "END": {
       "TITLE": "C'est terminé !",

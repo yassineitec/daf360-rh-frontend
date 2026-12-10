@@ -70,17 +70,9 @@ export class RequestsService {
     });
   }
 
-  /** Inbox: all pending + in-review requests for a pays. */
-  listPending(paysId: number, page = 0): Observable<PageResponse<EmployeeRequest>> {
-    return this.listRequests({ paysId, page, size: 30 });
-  }
-
   // ── Documents ─────────────────────────────────────────────────────────────
   listDocuments(requestId: number): Observable<GeneratedDocument[]> {
     return this.http.get<GeneratedDocument[]>(`${this.base}/requests/${requestId}/document`);
   }
 
-  generateDocument(requestId: number): Observable<GeneratedDocument[]> {
-    return this.http.post<GeneratedDocument[]>(`${this.base}/requests/${requestId}/generate`, null);
-  }
 }
