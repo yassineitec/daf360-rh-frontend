@@ -16,4 +16,16 @@ export const REQUESTS_ACCESS = {
    * two tabs, so a recruitment approver alone reaches the tab made for him (RH-017).
    */
   PAGE: ['HR_UPDATE_PROFILE', 'RH_APPROVE_RECRUITMENT_DEMAND'],
+  /**
+   * Recruitment demands: their history tab and the demand page /rh/requests-history/:id.
+   * RH_CREATE_RECRUITMENT_DEMAND alone reads only the caller's own demands (RH-020 / RH-021).
+   */
+  RECRUITMENT_READ: ['RH_VIEW_RECRUITMENT_DEMAND', 'RH_CREATE_RECRUITMENT_DEMAND', 'RH_APPROVE_RECRUITMENT_DEMAND'],
+  /** Every demand of the caller's entities (GET /api/hr/recruitment-demands); otherwise GET /mine. */
+  RECRUITMENT_ALL: ['RH_VIEW_RECRUITMENT_DEMAND', 'RH_APPROVE_RECRUITMENT_DEMAND'],
+  /**
+   * « Historique des demandes » /rh/requests-history, its menu entry and guide (RH-020): the
+   * OR of its two tabs — HR requests (HR_UPDATE_PROFILE) and recruitment demands.
+   */
+  HISTORY: ['HR_UPDATE_PROFILE', 'RH_VIEW_RECRUITMENT_DEMAND', 'RH_CREATE_RECRUITMENT_DEMAND', 'RH_APPROVE_RECRUITMENT_DEMAND'],
 } as const satisfies Record<string, readonly string[]>;

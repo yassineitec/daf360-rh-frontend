@@ -72,10 +72,10 @@ export const GUIDE_PAGES: GuidePageDef[] = [
     helpTab: 'requests', pattern: /(^|\/)requests\/\d+$/ },
   // A hiring request before the history, whose route would also match it.
   { guideKey: 'recruitment-demand', labelKey: 'GUIDE.PAGES.DEMAND_DETAIL', icon: 'work', route: 'requests-history',
-    permissions: ['RH_VIEW_RECRUITMENT_DEMAND', 'RH_CREATE_RECRUITMENT_DEMAND', 'RH_APPROVE_RECRUITMENT_DEMAND'],
+    permissions: [...REQUESTS_ACCESS.RECRUITMENT_READ],
     helpTab: 'requests', pattern: /(^|\/)requests-history\/\d+$/ },
   { guideKey: 'requests-history', labelKey: 'NAV.REQUESTS_HISTORY', icon: 'history', route: 'requests-history',
-    permissions: ['RH_VIEW_RECRUITMENT_DEMAND', 'RH_CREATE_RECRUITMENT_DEMAND', 'RH_APPROVE_RECRUITMENT_DEMAND'], helpTab: 'requests' },
+    permissions: [...REQUESTS_ACCESS.HISTORY], helpTab: 'requests' },
   { guideKey: 'missions-history', labelKey: 'NAV.MISSIONS_HISTORY', icon: 'history', route: 'missions/historique', permissions: ['RH_CREATE_MISSION'],
     helpTab: 'missions' },
   // An /rh/admin card, before 'admin' whose route also matches it.

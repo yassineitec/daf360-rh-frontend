@@ -301,7 +301,8 @@ const APP_NAV_DEFS: AppNavDef[] = [
   },
   {
     id: 'requests', labelKey: 'NAV.REQUESTS', icon: 'inbox',
-    permissions: [...REQUESTS_ACCESS.PAGE, 'RH_VIEW_RECRUITMENT_DEMAND', 'RH_CREATE_RECRUITMENT_DEMAND'],
+    // Review RH-017 / RH-020: the group = the union of its two entries.
+    permissions: [...REQUESTS_ACCESS.PAGE, ...REQUESTS_ACCESS.HISTORY],
     children: [
       {
         // L'écran que « Demandes » ouvrait avant de devenir un groupe.
@@ -317,7 +318,7 @@ const APP_NAV_DEFS: AppNavDef[] = [
         icon: 'history',
         // The historique page: decided HR requests + recruitment demands, one tab each.
         route: 'requests-history',
-        permissions: ['RH_VIEW_RECRUITMENT_DEMAND', 'RH_CREATE_RECRUITMENT_DEMAND', 'RH_APPROVE_RECRUITMENT_DEMAND'],
+        permissions: [...REQUESTS_ACCESS.HISTORY],   // review RH-020
       },
     ],
   },

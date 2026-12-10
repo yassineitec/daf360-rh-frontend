@@ -239,7 +239,7 @@ export const routes: Routes = [
       {
         path: 'requests-history',
         canActivate: [permissionGuard],
-        data: { permissions: ['RH_VIEW_RECRUITMENT_DEMAND', 'RH_CREATE_RECRUITMENT_DEMAND', 'RH_APPROVE_RECRUITMENT_DEMAND'] },
+        data: { permissions: [...REQUESTS_ACCESS.HISTORY] },   // review RH-020
         loadChildren: () =>
           import('./modules/recruitment-demands/recruitment-demands.routes').then(m => m.RECRUITMENT_DEMANDS_ROUTES),
       },
