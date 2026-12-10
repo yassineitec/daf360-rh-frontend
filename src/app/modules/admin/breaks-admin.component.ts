@@ -16,9 +16,7 @@ import {
   BreakTemplateDto, CreateBreakTemplateRequest,
 } from './breaks/break.model';
 import { WorkingTimeRegime } from './regimes/regime.model';
-import { RefDataService } from '../../core/ref/ref-data.service';
-import { PaysTimezone } from '../../core/ref/ref-data.model';
-import { UserStore } from '../../core/user.store';
+import { CountryPickerService } from '../../core/country-picker.service';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { rankIn, searchRows } from '../../shared/table-sort.utils';
 import { adminLabel } from '../../shared/utils/admin-label.utils';
@@ -232,19 +230,22 @@ export class BreaksAdminComponent implements OnChanges {
   private modal     = inject(ModalService);
   private translate = inject(TranslateService);
   protected perms   = inject(PermissionService);
-  private refData   = inject(RefDataService);
-  private userStore = inject(UserStore);
+  private countryPicker = inject(CountryPickerService);
 
   readonly paysId = input<number>(179);
 
-  readonly isSuperAdmin = this.userStore.isSuperAdmin;
-  availablePays = signal<PaysTimezone[]>([]);
-  /** Super admin's pick from the "Pays" filter field — null falls back to the input. */
+  /**
+   * « Pays » filter shown when the role's perimeter covers several entities (the
+   * /api/hr/ref/pays/header list, the same as the sidebar picker) — no code (review RH-050;
+   * was RH_SUPER_ADMIN, which the server ignores). The server refuses an entity outside it.
+   */
+  readonly canPickPays = computed(() => this.countryPicker.multiCountry());
+  /** The pick from the "Pays" filter field — null falls back to the input. */
   overridePaysId = signal<number | null>(null);
   readonly effectivePaysId = computed(() => this.overridePaysId() ?? this.paysId());
 
   readonly paysOptions = computed<SelectOption[]>(() =>
-    this.availablePays().map(p => ({ value: String(p.id), label: p.frenchLabel })));
+    this.countryPicker.countries().map(p => ({ value: String(p.id), label: p.label })));
 
   activeTab     = signal<BreakTab>('templates');
 
@@ -277,9 +278,8 @@ export class BreaksAdminComponent implements OnChanges {
         placeholder: this.translate.instant('ADMIN.regimes.breaks.regimePlaceholder'),
       },
     ];
-    // Super admin only: browse another country's break configuration instead of just
-    // the one the connected admin is scoped to.
-    if (this.isSuperAdmin()) {
+    // Several entities in the perimeter: browse another one's break configuration.
+    if (this.canPickPays()) {
       fields.push({
         name: 'paysId',
         label: this.translate.instant('ADMIN.catalog.holidays.colCountry'),
@@ -323,7 +323,7 @@ export class BreaksAdminComponent implements OnChanges {
     const regime = result['regimeId'];
     this.filterRegimeId.set(typeof regime === 'string' && regime ? Number(regime) : null);
 
-    if (this.isSuperAdmin()) {
+    if (this.canPickPays()) {
       const pays = result['paysId'];
       const nextPaysId = typeof pays === 'string' && pays ? Number(pays) : null;
       if (nextPaysId !== this.overridePaysId()) {
@@ -477,9 +477,7 @@ export class BreaksAdminComponent implements OnChanges {
   });
 
   constructor() {
-    if (this.isSuperAdmin()) {
-      this.refData.getPaysTimezones().subscribe(list => this.availablePays.set(list));
-    }
+    this.countryPicker.load();
   }
 
   ngOnChanges(changes: SimpleChanges): void {

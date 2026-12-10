@@ -15,6 +15,8 @@ import { injectHeaderPays } from '../../core/header-pays';
 import { RefDataService } from '../../core/ref/ref-data.service';
 import { PaysTimezone } from '../../core/ref/ref-data.model';
 import { AdminTab }    from './models/admin.model';
+import { ADMIN_TAB_ACCESS } from './admin-access';
+import { CountryPickerService } from '../../core/country-picker.service';
 import { AutorisationRulesAdminComponent } from './autorisation-rules-admin.component';
 import { TeletravailRulesAdminComponent } from './teletravail-rules-admin.component';
 import { RolesAdminComponent }        from './roles-admin.component';
@@ -107,66 +109,65 @@ const TONE_ICON: Record<string, { iconColor: string; iconBg: string }> = {
 type AdminCategory = 'access' | 'time' | 'career' | 'documents' | 'general';
 const CATEGORIES: AdminCategory[] = ['access', 'time', 'career', 'documents', 'general'];
 
-/** `permission`: one code, or any-of several (the audit log keeps the three it always had). */
-const TABS: { key: AdminTab; category: AdminCategory; labelKey: string; permission: string | string[]; icon: string; tone: keyof typeof TONE_ICON }[] = [
-  { key: 'roles', category: 'access',               labelKey: 'ADMIN.shell.tabs.roles',               permission: 'GET_ROLES',                  icon: 'admin_panel_settings', tone: 'primary' },
+/** `permission`: any-of codes, from ADMIN_TAB_ACCESS (permissions review RH-050). */
+const TABS: { key: AdminTab; category: AdminCategory; labelKey: string; permission: readonly string[]; icon: string; tone: keyof typeof TONE_ICON }[] = [
+  { key: 'roles', category: 'access',               labelKey: 'ADMIN.shell.tabs.roles',               permission: ADMIN_TAB_ACCESS['roles'], icon: 'admin_panel_settings', tone: 'primary' },
   // The account register: the only screen that shows accounts WITHOUT an HR file, which
   // every other list filters out on purpose.
-  { key: 'users', category: 'access',               labelKey: 'ADMIN.shell.tabs.users',               permission: 'GET_USERS',                  icon: 'person',                tone: 'secondary' },
-  { key: 'parameters', category: 'general',          labelKey: 'ADMIN.shell.tabs.parameters',          permission: 'GET_PAYS',                   icon: 'tune',                  tone: 'secondary' },
-  { key: 'holidays', category: 'time',            labelKey: 'ADMIN.shell.tabs.holidays',            permission: 'GET_HOLIDAYS',               icon: 'event',                 tone: 'teal' },
-  { key: 'request-types', category: 'general',       labelKey: 'ADMIN.shell.tabs.requestTypes',        permission: 'GET_ROLES',                  icon: 'description',           tone: 'primary' },
-  { key: 'regimes', category: 'time',             labelKey: 'ADMIN.shell.tabs.regimes',             permission: 'GET_ROLES',                  icon: 'schedule',              tone: 'warning' },
-  { key: 'lists', category: 'general',               labelKey: 'ADMIN.shell.tabs.lists',               permission: 'ADMIN_LISTS',                icon: 'list_alt',              tone: 'secondary' },
-  { key: 'notifications', category: 'general',       labelKey: 'ADMIN.shell.tabs.notifications',       permission: 'ADMIN_NOTIFICATIONS',        icon: 'notifications',         tone: 'primary' },
-  { key: 'breaks', category: 'time',               labelKey: 'ADMIN.shell.tabs.breaks',              permission: 'ADMIN_BREAKS',               icon: 'free_breakfast',        tone: 'teal' },
-  { key: 'ref-data', category: 'general',            labelKey: 'ADMIN.shell.tabs.refData',             permission: 'ADMIN_LISTS',                icon: 'storage',               tone: 'secondary' },
-  { key: 'overtime', category: 'time',             labelKey: 'ADMIN.shell.tabs.overtime',            permission: 'GET_PAYS',                   icon: 'more_time',             tone: 'warning' },
-  { key: 'interview-types', category: 'career',      labelKey: 'ADMIN.shell.tabs.interviewTypes',      permission: 'RH_ADMIN_INTERVIEW_TYPES',   icon: 'forum',                 tone: 'primary' },
+  { key: 'users', category: 'access',               labelKey: 'ADMIN.shell.tabs.users',               permission: ADMIN_TAB_ACCESS['users'], icon: 'person',                tone: 'secondary' },
+  { key: 'parameters', category: 'general',          labelKey: 'ADMIN.shell.tabs.parameters',          permission: ADMIN_TAB_ACCESS['parameters'], icon: 'tune',                  tone: 'secondary' },
+  { key: 'holidays', category: 'time',            labelKey: 'ADMIN.shell.tabs.holidays',            permission: ADMIN_TAB_ACCESS['holidays'], icon: 'event',                 tone: 'teal' },
+  { key: 'request-types', category: 'general',       labelKey: 'ADMIN.shell.tabs.requestTypes',        permission: ADMIN_TAB_ACCESS['request-types'], icon: 'description',           tone: 'primary' },
+  { key: 'regimes', category: 'time',             labelKey: 'ADMIN.shell.tabs.regimes',             permission: ADMIN_TAB_ACCESS['regimes'], icon: 'schedule',              tone: 'warning' },
+  { key: 'lists', category: 'general',               labelKey: 'ADMIN.shell.tabs.lists',               permission: ADMIN_TAB_ACCESS['lists'], icon: 'list_alt',              tone: 'secondary' },
+  { key: 'notifications', category: 'general',       labelKey: 'ADMIN.shell.tabs.notifications',       permission: ADMIN_TAB_ACCESS['notifications'], icon: 'notifications',         tone: 'primary' },
+  { key: 'breaks', category: 'time',               labelKey: 'ADMIN.shell.tabs.breaks',              permission: ADMIN_TAB_ACCESS['breaks'], icon: 'free_breakfast',        tone: 'teal' },
+  { key: 'ref-data', category: 'general',            labelKey: 'ADMIN.shell.tabs.refData',             permission: ADMIN_TAB_ACCESS['ref-data'], icon: 'storage',               tone: 'secondary' },
+  { key: 'overtime', category: 'time',             labelKey: 'ADMIN.shell.tabs.overtime',            permission: ADMIN_TAB_ACCESS['overtime'], icon: 'more_time',             tone: 'warning' },
+  { key: 'interview-types', category: 'career',      labelKey: 'ADMIN.shell.tabs.interviewTypes',      permission: ADMIN_TAB_ACCESS['interview-types'], icon: 'forum',                 tone: 'primary' },
   // Emails sent to candidates (the offer): recruitment configuration, same gate as the
   // interview types beside it — and what the backend checks (V134).
-  { key: 'candidate-emails', category: 'career',     labelKey: 'ADMIN.shell.tabs.candidateEmails',     permission: 'RH_ADMIN_INTERVIEW_TYPES',   icon: 'forward_to_inbox',      tone: 'primary' },
-  { key: 'offboarding-catalog', category: 'career',   labelKey: 'ADMIN.shell.tabs.offboardingCatalog',  permission: 'RH_MANAGE_OFFBOARDING',      icon: 'logout',                tone: 'danger' },
-  { key: 'document-templates', category: 'documents',    labelKey: 'ADMIN.shell.tabs.documentTemplates',   permission: 'HR_ADMIN_ROLES',             icon: 'article',               tone: 'teal' },
+  { key: 'candidate-emails', category: 'career',     labelKey: 'ADMIN.shell.tabs.candidateEmails',     permission: ADMIN_TAB_ACCESS['candidate-emails'], icon: 'forward_to_inbox',      tone: 'primary' },
+  { key: 'offboarding-catalog', category: 'career',   labelKey: 'ADMIN.shell.tabs.offboardingCatalog',  permission: ADMIN_TAB_ACCESS['offboarding-catalog'], icon: 'logout',                tone: 'danger' },
+  { key: 'document-templates', category: 'documents',    labelKey: 'ADMIN.shell.tabs.documentTemplates',   permission: ADMIN_TAB_ACCESS['document-templates'], icon: 'article',               tone: 'teal' },
   // Its own permission, not HR_ADMIN_ROLES: the folder browser in this tab can enumerate
   // every employee folder on the HR SharePoint site, which is a different capability from
   // editing roles even though the same people hold both today.
-  { key: 'sharepoint', category: 'documents',            labelKey: 'ADMIN.shell.tabs.sharepoint',          permission: 'ADMIN_SHAREPOINT',           icon: 'folder_shared',         tone: 'primary' },
+  { key: 'sharepoint', category: 'documents',            labelKey: 'ADMIN.shell.tabs.sharepoint',          permission: ADMIN_TAB_ACCESS['sharepoint'], icon: 'folder_shared',         tone: 'primary' },
   // The per-country catalogue of what may be uploaded into a dossier (document_types). Its
   // own card, not a SharePoint tab: a type exists whether or not it has a SharePoint folder.
-  // HR_ADMIN_ROLES: one of the three authorities the backend endpoints accept, and the one
-  // that already opens « Modèles de documents ».
-  { key: 'document-types', category: 'documents',        labelKey: 'ADMIN.shell.tabs.documentTypes',       permission: 'HR_ADMIN_ROLES',             icon: 'topic',                 tone: 'teal' },
+  // ADMIN_SHAREPOINT: the code of the /api/hr/sharepoint/document-types* endpoints (RH-050).
+  { key: 'document-types', category: 'documents',        labelKey: 'ADMIN.shell.tabs.documentTypes',       permission: ADMIN_TAB_ACCESS['document-types'], icon: 'topic',                 tone: 'teal' },
   // The leave-type catalogue: what a congé IS, as opposed to the congés themselves, which
   // live under /rh/conges. It belongs with the other configurable lists and not in its own
   // nav group — someone adding a leave type is doing the same thing as someone adding a
   // holiday or a request type, and looks in the same place for it.
-  { key: 'absence-types', category: 'time',         labelKey: 'ADMIN.shell.tabs.absenceTypes',        permission: 'CREATE_ABSENCE_TYPE',        icon: 'beach_access',          tone: 'teal' },
+  { key: 'absence-types', category: 'time',         labelKey: 'ADMIN.shell.tabs.absenceTypes',        permission: ADMIN_TAB_ACCESS['absence-types'], icon: 'beach_access',          tone: 'teal' },
   // Which days an entity rests, and its two default leave delays. Same gate as the timezone
   // setting it sits beside — configuring an entity's hours and configuring which days it
   // works at all are the same job.
-  { key: 'pays-calendar', category: 'time',         labelKey: 'ADMIN.shell.tabs.paysCalendar',        permission: 'ADMIN_REGIMES',              icon: 'calendar_month',        tone: 'warning' },
+  { key: 'pays-calendar', category: 'time',         labelKey: 'ADMIN.shell.tabs.paysCalendar',        permission: ADMIN_TAB_ACCESS['pays-calendar'], icon: 'calendar_month',        tone: 'warning' },
   // Autorisation quotas per entity. Same gate as the calendar beside it — both decide what
   // an entity's working rules ARE, rather than acting on one person's request.
-  { key: 'autorisation-rules', category: 'time',    labelKey: 'ADMIN.shell.tabs.autorisationRules',   permission: 'ADMIN_REGIMES',              icon: 'schedule',              tone: 'warning' },
+  { key: 'autorisation-rules', category: 'time',    labelKey: 'ADMIN.shell.tabs.autorisationRules',   permission: ADMIN_TAB_ACCESS['autorisation-rules'], icon: 'schedule',              tone: 'warning' },
   // Télétravail rules per entity — durations (the half-day option), caps, notice, balance.
   // Same gate as the autorisation rules beside it, for the same reason.
-  { key: 'teletravail-rules', category: 'time',     labelKey: 'ADMIN.shell.tabs.teletravailRules',    permission: 'ADMIN_REGIMES',              icon: 'home_work',             tone: 'warning' },
-  // How many days ahead HR hears about a contract end / a trial-period end. ADMIN_ROLES
-  // because that is what the backend's config update checks.
-  { key: 'contract-alerts', category: 'career',       labelKey: 'ADMIN.shell.tabs.contractAlerts',      permission: 'ADMIN_ROLES',                icon: 'event_upcoming',        tone: 'danger' },
+  { key: 'teletravail-rules', category: 'time',     labelKey: 'ADMIN.shell.tabs.teletravailRules',    permission: ADMIN_TAB_ACCESS['teletravail-rules'], icon: 'home_work',             tone: 'warning' },
+  // How many days ahead HR hears about a contract end / a trial-period end. RH_MANAGE_ALERTS,
+  // what the backend's configs and « Lancer la vérification » check (RH-050).
+  { key: 'contract-alerts', category: 'career',       labelKey: 'ADMIN.shell.tabs.contractAlerts',      permission: ADMIN_TAB_ACCESS['contract-alerts'], icon: 'event_upcoming',        tone: 'danger' },
   // Questions / answers typed by HR, shown by the help assistant and « Aide & guides » next
-  // to the FAQ shipped with the app. HR_ADMIN_ROLES: what the backend's HelpFaqService checks.
-  { key: 'help-faq', category: 'general',              labelKey: 'ADMIN.shell.tabs.helpFaq',             permission: 'HR_ADMIN_ROLES',             icon: 'smart_toy',             tone: 'teal' },
+  // to the FAQ shipped with the app. RH_ADMIN_HELP_FAQ: what HelpFaqService checks (RH-050).
+  { key: 'help-faq', category: 'general',              labelKey: 'ADMIN.shell.tabs.helpFaq',             permission: ADMIN_TAB_ACCESS['help-faq'], icon: 'smart_toy',             tone: 'teal' },
   // The merged audit_log + audit_trail timeline. Was a sidebar entry of its own (/rh/audit,
-  // which now redirects here); same three codes as that route had, so nobody loses it.
-  { key: 'audit', category: 'access',                 labelKey: 'ADMIN.shell.tabs.audit',
-    permission: ['HR_ADMIN_ROLES', 'HR_CREATE_PROFILE', 'HR_UPDATE_PROFILE'],                                    icon: 'history',               tone: 'secondary' },
+  // which now redirects here). RH_VIEW_AUDIT_LOG (RH-050), given to the roles that held one of
+  // the three codes it used to take.
+  { key: 'audit', category: 'access',                 labelKey: 'ADMIN.shell.tabs.audit', permission: ADMIN_TAB_ACCESS['audit'], icon: 'history',               tone: 'secondary' },
 ];
 
 /** Any-of check over a tab's one or several codes. */
-function holdsTabPermission(store: UserStore, permission: string | string[]): boolean {
-  return (Array.isArray(permission) ? permission : [permission]).some(p => store.hasPermission(p));
+function holdsTabPermission(store: UserStore, permission: readonly string[]): boolean {
+  return permission.some(p => store.hasPermission(p));
 }
 
 /** Steps of the page guide, started from « Aide & guides »; `target` = a `data-guide` anchor. */
@@ -214,7 +215,7 @@ const GUIDE_STEPS: GuideStep[] = [
     PageGuideComponent,
   ],
   template: `
-    @if (!isAdmin()) {
+    @if (!hasAnyCard()) {
       <div class="access-denied">
         <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1">
           <circle cx="12" cy="12" r="10"/>
@@ -410,12 +411,10 @@ export class AdminComponent {
   rolesDetailOpen = signal(false);
   notificationDetailOpen = signal(false);
   /**
-   * Opens the panel. Also true for someone who holds one section's own permission (a
-   * CREATE_ABSENCE_TYPE or ADMIN_LISTS holder): the route lets them in, and they would
-   * otherwise land on « Accès refusé » with their section a click away.
+   * « Accès refusé » only when the user has NO card (review RH-050). The isAdmin() /
+   * isHrManager() shortcuts are gone: they let in people with no card at all (an empty home).
    */
-  isAdmin     = computed(() => this.userStore.isAdmin() || this.userStore.isHrManager()
-    || TABS.some(t => holdsTabPermission(this.userStore, t.permission)));
+  hasAnyCard  = computed(() => this.visibleTabs().length > 0);
 
   availablePays  = signal<PaysTimezone[]>([]);
 
@@ -428,12 +427,13 @@ export class AdminComponent {
   private readonly ownPaysId = computed(() => this.userStore.currentUser()?.paysId ?? 52);
 
   /**
-   * Same two permissions that open the cross-country scope server side (TenantService:
-   * ADMIN_ROLES, RH_SUPER_ADMIN). Anyone else stays on their own entity, whatever the flags:
-   * the backend would refuse their writes on another one.
+   * The flags pick the entity when the role's « Périmètre pays » covers several entities (the
+   * /api/hr/ref/pays/header list) — no code (review RH-050). The server has only followed the
+   * role's perimeter since 2026-11-23 (TenantService.getPaysScope); RH_SUPER_ADMIN / ADMIN_ROLES
+   * no longer play any part, so they no longer decide here either.
    */
-  canSwitchPays = computed(() =>
-    this.userStore.isSuperAdmin() || this.userStore.hasPermission('ADMIN_ROLES'));
+  private readonly countryPicker = inject(CountryPickerService);
+  canSwitchPays = computed(() => this.countryPicker.multiCountry());
 
   /**
    * L'entité que règlent toutes les cartes, tirée des drapeaux (plus de sélecteur sur la page) :
@@ -468,8 +468,9 @@ export class AdminComponent {
 
   readonly toneIcon = (tone: keyof typeof TONE_ICON) => TONE_ICON[tone];
 
+  /** Each card on its own code(s) — no isAdmin() shortcut (review RH-050). */
   visibleTabs = computed(() =>
-    TABS.filter(t => holdsTabPermission(this.userStore, t.permission) || this.userStore.isAdmin())
+    TABS.filter(t => holdsTabPermission(this.userStore, t.permission))
   );
 
   private translate = inject(TranslateService);
@@ -530,6 +531,7 @@ export class AdminComponent {
 
   constructor() {
     this.refData.getPaysTimezones().subscribe(list => this.availablePays.set(list));
+    this.countryPicker.load();
 
     // Changement d'entité (drapeaux) : les filtres mémorisés des sections sont ceux de
     // l'ancienne (un département, un rôle de là-bas) — on les oublie, et `paysKey` reconstruit

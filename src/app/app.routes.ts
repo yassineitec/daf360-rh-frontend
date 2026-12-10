@@ -12,6 +12,7 @@ import { InlineTranslateLoader } from './core/inline-translate.loader';
 import { environment } from '../environments/environment';
 
 import { CANDIDATE_ACCESS } from './modules/candidates/candidate-access';
+import { ADMIN_ACCESS } from './modules/admin/admin-access';
 
 import en from '@public/assets/i18n/en.json';
 import fr from '@public/assets/i18n/fr.json';
@@ -245,11 +246,9 @@ export const routes: Routes = [
       {
         path: 'admin',
         canActivate: [permissionGuard],
-        // CREATE_ABSENCE_TYPE: the leave-type catalogue is an Administration tab, so whoever
-        // may configure it must be able to reach this page even holding no other admin code.
-        // HR_CREATE_PROFILE / HR_UPDATE_PROFILE: the « Journal d'audit » tab, for the same reason.
-        data: { permissions: ['ADMIN_ROLES', 'HR_ADMIN_ROLES', 'GET_ROLES', 'ADMIN_LISTS', 'ADMIN_REGIMES', 'ADMIN_BREAKS', 'ADMIN_NOTIFICATIONS', 'CREATE_ABSENCE_TYPE',
-                              'HR_CREATE_PROFILE', 'HR_UPDATE_PROFILE'] },
+        // The OR of every card's codes (review RH-050, rule RH-001): whoever holds one card's
+        // code reaches the page — the guard used to forget seven of them.
+        data: { permissions: [...ADMIN_ACCESS] },
         loadChildren: () =>
           import('./modules/admin/admin.routes').then(m => m.ADMIN_ROUTES),
       },

@@ -26,6 +26,14 @@ export interface RoleListItem {
   userCount: number;
 }
 
+/** One line of GET /api/hr/admin/roles/options — what a role picker needs (review RH-050). */
+export interface RoleOption {
+  id: number;
+  frenchName: string;
+  englishName?: string | null;
+  userCount: number;
+}
+
 /** `description`: what the code lets a person do (generated from daf360-permissions-review/registry.json). */
 export interface PermissionCodeItem { code: string; label: string; description?: string; }
 export interface PermissionGroup    { groupName: string; permissions: PermissionCodeItem[]; }

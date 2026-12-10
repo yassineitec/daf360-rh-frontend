@@ -14,11 +14,13 @@
         [debounce]="200"
         (valueChange)="onSearch($event)"
         [table]="table() ?? null">
-        <daf-button data-guide="roles-new"
-          [label]="'ADMIN.roles.list.NEW_ROLE' | translate"
-          variant="teal"
-          [options]="{ iconStart: 'add' }"
-          (onClick)="createClicked.emit()" />
+        @if (canManage()) {
+          <daf-button data-guide="roles-new"
+            [label]="'ADMIN.roles.list.NEW_ROLE' | translate"
+            variant="teal"
+            [options]="{ iconStart: 'add' }"
+            (onClick)="createClicked.emit()" />
+        }
       </daf-search-toolbar>
 
       @if (loading()) {

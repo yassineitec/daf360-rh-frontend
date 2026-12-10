@@ -1,6 +1,8 @@
 import { Component, TemplateRef, computed, inject, input, OnChanges, SimpleChanges, signal, untracked, viewChild } from '@angular/core';
 import { catchError, of } from 'rxjs';
 import { AdminService }     from './admin.service';
+import { UserStore }        from '../../core/user.store';
+import { ADMIN_WRITE }      from './admin-access';
 import { HOLIDAY_CALENDAR_CONFIG_KEY, ParameterSet } from './models/admin.model';
 import { SpinnerComponent } from '../../shared/spinner.component';
 import {
@@ -48,6 +50,7 @@ const PARAMETER_SORT: Record<string, (p: ParameterSet) => string | number | null
         <h3 class="col-title">{{ 'ADMIN.data.parameters.TITLE' | translate }}</h3>
         <p class="col-sub">{{ 'ADMIN.data.parameters.SUBTITLE' | translate }}</p>
       </div>
+      @if (canEdit()) {
       <div class="header-actions" data-guide="parameters-actions">
         <!-- Desktop/tablet: full labeled buttons -->
         <daf-button
@@ -75,6 +78,7 @@ const PARAMETER_SORT: Record<string, (p: ParameterSet) => string | number | null
           (onClick)="startAdd()"
         />
       </div>
+      }
     </div>
 
     @if (loading()) { <div class="center"><app-spinner /></div> }
@@ -85,7 +89,9 @@ const PARAMETER_SORT: Record<string, (p: ParameterSet) => string | number | null
           <!-- The backend seed skips any pays holding at least one row — including this hidden one. -->
           <p class="seed-blocked">{{ 'ADMIN.data.parameters.SEED_BLOCKED_BY_CALENDAR' | translate }}</p>
         }
-        <daf-button [label]="'ADMIN.data.parameters.INIT_DEFAULT_VALUES' | translate" variant="ghost" (onClick)="seed()" />
+        @if (canEdit()) {
+          <daf-button [label]="'ADMIN.data.parameters.INIT_DEFAULT_VALUES' | translate" variant="ghost" (onClick)="seed()" />
+        }
       </div>
     } @else {
       <!-- Same toolbar as the other list pages: the search filters the rows, and [table]
@@ -203,6 +209,14 @@ export class ParametersAdminComponent implements OnChanges {
   private svc   = inject(AdminService);
   private modal = inject(ModalService);
   private t     = inject(TranslateService);
+  private userStore = inject(UserStore);
+
+  /**
+   * Initialiser / Ajouter / Modifier / Supprimer = the server's write code (ParameterSetController:
+   * HR_ADMIN_ROLES) — review RH-050. They were open to every holder of the card. The final code
+   * follows the pending payroll question (RH-009).
+   */
+  readonly canEdit = computed(() => ADMIN_WRITE.PARAMETERS.some(p => this.userStore.hasPermission(p)));
   private modalRef?: ModalRef;
   bodyTpl = viewChild.required<TemplateRef<unknown>>('bodyTpl');
 
@@ -297,7 +311,7 @@ export class ParametersAdminComponent implements OnChanges {
       // Rows are one client-side page; this component sorts the whole list (sortByColumn).
       manualSort:        true,
       ...(sort ? { defaultSort: sort } : {}),
-      actions: [
+      actions: !this.canEdit() ? [] : [
         {
           id: 'save', icon: 'check',
           tooltip: this.t.instant('ADMIN.data.parameters.SAVE'),

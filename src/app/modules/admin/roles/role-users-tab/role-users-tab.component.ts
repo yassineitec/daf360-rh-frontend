@@ -12,6 +12,8 @@ import { RoleListItem, RoleUserItem } from '../role.model';
 import { RoleManagementService } from '../role-management.service';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { roleLabel } from '../../../../shared/utils/admin-label.utils';
+import { UserStore } from '../../../../core/user.store';
+import { ADMIN_WRITE } from '../../admin-access';
 
 const PAGE_SIZE = 5;
 
@@ -57,6 +59,13 @@ export class RoleUsersTabComponent {
 
   private svc = inject(RoleManagementService);
   private translate = inject(TranslateService);
+  private userStore = inject(UserStore);
+
+  /**
+   * « Ajouter un utilisateur » / Retirer: POST / DELETE /roles/{id}/users and the search check
+   * ADMIN_ROLES | HR_ADMIN_ROLES (review RH-050). The list itself also reads with GET_ROLES.
+   */
+  readonly canManage = computed(() => ADMIN_WRITE.ROLES.some(p => this.userStore.hasPermission(p)));
 
   /** The role's name in the UI language (tab title). */
   roleName(): string {
@@ -153,7 +162,7 @@ export class RoleUsersTabComponent {
       sortLabel:         t('REQUESTS.TABLE.SORT_BY'),
       manualSort:        true,
       ...(sort ? { defaultSort: sort } : {}),
-      actions: [{
+      actions: !this.canManage() ? [] : [{
         id: 'remove', icon: 'close',
         tooltip: t('ADMIN.roles.users.REMOVE_TOOLTIP'),
         onClick: (row: TableRow) => this.removeUser(row['_source'] as RoleUserItem),

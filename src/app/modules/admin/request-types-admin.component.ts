@@ -1,6 +1,7 @@
 import { Component, TemplateRef, computed, inject, input, OnChanges, SimpleChanges, signal, untracked, viewChild } from '@angular/core';
 import { catchError, of } from 'rxjs';
 import { AdminService }        from './admin.service';
+import { UserStore }           from '../../core/user.store';
 import { RequestTypeCatalog }  from './models/admin.model';
 import { SpinnerComponent }    from '../../shared/spinner.component';
 import {
@@ -56,6 +57,7 @@ const PAGE_SIZE = 5;
         <h3 class="col-title">{{ 'ADMIN.catalog.requestTypes.title' | translate }}</h3>
         <p class="col-sub">{{ 'ADMIN.catalog.requestTypes.subtitle' | translate }}</p>
       </div>
+      @if (canEdit()) {
       <div class="header-actions" data-guide="request-types-actions">
         <daf-button
           class="desktop-only"
@@ -81,13 +83,16 @@ const PAGE_SIZE = 5;
           (onClick)="openAdd()"
         />
       </div>
+      }
     </div>
 
     @if (loading()) { <div class="center"><app-spinner /></div> }
     @else if (types().length === 0) {
       <div class="empty-state">
         <p>{{ 'ADMIN.catalog.requestTypes.empty' | translate }}</p>
-        <daf-button [label]="'ADMIN.catalog.requestTypes.initFull' | translate" variant="ghost" (onClick)="seed()" />
+        @if (canEdit()) {
+          <daf-button [label]="'ADMIN.catalog.requestTypes.initFull' | translate" variant="ghost" (onClick)="seed()" />
+        }
       </div>
     } @else {
       <!-- Same toolbar as the other list pages: the search filters the rows, and [table]
@@ -244,6 +249,13 @@ export class RequestTypesAdminComponent implements OnChanges {
   private svc   = inject(AdminService);
   private modal = inject(ModalService);
   private translate = inject(TranslateService);
+  private userStore = inject(UserStore);
+
+  /**
+   * Initialiser / Ajouter / Modifier / Désactiver = ADMIN_LISTS, what RequestTypeCatalogController
+   * writes with since review RH-050 (was HR_ADMIN_ROLES; the card opened with GET_ROLES).
+   */
+  readonly canEdit = computed(() => this.userStore.hasPermission('ADMIN_LISTS'));
 
   paysId = input(179);
 
@@ -325,7 +337,7 @@ export class RequestTypesAdminComponent implements OnChanges {
       // Rows are one client-side page; this component sorts the whole list (sortByColumn).
       manualSort:        true,
       ...(sort ? { defaultSort: sort } : {}),
-      actions: [
+      actions: !this.canEdit() ? [] : [
         {
           id: 'edit', icon: 'edit',
           tooltip: this.translate.instant('ADMIN.catalog.requestTypes.actionEdit'),

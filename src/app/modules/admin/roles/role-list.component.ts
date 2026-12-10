@@ -7,6 +7,8 @@ import { RoleListItem } from './role.model';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { roleLabel } from '../../../shared/utils/admin-label.utils';
 import { rememberAdminState } from '../admin-section-state';
+import { UserStore } from '../../../core/user.store';
+import { ADMIN_WRITE } from '../admin-access';
 
 type RoleSort = { key: string; dir: 'asc' | 'desc' };
 type RoleSortValues = Record<string, (r: RoleListItem) => string | number | null>;
@@ -45,6 +47,13 @@ function sortRoles(items: RoleListItem[], sort: RoleSort | null, values: RoleSor
 })
 export class RoleListComponent {
   private translate = inject(TranslateService);
+  private userStore = inject(UserStore);
+
+  /**
+   * « Nouveau rôle » and the row's delete: what RoleController#create / #delete check —
+   * ADMIN_ROLES | HR_ADMIN_ROLES (review RH-050). A GET_ROLES reader saw them and got a 403.
+   */
+  readonly canManage = computed(() => ADMIN_WRITE.ROLES.some(p => this.userStore.hasPermission(p)));
 
   // Inputs
   roles          = input<RoleListItem[]>([]);
@@ -160,7 +169,7 @@ export class RoleListComponent {
     sortLabel:         t('REQUESTS.TABLE.SORT_BY'),
     manualSort:        true,
     ...(sort ? { defaultSort: sort } : {}),
-    actions: [{
+    actions: !this.canManage() ? [] : [{
       id: 'delete', icon: 'delete',
       tooltip: this.translate.instant('ADMIN.roles.list.DELETE_TOOLTIP'),
       disabled: (row: TableRow) => (row['_source'] as RoleListItem).userCount > 0,

@@ -246,8 +246,11 @@ export class ContractAlertsAdminComponent implements OnChanges {
   readonly trialActions = TRIAL_ACTIONS;
   readonly endActions   = END_ACTIONS;
 
-  /** The manual trigger needs the same permission as the backend endpoint. */
-  canRunNow = computed(() => this.userStore.hasPermission('RH_MANAGE_ALERTS') || this.userStore.isAdmin());
+  /**
+   * The manual trigger needs the same permission as the backend endpoint — RH_MANAGE_ALERTS alone
+   * (review RH-050: the isAdmin() shortcut showed it to CREATE/UPDATE/DELETE_ROLE, HR_ADMIN_ROLES → 403).
+   */
+  canRunNow = computed(() => this.userStore.hasPermission('RH_MANAGE_ALERTS'));
 
   /** Every lifecycle type, plus any extra code configured for this entity. */
   readonly lines = computed<Line[]>(() => {

@@ -72,7 +72,7 @@
                 <h3 class="rpt-section-name">{{ s.name }}</h3>
                 <span class="rpt-section-meta">{{ 'ADMIN.roles.permissions.SECTION_COUNT' | translate:{ granted: s.granted, total: s.total } }}</span>
               </div>
-              @if (!searching()) {
+              @if (!searching() && canManage()) {
                 <div class="rpt-section-actions">
                   <daf-button [label]="'ADMIN.roles.permissions.GRANT_SECTION' | translate" variant="ghost"
                               [options]="{ size: 'sm', iconStart: 'done_all', disabled: s.granted === s.total || saving() }"
@@ -101,7 +101,7 @@
                   <daf-toggle
                     [checked]="isChecked(perm.code)"
                     (checkedChange)="setChecked(perm.code, $event)"
-                    [options]="{ disabled: saving() }" />
+                    [options]="{ disabled: saving() || !canManage() }" />
                 </li>
               } @empty {
                 <li class="rpt-row-empty">{{ 'ADMIN.roles.permissions.SECTION_EMPTY' | translate }}</li>
@@ -114,7 +114,7 @@
   }
 
   <!-- Unsaved changes: one place to save or drop them -->
-  @if (dirty()) {
+  @if (dirty() && canManage()) {
     <div class="rpt-savebar" role="region" [attr.aria-label]="'ADMIN.roles.permissions.UNSAVED_ARIA' | translate">
       <span class="material-symbols-outlined rpt-savebar-icon">edit_note</span>
       <span class="rpt-savebar-text">{{ 'ADMIN.roles.permissions.UNSAVED' | translate:{ count: changedCodes().length } }}</span>

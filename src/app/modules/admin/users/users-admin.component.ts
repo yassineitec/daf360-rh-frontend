@@ -18,6 +18,7 @@ import { BilingualRoleName, roleLabel } from '../../../shared/utils/admin-label.
 import { formatFirstName, formatLastName } from '../../../shared/utils/person-name.utils';
 import { flagDataUri } from '../flag-svgs';
 import { rememberAdminState } from '../admin-section-state';
+import { UserStore } from '../../../core/user.store';
 import { PageGuideComponent } from '../../../shared/guide/page-guide.component';
 import { GuideStep } from '../../../shared/guide/page-guide.types';
 
@@ -222,9 +223,11 @@ const PAGE_SIZE_OPTIONS = [10, 20, 50, 100];
                 <div><dt class="text-body-sm text-on-surface-variant">{{ 'ADMIN.users.balances.teletravail' | translate }}</dt>
                      <dd class="m-0 font-semibold tabular-nums">{{ days(u.soldeTeletravail) }}</dd></div>
               </dl>
-              <daf-button [label]="'ADMIN.users.editBalances' | translate" variant="secondary"
-                          [options]="{ size: 'sm', iconStart: 'edit_calendar', fullWidth: true }"
-                          (onClick)="openBalances(u)" />
+              @if (canUpdate()) {
+                <daf-button [label]="'ADMIN.users.editBalances' | translate" variant="secondary"
+                            [options]="{ size: 'sm', iconStart: 'edit_calendar', fullWidth: true }"
+                            (onClick)="openBalances(u)" />
+              }
             </div>
           } @empty {
             <div class="col-span-full flex flex-col items-center gap-2 rounded-xl border
@@ -264,6 +267,7 @@ const PAGE_SIZE_OPTIONS = [10, 20, 50, 100];
           </ng-template>
 
           <ng-template dafCell="_actions" let-row>
+            @if (canUpdate()) {
             <div class="flex items-center justify-end gap-2">
               <!-- A calendar, not a piggy bank: these are days off, not money. -->
               <rh-table-action id="edit" icon="edit_calendar" [tooltip]="'ADMIN.users.editBalancesTooltip' | translate"
@@ -277,6 +281,7 @@ const PAGE_SIZE_OPTIONS = [10, 20, 50, 100];
                                  : 'ADMIN.users.toPersonTooltip') | translate"
                                (action)="onToggleEmployee(row['_s'])" />
             </div>
+            }
           </ng-template>
 
         </daf-data-table>
@@ -384,6 +389,16 @@ const PAGE_SIZE_OPTIONS = [10, 20, 50, 100];
 })
 export class UsersAdminComponent implements OnInit {
   private readonly http = inject(HttpClient);
+  private readonly userStore = inject(UserStore);
+
+  /** « Nouveau compte » — AdminUserController#create checks CREATE_USER (review RH-050). */
+  readonly canCreate = computed(() => this.userStore.hasPermission('CREATE_USER'));
+  /**
+   * « Synchroniser », the balances and the person / technical switch — UPDATE_USER, what
+   * /propagate, /{id}/balances and /{id}/is-employee check (review RH-050). They were open:
+   * a GET_USERS reader saw them and got a 403.
+   */
+  readonly canUpdate = computed(() => this.userStore.hasPermission('UPDATE_USER'));
   private readonly notify = inject(NotificationService);
   private readonly translate = inject(TranslateService);
   private readonly base = `${environment.hrApiUrl}/api/hr/admin/users`;
@@ -481,14 +496,18 @@ export class UsersAdminComponent implements OnInit {
   // trigger right next to it is teal, and two teal buttons side by side read as one.
   readonly toolbarActions = computed<ToolbarAction[]>(() => {
     this.translate.currentLang();
-    return [
-      { id: 'create', label: this.t('ADMIN.users.toolbar.create'), icon: 'person_add', position: 'right', variant: 'primary' },
-      {
+    const actions: ToolbarAction[] = [];
+    if (this.canCreate()) {
+      actions.push({ id: 'create', label: this.t('ADMIN.users.toolbar.create'), icon: 'person_add', position: 'right', variant: 'primary' });
+    }
+    if (this.canUpdate()) {
+      actions.push({
         id: 'sync', label: this.t('ADMIN.users.toolbar.sync'), icon: 'sync', position: 'right',
         tooltip: this.t('ADMIN.users.toolbar.syncTooltip'),
         disabled: this.propagating(),
-      },
-    ];
+      });
+    }
+    return actions;
   });
 
   readonly filterFields = computed<FilterField[]>(() => {
@@ -674,7 +693,9 @@ export class UsersAdminComponent implements OnInit {
   ngOnInit(): void {
     this.loadedPays = this.pays();
     this.load();
-    this.http.get<({ id: number } & BilingualRoleName)[]>(`${environment.hrApiUrl}/api/hr/admin/roles`)
+    // Light list (id + names), readable with GET_USERS / CREATE_USER — the full
+    // /api/hr/admin/roles needs a role-administration code (review RH-050).
+    this.http.get<({ id: number } & BilingualRoleName)[]>(`${environment.hrApiUrl}/api/hr/admin/roles/options`)
       .subscribe({ next: r => this.roles.set(r ?? []), error: () => this.roles.set([]) });
     this.http.get<{ id: number; frenchLabel: string | null; isoCode: string | null }[]>(
       `${environment.hrApiUrl}/api/hr/ref/pays`)

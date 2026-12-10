@@ -51,8 +51,9 @@ export class AbsenceTypesService {
   }
 
   /** Roles for the approver picker — the endpoint the role admin screen already uses. */
+  /** Approver-role picker — light list readable with CREATE_ABSENCE_TYPE (review RH-050). */
   roles(): Observable<RoleOption[]> {
-    return this.http.get<RoleOption[]>(`${environment.hrApiUrl}/api/hr/admin/roles`);
+    return this.http.get<RoleOption[]>(`${environment.hrApiUrl}/api/hr/admin/roles/options`);
   }
 
   /** « Activité » du catalogue : créations, modifications, activations, retraits. */

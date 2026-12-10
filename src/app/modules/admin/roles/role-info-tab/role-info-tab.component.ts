@@ -15,6 +15,8 @@ import { flagDataUri } from '../../flag-svgs';
 import { RoleManagementService } from '../role-management.service';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { roleLabel } from '../../../../shared/utils/admin-label.utils';
+import { UserStore } from '../../../../core/user.store';
+import { ADMIN_WRITE } from '../../admin-access';
 
 @Component({
   selector: 'app-role-info-tab',
@@ -31,6 +33,14 @@ export class RoleInfoTabComponent {
 
   private svc = inject(RoleManagementService);
   private translate = inject(TranslateService);
+  private userStore = inject(UserStore);
+
+  /**
+   * Fields editable, Enregistrer and Supprimer shown: what RoleController#update / #delete and
+   * PUT /pays-scope check — ADMIN_ROLES | HR_ADMIN_ROLES (review RH-050). A GET_ROLES reader
+   * sees the role read-only instead of editing it into a 403.
+   */
+  readonly canManage = computed(() => ADMIN_WRITE.ROLES.some(p => this.userStore.hasPermission(p)));
 
   frenchName        = signal('');
   englishName       = signal('');

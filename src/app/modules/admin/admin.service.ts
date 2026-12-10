@@ -2,6 +2,7 @@ import { inject, Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import { RoleOption } from './roles/role.model';
 import {
   Holiday, HolidayDto, ParameterDto, ParameterSet,
   RegimeDto, RequestTypeCatalog, RequestTypeDto,
@@ -17,8 +18,13 @@ export class AdminService {
   private hrBase = `${environment.hrApiUrl}/api/hr`;
 
   // ── Roles & Permissions ───────────────────────────────────────────────────
-  listRoles(): Observable<Role[]> {
-    return this.http.get<Role[]>(`${this.base}/roles`);
+  /**
+   * Role PICKER list (id + names) — GET /roles/options, readable by the screens that need a
+   * picker (review RH-050). The full /roles needs a role-administration code: the offboarding
+   * validator picker stayed empty for an RH_MANAGE_OFFBOARDING holder.
+   */
+  listRoles(): Observable<RoleOption[]> {
+    return this.http.get<RoleOption[]>(`${this.base}/roles/options`);
   }
 
   getRole(id: number): Observable<Role> {

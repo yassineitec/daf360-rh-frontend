@@ -21,7 +21,7 @@ type Lang = 'fr' | 'en' | 'ar';
  * guides »). French is required; English and Arabic are optional (the screens fall back to
  * French). A question is published (shown) or not; it can be edited, unpublished or deleted.
  *
- * Company-wide: no pays picker effect. Writes need HR_ADMIN_ROLES (backend `HelpFaqService`).
+ * Company-wide: no pays picker effect. Writes need RH_ADMIN_HELP_FAQ (backend `HelpFaqService`, review RH-050).
  */
 @Component({
   selector: 'app-help-faq-admin',

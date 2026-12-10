@@ -22,15 +22,17 @@
     (valueChange)="onLocalSearch($event)"
     [table]="table() ?? null">
     <!-- « Ajouter un utilisateur » / « Fermer » toggle for the add-user panel. -->
-    <daf-button
-      [label]="(showAddPanel() ? 'ADMIN.roles.users.CLOSE' : 'ADMIN.roles.users.ADD_USER') | translate"
-      [variant]="showAddPanel() ? 'secondary' : 'teal'"
-      [options]="{ iconStart: showAddPanel() ? 'close' : 'add' }"
-      (onClick)="showAddPanel.set(!showAddPanel())" />
+    @if (canManage()) {
+      <daf-button
+        [label]="(showAddPanel() ? 'ADMIN.roles.users.CLOSE' : 'ADMIN.roles.users.ADD_USER') | translate"
+        [variant]="showAddPanel() ? 'secondary' : 'teal'"
+        [options]="{ iconStart: showAddPanel() ? 'close' : 'add' }"
+        (onClick)="showAddPanel.set(!showAddPanel())" />
+    }
   </daf-search-toolbar>
 
   <!-- Add-user search panel -->
-  @if (showAddPanel()) {
+  @if (showAddPanel() && canManage()) {
     <div class="rut-add-panel">
       <daf-form-field
         [options]="{ type: 'search', placeholder: ('ADMIN.roles.users.SEARCH_PLACEHOLDER' | translate), prefixIcon: 'search', fullWidth: true }"

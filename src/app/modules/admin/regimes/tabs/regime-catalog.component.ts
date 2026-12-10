@@ -284,7 +284,9 @@ export class RegimeCatalogComponent implements OnChanges {
       sortLabel: t('REQUESTS.TABLE.SORT_BY'),
       emptyMessage: t('ADMIN.regimes.catalog.emptyList'),
       actions: [
+        // RH-050: the editor reads /regimes/{id}/detail (ADMIN_REGIMES) — aligned on canManage().
         { id: 'edit', icon: 'edit', tooltip: t('ADMIN.regimes.common.edit'),
+          hidden: () => !this.canManage(),
           onClick: (row: TableRow) => this.openEdit(src(row)) },
         { id: 'default', icon: 'star', tooltip: t('ADMIN.regimes.catalog.makeDefault'),
           hidden: (row: TableRow) => !this.canManage() || src(row).isDefault || !!src(row).seasonalFrom,
