@@ -19,6 +19,7 @@ import { HelpChatComponent } from '../shared/guide/help-chat.component';
 import { PROFILE_ACCESS } from '../modules/profiles/profile-access';
 import { CANDIDATE_ACCESS } from '../modules/candidates/candidate-access';
 import { OFFBOARDING_ACCESS } from '../modules/offboarding/offboarding-access';
+import { CDI_CONVERSION_ACCESS } from '../modules/cdi-conversions/cdi-conversion-access';
 interface AppNavDef {
   id: string;
   /** i18n key under NAV.*, resolved in `navItems` — never a literal label. */
@@ -106,7 +107,7 @@ const APP_NAV_DEFS: AppNavDef[] = [
         labelKey: 'NAV.CDI_CONVERSIONS',
         icon: 'workspace_premium',
         route: 'cdi-conversions',
-        permissions: ['RH_REQUEST_CDI_CONVERSION', 'RH_VALIDATE_CDI_CONVERSION', 'RH_ARBITRATE_CDI_CONVERSION', 'RH_MANAGE_LIFECYCLE'],
+        permissions: [...CDI_CONVERSION_ACCESS.PAGE],   // review RH-025 (+ RH_VIEW_CONTRACTS, like the route)
       },
       // Was a group with one child per departure reason. RESIGNATION is the only reason
       // with a screen, so the entry opens it directly; when a second reason gets one, the

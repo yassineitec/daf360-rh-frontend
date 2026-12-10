@@ -1,6 +1,7 @@
 import { PROFILE_ACCESS } from '../../modules/profiles/profile-access';
 import { CANDIDATE_ACCESS } from '../../modules/candidates/candidate-access';
 import { OFFBOARDING_ACCESS } from '../../modules/offboarding/offboarding-access';
+import { CDI_CONVERSION_ACCESS } from '../../modules/cdi-conversions/cdi-conversion-access';
 
 /**
  * A page that has a guide, as listed by the « Centre d'aide » (/rh/aide).
@@ -131,7 +132,7 @@ export const GUIDE_PAGES: GuidePageDef[] = [
   { guideKey: 'offboarding', labelKey: 'NAV.OFFBOARDING', icon: 'logout', route: 'offboarding',
     permissions: [...OFFBOARDING_ACCESS.PAGE] },
   { guideKey: 'cdi-conversions', labelKey: 'NAV.CDI_CONVERSIONS', icon: 'workspace_premium', route: 'cdi-conversions',
-    permissions: ['RH_REQUEST_CDI_CONVERSION', 'RH_VALIDATE_CDI_CONVERSION', 'RH_ARBITRATE_CDI_CONVERSION', 'RH_MANAGE_LIFECYCLE', 'RH_VIEW_CONTRACTS'] },
+    permissions: [...CDI_CONVERSION_ACCESS.PAGE] },   // review RH-025
   { guideKey: 'missions', labelKey: 'NAV.MISSIONS', icon: 'flight_takeoff', route: 'missions', permissions: ['RH_CREATE_MISSION'] },
   { guideKey: 'billeterie', labelKey: 'NAV.BILLETERIE', icon: 'confirmation_number', route: 'billeterie', permissions: ['RH_MANAGE_MISSION_BILLETERIE'] },
   { guideKey: 'conges-inbox', labelKey: 'NAV.CONGES', icon: 'beach_access', route: 'conges/inbox', permissions: ['GET_LEAVES', 'RESPONSE_LEAVE'] },

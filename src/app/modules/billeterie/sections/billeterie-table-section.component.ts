@@ -5,6 +5,7 @@ import {
 } from '@khalilrebhiitec/daf360';
 
 import { Mission } from '../../missions/mission.model';
+import { isOwnMission } from '../billeterie-access';
 import {
   daysUntil, destination, formatAmount, initialsOf, isLate, localeDate, localeOf,
 } from '../../missions/mission-display';
@@ -119,6 +120,8 @@ export class BilleterieTableSectionComponent {
   readonly loading      = input(false);
   readonly skeletonRows = input(10);
   readonly emptyMessage = input('');
+  /** The signed-in user's id — four eyes on Renseigner / Valider (review RH-029). */
+  readonly selfId       = input<number | null>(null);
   /** The page's current sort — seeds the header arrow when the table (re)mounts. */
   readonly sort         = input<BilleterieSort | null>(null);
 
@@ -192,11 +195,14 @@ export class BilleterieTableSectionComponent {
       actions: [
         { id: 'view', icon: 'visibility', tooltip: t('MISSIONS.LIST.VIEW'),
           onClick: (row) => emit(row, 'view') },
+        // Four eyes (RH-029): not on a mission the caller travels on or planned.
         { id: 'price', icon: 'receipt_long', tooltip: t('BILLETERIE.PRICE'),
+          hidden: (row) => isOwnMission(mission(row), this.selfId()),
           onClick: (row) => emit(row, 'price') },
         // No expense sheet yet → nothing to validate.
         { id: 'validate', icon: 'check_circle', tooltip: t('BILLETERIE.VALIDATE'),
           disabled: (row) => !mission(row).expenses,
+          hidden: (row) => isOwnMission(mission(row), this.selfId()),
           onClick: (row) => emit(row, 'validate') },
         { id: 'reject', icon: 'block', variant: 'danger', tooltip: t('BILLETERIE.REJECT'),
           onClick: (row) => emit(row, 'reject') },

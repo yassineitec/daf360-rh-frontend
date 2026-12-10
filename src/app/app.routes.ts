@@ -13,6 +13,7 @@ import { environment } from '../environments/environment';
 
 import { CANDIDATE_ACCESS } from './modules/candidates/candidate-access';
 import { OFFBOARDING_ACCESS } from './modules/offboarding/offboarding-access';
+import { CDI_CONVERSION_ACCESS } from './modules/cdi-conversions/cdi-conversion-access';
 
 import en from '@public/assets/i18n/en.json';
 import fr from '@public/assets/i18n/fr.json';
@@ -128,15 +129,16 @@ export const routes: Routes = [
       {
         path: 'cdi-conversions',
         canActivate: [permissionGuard],
-        data: { permissions: ['RH_REQUEST_CDI_CONVERSION', 'RH_VALIDATE_CDI_CONVERSION', 'RH_ARBITRATE_CDI_CONVERSION', 'RH_MANAGE_LIFECYCLE', 'RH_VIEW_CONTRACTS'] },
+        data: { permissions: [...CDI_CONVERSION_ACCESS.PAGE] },   // review RH-025
         loadChildren: () =>
           import('./modules/cdi-conversions/cdi-conversions.routes').then(m => m.CDI_CONVERSIONS_ROUTES),
       },
       // Old path — kept so bookmarks and the notification deep links still land.
       { path: 'lifecycle', redirectTo: 'offboarding' },
       { path: 'lifecycle/:id', redirectTo: 'offboarding/:id' },
-      // A manager plans missions for their own team. The role-descendant check belongs to
-      // MissionService, not to the guard — this only gates the screen.
+      // A planner plans missions for the active employees of their country scope and reads
+      // only the missions they planned (review RH-027). Both rules live in MissionService
+      // (eligibleEmployees / getById), not in the guard — this only gates the screen.
       {
         path: 'missions',
         canActivate: [permissionGuard],

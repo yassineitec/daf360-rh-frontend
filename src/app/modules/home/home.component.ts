@@ -35,6 +35,7 @@ import { NouveauItem } from './components/new-employees-widget/new-employees-wid
 import { QuickActionsSectionComponent } from './sections/quick-actions-section.component';
 import { OverviewSectionComponent, WorkforceCardKey } from './sections/overview-section.component';
 import { JoinersSectionComponent } from './sections/joiners-section.component';
+import { HOME_ACCESS, homeVisibility } from './home-access';
 
 /** How many joiner cards the "Derniers arrivés" strip shows. */
 const JOINER_CARDS = 4;
@@ -116,6 +117,17 @@ export class HomeComponent implements OnInit {
 
   readonly currentUser = this.userStore.currentUser;
 
+  /**
+   * Which blocks the user may see — review RH-030 (HOME_ACCESS, mirrored by
+   * DashboardController). The page stays open; a block without its code is neither shown
+   * nor requested. Read once: the token's permissions do not change during a visit.
+   */
+  readonly visible = homeVisibility(code => this.userStore.hasPermission(code));
+
+  /** At least one shortcut leads to a route the user may open (the section hides otherwise). */
+  readonly hasQuickActions = [HOME_ACCESS.REQUESTS, HOME_ACCESS.ONBOARDING, HOME_ACCESS.LEAVES, HOME_ACCESS.RECRUITMENT]
+    .some(codes => codes.some(code => this.userStore.hasPermission(code)));
+
   readonly guideSteps = GUIDE_STEPS;
 
   // ── Country: the flag picked in the shell header (shared store) ────────────
@@ -139,15 +151,13 @@ export class HomeComponent implements OnInit {
   );
   private readonly headerCountryIds = inject(Store).selectSignal(selectSelectedCountryIds);
 
-  /** Country names / ISO codes, to label departments and the missing-documents filter. */
-  private readonly availablePays = signal<PaysTimezone[]>([]);
-
   /**
-   * Same permissions that open the cross-country scope server side (TenantService:
-   * ADMIN_ROLES, RH_SUPER_ADMIN). Anyone else only ever sees their own entity.
+   * Country names / ISO codes, to label departments and the missing-documents filter —
+   * loaded for everyone (review RH-030). How many countries a user sees comes from their
+   * role's « Périmètre pays » (TenantService.getPaysScope), not from RH_SUPER_ADMIN /
+   * ADMIN_ROLES any more, so the labels follow the data instead of those codes.
    */
-  readonly canSwitchPays = computed(() =>
-    this.userStore.isSuperAdmin() || this.userStore.hasPermission('ADMIN_ROLES'));
+  private readonly availablePays = signal<PaysTimezone[]>([]);
 
   // ── Department filter (list from /rh/admin?tab=ref-data → Départements) ────
   /** Option value meaning "every department". */
@@ -181,7 +191,8 @@ export class HomeComponent implements OnInit {
     // Departments belong to one country: as soon as several can be on screen (« Tous les
     // pays » or several flags), the same label can exist in several entities, so the
     // country code tells them apart.
-    const showCountry = this.paysIds().length !== 1 && this.canSwitchPays();
+    const showCountry = this.paysIds().length !== 1
+      && new Set(this.departments().map(d => d.paysId).filter(id => id != null)).size > 1;
     const iso = new Map(this.availablePays().map(p => [p.id, p.isoCode]));
     return [
       { value: HomeComponent.ALL_DEPTS, label: this.translate.instant('HOME.ALL_DEPARTMENTS') },
@@ -217,8 +228,8 @@ export class HomeComponent implements OnInit {
     this.translate.currentLang();
     const t = (k: string) => this.translate.instant(k);
 
-    // Countries present in the list. Names come from the page's country list (loaded for
-    // cross-country admins); anyone else only ever has their own entity here.
+    // Countries present in the list, named from the page's country list (loaded for
+    // everyone). The filter is offered only when the list spans several countries.
     const known = new Map(this.availablePays().map(p => [p.id, `${p.frenchLabel} (${p.isoCode})`]));
     const paysIds = [...new Set(this.allMissingDocs().map(d => d.paysId).filter((id): id is number => id != null))];
     const paysOptions = paysIds.map(id => ({ value: String(id), label: known.get(id) ?? `#${id}` }))
@@ -238,8 +249,8 @@ export class HomeComponent implements OnInit {
         { value: 'REQUIRED', label: t('HOME.MISSING_DOCS_MODAL.SCOPE_REQUIRED') },
         { value: 'ALL',      label: t('HOME.MISSING_DOCS_MODAL.SCOPE_ALL') },
       ] },
-      { name: 'pays', label: t('HOME.MISSING_DOCS_MODAL.COUNTRY'), type: 'multiselect',
-        searchable: paysOptions.length > 6, options: paysOptions },
+      ...(paysOptions.length > 1 ? [{ name: 'pays', label: t('HOME.MISSING_DOCS_MODAL.COUNTRY'), type: 'multiselect',
+        searchable: paysOptions.length > 6, options: paysOptions } satisfies FilterField] : []),
       { name: 'urgency', label: t('HOME.MISSING_DOCS_MODAL.URGENCY'), type: 'multiselect', options: [
         { value: 'HIGH',   label: t('HOME.MISSING_DOCS_MODAL.URGENCY_HIGH') },
         { value: 'MEDIUM', label: t('HOME.MISSING_DOCS_MODAL.URGENCY_MEDIUM') },
@@ -402,13 +413,15 @@ export class HomeComponent implements OnInit {
     }))
   );
 
-  readonly anniversaires = computed<AnniversaireItem[]>(() =>
-    this.anniversairesRaw().map(emp => ({
-      profileId:   emp.profileId,
-      fullName:    emp.fullName,
-      dateOfBirth: emp.dateOfBirth,
-    }))
-  );
+  /** Day and month only (the server no longer sends the year) — shown as this year's date. */
+  readonly anniversaires = computed<AnniversaireItem[]>(() => {
+    const year = new Date().getFullYear();
+    return this.anniversairesRaw().map(emp => ({
+      profileId: emp.profileId,
+      fullName:  emp.fullName,
+      birthday:  emp.birthMonth && emp.birthDay ? new Date(year, emp.birthMonth - 1, emp.birthDay) : null,
+    }));
+  });
 
   readonly nouveaux = computed<NouveauItem[]>(() =>
     this.nouveauxEmployes().map(emp => ({
@@ -435,9 +448,7 @@ export class HomeComponent implements OnInit {
   }
 
   ngOnInit(): void {
-    if (this.canSwitchPays()) {
-      this.refData.getPaysTimezones().subscribe(list => this.availablePays.set(list));
-    }
+    this.refData.getPaysTimezones().subscribe(list => this.availablePays.set(list));
   }
 
   /**
@@ -529,7 +540,7 @@ export class HomeComponent implements OnInit {
   private loadData(paysIds: readonly number[]): void {
     const seq = ++this.loadSeq;
     this.loading.set(true);
-    this.homeSvc.load(paysIds).subscribe({
+    this.homeSvc.load(paysIds, null, this.visible).subscribe({
       next: data => {
         if (seq !== this.loadSeq) return;
         this.stats.set(data.stats);
@@ -699,6 +710,8 @@ export class HomeComponent implements OnInit {
 
   /** Translates the section codes; an unmapped code shows as itself, not as a key. */
   private cardSections(sections: OnboardingSectionProgress[] | null | undefined): EmployeeCardSection[] {
+    // Onboarding progress bars: HR_ONBOARDING only (review RH-030) — none = no block on the card.
+    if (!this.visible.onboarding) return [];
     return (sections ?? []).map(s => ({
       key:    s.key,
       label:  this.translateOr(`HOME.EMPLOYEE_CARD.SECTION.${s.key}`, s.key),

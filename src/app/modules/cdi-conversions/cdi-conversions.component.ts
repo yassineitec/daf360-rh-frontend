@@ -18,6 +18,8 @@ import { errorMessage, formatAmount, initialsOf, localeDate, localeOf } from '..
 import { CdiConversionService } from './cdi-conversion.service';
 import { CdiConversion, CdiDecisionAction, CdiDecisionPayload, isAwaitingConversion } from './cdi-conversion.model';
 import { cdiStatusKey, cdiStatusVariant } from './cdi-conversion-display';
+import { CDI_CONVERSION_ACCESS } from './cdi-conversion-access';
+import { UserStore } from '../../core/user.store';
 import { CdiConversionDetailDrawerComponent, CdiDrawerAction } from './cdi-conversion-detail-drawer.component';
 import { CdiConversionDecisionModalComponent } from './cdi-conversion-decision-modal.component';
 
@@ -59,6 +61,14 @@ export class CdiConversionsComponent implements OnInit {
   private svc = inject(CdiConversionService);
   private translate = inject(TranslateService);
   private route = inject(ActivatedRoute);
+  private userStore = inject(UserStore);
+
+  /**
+   * « À traiter par moi » KPI and « À traiter » tab — review RH-025: only for the codes the
+   * server ever sets canDecide / canConvert for. A requester or a reader alone (always 0 there)
+   * opens the page on « Toutes les demandes ».
+   */
+  readonly canTreat = CDI_CONVERSION_ACCESS.TODO.some(p => this.userStore.hasPermission(p));
 
   readonly todo = signal<CdiConversion[]>([]);
   readonly all = signal<CdiConversion[]>([]);
@@ -66,7 +76,9 @@ export class CdiConversionsComponent implements OnInit {
   readonly loading = signal(false);
   readonly error = signal<string | null>(null);
 
-  readonly activeTab = tabParam<TabKey>(['todo', 'all', 'history'], 'todo');
+  readonly activeTab = this.canTreat
+    ? tabParam<TabKey>(['todo', 'all', 'history'], 'todo')
+    : tabParam<TabKey>(['all', 'history'], 'all');
 
   // ── Historique tab ───────────────────────────────────────────────────────
   readonly historySource = (from: string | null, to: string | null) => this.svc.history(from, to);
@@ -174,11 +186,12 @@ export class CdiConversionsComponent implements OnInit {
   readonly tabs = computed<TabItem[]>(() => {
     this.translate.currentLang();
     const t = (k: string) => this.translate.instant(k);
-    return [
+    const tabs: TabItem[] = [
       { id: 'todo', label: t('CDI_CONVERSION.TABS.TODO'), count: this.firstLoad() ? null : this.stats().todo },
       { id: 'all', label: t('CDI_CONVERSION.TABS.ALL') },
       { id: 'history', label: t('HISTORY.TAB'), icon: 'history' },
     ];
+    return this.canTreat ? tabs : tabs.filter(tab => tab.id !== 'todo');
   });
 
   readonly visible = computed(() => (this.activeTab() === 'todo' ? this.todo() : this.all()));

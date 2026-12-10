@@ -26,6 +26,7 @@ import {
   Mission, MissionChangeRequest, MissionExpensePayload,
 } from '../missions/mission.model';
 import { MissionDetailDrawerComponent } from '../missions/mission-detail-drawer.component';
+import { UserStore } from '../../core/user.store';
 import {
   countryOptions, employeeOptions, errorMessage, isLate, matchesPeriod,
 } from '../missions/mission-display';
@@ -100,6 +101,10 @@ export class BilleterieComponent implements OnInit {
 
   private svc = inject(MissionService);
   private translate = inject(TranslateService);
+  private userStore = inject(UserStore);
+
+  /** The signed-in user — four eyes on Renseigner / Valider (review RH-029, see billeterie-access). */
+  readonly selfId = computed(() => this.userStore.currentUser()?.userId ?? null);
 
   // ── Data ─────────────────────────────────────────────────────────────────
   readonly missions = signal<Mission[]>([]);

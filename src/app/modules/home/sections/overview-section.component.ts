@@ -37,7 +37,11 @@ export type WorkforceCardKey = 'workforce' | 'ingproj' | 'seniority';
          The watchlist used to be ONE card spanning two rows at xl: its two short lists sat
          at the top of a two-row-tall box and left the rest blank. Split in two, each card
          is one row tall and follows its stat-card neighbours. -->
+    <!-- Each card follows the code of its data (review RH-030): showMissingDocs /
+         showProbation / showWorkforce. Probation moves up to row 1 when the missing-docs
+         card is not shown. -->
     <div class="hidden md:grid gap-6 md:grid-cols-2 xl:grid-cols-4">
+      @if (showMissingDocs()) {
       <div class="min-w-0 xl:col-span-2 xl:col-start-1 xl:row-start-1" data-guide="missing-docs">
         <rh-missing-docs-card
           [alerts]="missingDocsAlerts()"
@@ -45,12 +49,17 @@ export type WorkforceCardKey = 'workforce' | 'ingproj' | 'seniority';
           (openAll)="missingDocsOpen.emit()"
           (openProfile)="missingDocProfile.emit($event)" />
       </div>
-      <div class="min-w-0 xl:col-span-2 xl:col-start-1 xl:row-start-2" data-guide="probation">
+      }
+      @if (showProbation()) {
+      <div class="min-w-0 xl:col-span-2 xl:col-start-1" data-guide="probation"
+           [class]="showMissingDocs() ? 'xl:row-start-2' : 'xl:row-start-1'">
         <rh-probation-card
           [alerts]="probationAlerts()"
           [total]="probationTotal()"
           (viewProfile)="viewProfile.emit($event)" />
       </div>
+      }
+      @if (showWorkforce()) {
       <!-- The three workforce cards open a detail pop-up (owned by the page) where they
            can be filtered by department. -->
       <div class="min-w-0 cursor-pointer" role="button" tabindex="0" data-guide="workforce"
@@ -91,6 +100,7 @@ export type WorkforceCardKey = 'workforce' | 'ingproj' | 'seniority';
           [tauxGlobalPct]="tauxGlobalPct()"
           [dossiersIncomplets]="dossiersIncomplets()" />
       </div>
+      }
     </div>
 
     <!-- Mobile — stat tiles -->
@@ -137,6 +147,13 @@ export class OverviewSectionComponent {
   readonly tauxGlobalPct      = input<number>(0);
   readonly dossiersIncomplets = input<number>(0);
 
+  /** Review RH-030 — Documents manquants: RH_VIEW_EMPLOYEE_DOCUMENTS | HR_UPDATE_PROFILE. */
+  readonly showMissingDocs = input(true);
+  /** Review RH-030 — Fin de période d'essai: the Contrats tab readers. */
+  readonly showProbation   = input(true);
+  /** Review RH-030 — Effectifs, Ingénieurs / Projeteurs, Ancienneté, Complétion: PROFILE_ACCESS.LIST. */
+  readonly showWorkforce   = input(true);
+
   /** A workforce card was clicked — the page opens its detail pop-up. */
   readonly cardOpen = output<WorkforceCardKey>();
   /** « Voir tout » of the missing-documents card — the page opens the full list. */
@@ -147,10 +164,11 @@ export class OverviewSectionComponent {
   /** A probation row was clicked — the page opens that profile. */
   readonly viewProfile = output<number>();
 
+  /** Each mobile tile follows its desktop card (review RH-030). */
   readonly tiles = computed(() => [
-    { icon: 'event_busy',  value: this.probationTotal(),         labelKey: 'HOME.ALERT_CARD.PROBATION_TITLE' },
-    { icon: 'description', value: this.missingDocsTotal(),       labelKey: 'HOME.ALERT_CARD.MISSING_DOCS_TITLE' },
-    { icon: 'groups',      value: this.totalActifs(),            labelKey: 'HOME.WORKFORCE_STATS.ACTIVE_EMPLOYEES' },
-    { icon: 'task_alt',    value: `${this.tauxGlobalPct()}%`,    labelKey: 'HOME.PROFILE_COMPLETION.LABEL' },
-  ]);
+    { icon: 'event_busy',  value: this.probationTotal(),         labelKey: 'HOME.ALERT_CARD.PROBATION_TITLE',      show: this.showProbation() },
+    { icon: 'description', value: this.missingDocsTotal(),       labelKey: 'HOME.ALERT_CARD.MISSING_DOCS_TITLE',   show: this.showMissingDocs() },
+    { icon: 'groups',      value: this.totalActifs(),            labelKey: 'HOME.WORKFORCE_STATS.ACTIVE_EMPLOYEES', show: this.showWorkforce() },
+    { icon: 'task_alt',    value: `${this.tauxGlobalPct()}%`,    labelKey: 'HOME.PROFILE_COMPLETION.LABEL',        show: this.showWorkforce() },
+  ].filter(tile => tile.show));
 }

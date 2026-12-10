@@ -75,6 +75,7 @@
           [loading]="loading()"
           [skeletonCount]="pageSize()"
           [emptyMessage]="queueEmptyMessage()"
+          [selfId]="selfId()"
           (act)="onQueueAction($event)" />
       } @else {
         <rh-billeterie-table-section data-guide="items"
@@ -83,6 +84,7 @@
           [skeletonRows]="pageSize()"
           [emptyMessage]="queueEmptyMessage()"
           [sort]="sort()"
+          [selfId]="selfId()"
           (sortChange)="onSortChange($event)"
           (act)="onQueueAction($event)" />
       }

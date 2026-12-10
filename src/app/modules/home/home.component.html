@@ -21,12 +21,17 @@
     </div>
   }
 
+  <!-- Review RH-030: the page stays open (it is where /rh lands); each block follows the
+       code of its data (visible / HOME_ACCESS), and a block without its code is hidden. -->
+  @if (hasQuickActions) {
   <rh-quick-actions-section
     data-guide="quick-actions"
     class="order-2 md:order-1"
     [pendingRequests]="stats()?.pendingRequests ?? 0"
     (navigate)="onQuickAction($event)" />
+  }
 
+  @if (visible.list || visible.documents || visible.contracts) {
   <rh-overview-section
     class="order-1 md:order-2"
     [probationAlerts]="probation()"
@@ -56,7 +61,11 @@
     (cardOpen)="onCardOpen($event)"
     (viewProfile)="onViewProfile($event)"
     (missingDocsOpen)="onMissingDocsOpen()"
+    [showMissingDocs]="visible.documents"
+    [showProbation]="visible.contracts"
+    [showWorkforce]="visible.list"
     (missingDocProfile)="onFixDocuments($event)" />
+  }
 
   <rh-joiners-section
     data-guide="joiners"
@@ -64,6 +73,7 @@
     [employees]="employeeCards()"
     [anniversaires]="anniversaires()"
     [nouveaux]="nouveaux()"
+    [showDirectory]="visible.list"
     (viewProfile)="onViewProfile($event)" />
 
 </daf-page>
