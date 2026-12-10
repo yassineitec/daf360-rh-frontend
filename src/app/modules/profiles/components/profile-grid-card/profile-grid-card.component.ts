@@ -215,7 +215,7 @@ import {
 export class ProfileGridCardComponent {
   readonly employee = input.required<EmployeeListItem>();
   readonly selected = input<boolean>(false);
-  /** `RH_VIEW_PROFILES` / `HR_UPDATE_PROFILE` / `HR_CREATE_PROFILE`, resolved once by the page. */
+  /** PROFILE_ACCESS.VIEW / `HR_UPDATE_PROFILE` / `HR_CREATE_PROFILE`, resolved once by the page. */
   readonly canView = input<boolean>(false);
   readonly canEdit = input<boolean>(false);
   readonly canCreateProfile = input<boolean>(false);
@@ -232,7 +232,8 @@ export class ProfileGridCardComponent {
   readonly hasProfile = computed(() => this.employee().profileId != null);
 
   /**
-   * Consulter. With a dossier it is a read, `RH_VIEW_PROFILES` (review RH-001). Without one
+   * Consulter. With a dossier it is a read: any code of /rh/profiles/:id (PROFILE_ACCESS.VIEW,
+   * 2026-12-10 — was `RH_VIEW_PROFILES` alone in RH-001). Without one
    * the same button *creates* the dossier, so it needs `HR_CREATE_PROFILE`.
    */
   readonly canConsult = computed(() => this.hasProfile() ? this.canView() : this.canCreateProfile());

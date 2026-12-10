@@ -23,27 +23,33 @@ const IT_ASSETS = ['RH_VIEW_IT_ASSETS', 'RH_MANAGE_IT_ASSETS', 'IT_PROVISIONING'
 /** Rémunération readers — the tab, the « Prétentions » card, every salary amount. */
 const SALARY = ['PAYROLL_VIEW_EMPLOYEE_CONFIG', 'PAYROLL_MANAGE_EMPLOYEE_CONFIG'] as const;
 
+/**
+ * /rh/profiles/:id — review RH-002: every code one of the page's sections or actions uses.
+ * Each section below then filters on its own list, so entering through one code shows
+ * only what that code reads (e.g. `IT_PROVISIONING` → header, photo card, Matériel IT).
+ */
+const DETAIL = [
+  'RH_VIEW_PROFILES', 'HR_CREATE_PROFILE', 'HR_UPDATE_PROFILE', 'HR_ARCHIVE_PROFILE', 'HR_ADMIN_ROLES',
+  'RH_VIEW_PROFILE_SENSITIVE', 'RH_VIEW_EMPLOYEE_DOCUMENTS', 'RH_VALIDATE_EMPLOYEE_DOCUMENTS',
+  ...CONTRACTS, 'RH_VALIDATE_CDI_CONVERSION', 'RH_ARBITRATE_CDI_CONVERSION',
+  ...IT_ASSETS, ...SALARY, 'RH_MANAGE_OFFBOARDING', 'ADMIN_REGIMES',
+] as const;
+
 export const PROFILE_ACCESS = {
   /**
-   * The « Profils » list (/rh/profiles) and its sidebar entry — review RH-001: the page opens
-   * for any code one of its actions uses (Voir profil, Créer le profil RH, Modifier).
+   * The « Profils » list (/rh/profiles) and its sidebar entry. Since 2026-12-10 the same codes
+   * as the dossier (DETAIL): the list is how a holder of one section code (IT, contracts,
+   * documents, pay…) finds the dossier it may open. Server: ProfileAccess.DIRECTORY.
    */
-  LIST:      ['RH_VIEW_PROFILES', 'HR_CREATE_PROFILE', 'HR_UPDATE_PROFILE'],
+  LIST:      [...DETAIL],
+  /** « Voir profil » on a list row — opens /rh/profiles/:id, so the dossier's codes. */
+  VIEW:      [...DETAIL],
   /** /rh/profiles/user/:userId — profile creation, review RH-003: the only code the page uses. */
   CREATE:    ['HR_CREATE_PROFILE'],
   /** The former single read list of the dossier (V142), kept for reference by other screens. */
   PROFILE:   ['RH_VIEW_PROFILES', ...PROFILE_WRITE],
-  /**
-   * /rh/profiles/:id — review RH-002: every code one of the page's sections or actions uses.
-   * Each section below then filters on its own list, so entering through one code shows
-   * only what that code reads (e.g. `IT_PROVISIONING` → header, photo card, Matériel IT).
-   */
-  DETAIL: [
-    'RH_VIEW_PROFILES', 'HR_CREATE_PROFILE', 'HR_UPDATE_PROFILE', 'HR_ARCHIVE_PROFILE', 'HR_ADMIN_ROLES',
-    'RH_VIEW_PROFILE_SENSITIVE', 'RH_VIEW_EMPLOYEE_DOCUMENTS', 'RH_VALIDATE_EMPLOYEE_DOCUMENTS',
-    ...CONTRACTS, 'RH_VALIDATE_CDI_CONVERSION', 'RH_ARBITRATE_CDI_CONVERSION',
-    ...IT_ASSETS, ...SALARY, 'RH_MANAGE_OFFBOARDING', 'ADMIN_REGIMES',
-  ],
+  /** /rh/profiles/:id — see DETAIL above. */
+  DETAIL:    [...DETAIL],
   /** Identité block, Emploi & poste and Contact & Adresse tabs (RH-002). */
   PERSONAL:  ['RH_VIEW_PROFILES', 'HR_UPDATE_PROFILE'],
   /**

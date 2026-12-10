@@ -11,7 +11,9 @@ export const HOME_ACCESS = {
   // ── Overview / joiners — mirrored by DashboardController @PreAuthorize ───
   /** Effectifs, Ingénieurs / Projeteurs, Ancienneté, Complétion, Derniers arrivés, Nouveaux employés
    *  (/dashboard/stats, /workforce, /completion, /nouveaux-employes): the profile list readers. */
-  LIST: [...PROFILE_ACCESS.LIST],
+  //  Kept on the three RH-030 codes (DashboardController LIST) — NOT PROFILE_ACCESS.LIST,
+  //  which since 2026-12-10 also lets IT / contract / pay codes into the « Profils » list.
+  LIST: ['RH_VIEW_PROFILES', 'HR_CREATE_PROFILE', 'HR_UPDATE_PROFILE'],
   /** Documents manquants (/dashboard/missing-documents): the readers of the dossier's Documents tab. */
   DOCUMENTS: [...PROFILE_ACCESS.DOCUMENTS],
   /** Fin de période d'essai (/dashboard/fin-periode-essai): the readers of the Contrats tab. */

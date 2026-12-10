@@ -25,6 +25,7 @@ import { ProfilesCardsSectionComponent } from './sections/profiles-cards-section
 import { ProfilesTableSectionComponent } from './sections/profiles-table-section.component';
 import { CONTRACT_CODES, LIFECYCLE_CODES, contractLabel, lifecycleLabel } from './profile-labels';
 import { UserStore } from '../../core/user.store';
+import { PROFILE_ACCESS } from './profile-access';
 import { ProfileListStateService } from './services/profile-list-state.service';
 import { PageGuideComponent } from '../../shared/guide/page-guide.component';
 import { GuideStep } from '../../shared/guide/page-guide.types';
@@ -621,8 +622,8 @@ export class ProfileListComponent implements OnInit {
   // Review RH-001 (2026-12-04): one code per action, exactly what the server checks — the
   // role-admin codes (isAdmin) no longer show buttons that ended in a 403.
 
-  /** « Voir profil » on a row that has a dossier. */
-  readonly canView = computed(() => this.userStore.hasPermission('RH_VIEW_PROFILES'));
+  /** « Voir profil » on a row that has a dossier — the codes of /rh/profiles/:id (2026-12-10). */
+  readonly canView = computed(() => PROFILE_ACCESS.VIEW.some(c => this.userStore.hasPermission(c)));
 
   /** Opens `/rh/profiles/:id?edit=true`, i.e. `PATCH /api/hr/profiles/{id}`. */
   readonly canEdit = computed(() => this.userStore.hasPermission('HR_UPDATE_PROFILE'));
