@@ -16,6 +16,8 @@ import { OFFBOARDING_ACCESS } from './modules/offboarding/offboarding-access';
 import { CDI_CONVERSION_ACCESS } from './modules/cdi-conversions/cdi-conversion-access';
 import { REQUESTS_ACCESS } from './modules/requests/requests-access';
 import { ADMIN_ACCESS } from './modules/admin/admin-access';
+import { HOME_ACCESS } from './modules/home/home-access';
+import { rhLandingGuard } from './core/rh-landing.guard';
 
 import en from '@public/assets/i18n/en.json';
 import fr from '@public/assets/i18n/fr.json';
@@ -33,7 +35,8 @@ function registerTranslations(): void {
 }
 
 export const routes: Routes = [
-  { path: '', redirectTo: 'accueil', pathMatch: 'full' },
+  // No top-level '' → 'accueil' redirect any more: the empty path falls into the shell route
+  // below, whose child '' picks the landing once authGuard has loaded the permissions.
 
   // Portal redirects here after successful OAuth2 login.
   // This component re-loads /api/me and then navigates into the app.
@@ -68,9 +71,13 @@ export const routes: Routes = [
       }),
     ],
     children: [
-      { path: '', redirectTo: 'accueil', pathMatch: 'full' },
+      // Landing: the first sidebar entry the user may open (Accueil needs VIEW_DASHBOARD since
+      // 2026-12-11). A guard, not a redirectTo — see rh-landing.guard.ts. Never activates.
+      { path: '', pathMatch: 'full', canActivate: [rhLandingGuard], children: [] },
       {
         path: 'accueil',
+        canActivate: [permissionGuard],
+        data: { permissions: [...HOME_ACCESS.PAGE] },   // VIEW_DASHBOARD (V151)
         loadChildren: () =>
           import('./modules/home/home.routes').then(m => m.HOME_ROUTES),
       },
@@ -266,5 +273,6 @@ export const routes: Routes = [
     ],
   },
 
-  { path: '**', redirectTo: 'accueil' },
+  // Unknown URL → the RH root, i.e. the landing guard above.
+  { path: '**', redirectTo: '' },
 ];

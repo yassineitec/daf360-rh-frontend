@@ -3,11 +3,19 @@ import { CANDIDATE_ACCESS } from '../candidates/candidate-access';
 import { REQUESTS_ACCESS } from '../requests/requests-access';
 
 /**
- * Accueil RH (/rh/accueil) — review RH-030. The page itself stays open (it is where /rh
- * lands); each block follows the code of the data it shows, and rh-service
+ * Accueil RH (/rh/accueil) — review RH-030. The page needs VIEW_DASHBOARD (since 2026-12-11);
+ * each block then follows the code of the data it shows, and rh-service
  * `DashboardController` checks the same lists. Change both together.
  */
 export const HOME_ACCESS = {
+  /**
+   * The page itself, its sidebar entry and the birthdays (GET /dashboard/anniversaires) —
+   * decision of 2026-12-11 (V151): a dedicated code, the existing VIEW_DASHBOARD
+   * « Tableau de bord RH ». Each block below still needs its own code on top.
+   * Without it, /rh lands on the first sidebar entry the user may open (rh-landing.guard).
+   */
+  PAGE: ['VIEW_DASHBOARD'],
+
   // ── Overview / joiners — mirrored by DashboardController @PreAuthorize ───
   /** Effectifs, Ingénieurs / Projeteurs, Ancienneté, Complétion, Derniers arrivés, Nouveaux employés
    *  (/dashboard/stats, /workforce, /completion, /nouveaux-employes): the profile list readers. */

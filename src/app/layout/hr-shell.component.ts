@@ -22,7 +22,8 @@ import { OFFBOARDING_ACCESS } from '../modules/offboarding/offboarding-access';
 import { CDI_CONVERSION_ACCESS } from '../modules/cdi-conversions/cdi-conversion-access';
 import { REQUESTS_ACCESS } from '../modules/requests/requests-access';
 import { ADMIN_ACCESS } from '../modules/admin/admin-access';
-interface AppNavDef {
+import { HOME_ACCESS } from '../modules/home/home-access';
+export interface AppNavDef {
   id: string;
   /** i18n key under NAV.*, resolved in `navItems` — never a literal label. */
   labelKey: string;
@@ -51,8 +52,13 @@ interface AppNavDef {
   activeOn?: string[];
 }
 
-const APP_NAV_DEFS: AppNavDef[] = [
-  { id: 'accueil', labelKey: 'NAV.ACCUEIL', icon: 'home', route: 'accueil', permissions: [] },
+/**
+ * Exported for `core/rh-landing.guard.ts`: entering /rh lands on the FIRST entry of this list
+ * the user may open — keep the order meaningful (Accueil first).
+ */
+export const APP_NAV_DEFS: AppNavDef[] = [
+  // VIEW_DASHBOARD since 2026-12-11 (V151) — was open to everyone (review RH-030).
+  { id: 'accueil', labelKey: 'NAV.ACCUEIL', icon: 'home', route: 'accueil', permissions: [...HOME_ACCESS.PAGE] },
   { id: 'profiles', labelKey: 'NAV.PROFILES', icon: 'account_circle', route: 'profiles', permissions: [...PROFILE_ACCESS.LIST] },
   // « Journal d'audit » has no entry any more: it is a card of Administration (tab `audit`).
   //

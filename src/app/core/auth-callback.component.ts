@@ -30,11 +30,9 @@ export class AuthCallbackComponent implements OnInit {
   async ngOnInit() {
     await this.store.loadCurrentUser();
 
-    if (this.store.isAuthenticated()) {
-      this.router.navigate(['/profiles']);
-    } else {
-      // Should not happen unless the JWT cookie was not set
-      this.router.navigate(['/profiles']);
-    }
+    // The RH root: the landing guard picks the first page the user may open (2026-12-11).
+    // Not authenticated (should not happen unless the JWT cookie was not set): authGuard
+    // sends the user back to the shell from there.
+    this.router.navigate(['/']);
   }
 }

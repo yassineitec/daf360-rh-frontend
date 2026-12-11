@@ -4,6 +4,7 @@ import { OFFBOARDING_ACCESS } from '../../modules/offboarding/offboarding-access
 import { CDI_CONVERSION_ACCESS } from '../../modules/cdi-conversions/cdi-conversion-access';
 import { REQUESTS_ACCESS } from '../../modules/requests/requests-access';
 import { ADMIN_ACCESS, ADMIN_TAB_ACCESS } from '../../modules/admin/admin-access';
+import { HOME_ACCESS } from '../../modules/home/home-access';
 
 /**
  * A page that has a guide, as listed by the « Centre d'aide » (/rh/aide).
@@ -122,7 +123,7 @@ export const GUIDE_PAGES: GuidePageDef[] = [
     permissions: [...ADMIN_TAB_ACCESS['sharepoint']], helpTab: 'admin', group: 'DOCS', query: { tab: 'sharepoint' } },
   { guideKey: 'admin-contract-alerts', labelKey: 'ADMIN.shell.tabs.contractAlerts', icon: 'event_upcoming', route: 'admin',
     permissions: [...ADMIN_TAB_ACCESS['contract-alerts']], helpTab: 'admin', group: 'DOCS', query: { tab: 'contract-alerts' } },
-  { guideKey: 'home', labelKey: 'NAV.ACCUEIL', icon: 'home', route: 'accueil', permissions: [] },
+  { guideKey: 'home', labelKey: 'NAV.ACCUEIL', icon: 'home', route: 'accueil', permissions: [...HOME_ACCESS.PAGE] },
   { guideKey: 'profiles', labelKey: 'NAV.PROFILES', icon: 'account_circle', route: 'profiles', permissions: [...PROFILE_ACCESS.LIST] },
   { guideKey: 'recruitment', labelKey: 'NAV.PIPELINE', icon: 'analytics', route: 'recrutement', permissions: [...CANDIDATE_ACCESS.PIPELINE] },
   { guideKey: 'candidates', labelKey: 'NAV.CANDIDATES', icon: 'group_add', route: 'candidates', permissions: [...CANDIDATE_ACCESS.PAGE] },
