@@ -1,4 +1,5 @@
-import { Component, Input, OnInit, TemplateRef, effect, inject, signal, untracked, viewChild } from '@angular/core';
+import { Component, Injector, Input, OnInit, TemplateRef, effect, inject, signal, untracked, viewChild } from '@angular/core';
+import { rememberPageState } from '../../core/page-state';
 import { injectHeaderPays } from '../../core/header-pays';
 import { ActivatedRoute } from '@angular/router';
 import { DatePipe } from '@angular/common';
@@ -258,6 +259,7 @@ export class CongeModificationsComponent implements OnInit {
   private readonly modal = inject(ModalService);
   private readonly notify = inject(NotificationService);
   private readonly translate = inject(TranslateService);
+  private readonly injector = inject(Injector);
 
   readonly firstLoad = signal(true);
   readonly loading = signal(false);
@@ -286,6 +288,11 @@ export class CongeModificationsComponent implements OnInit {
     const fromRoute = this.route.snapshot.data['stage'] as ModificationStage | undefined;
     if (fromRoute) this.stage = fromRoute;
     this.loadedPays = this.pays();
+    // Page, taille et tri gardés en changeant de page RH (une mémoire par file).
+    rememberPageState(`conges.modifications.${this.stage}`, {
+      currentPage: this.currentPage, pageSize: this.pageSize,
+      sortKey: this.sortKey, sortDir: this.sortDir,
+    }, this.injector);
     this.refreshAll();
   }
 

@@ -7188,6 +7188,10 @@
         "COL_NATURE": "Règles de contrat",
         "SCOPE_ALL": "Toutes les entités",
         "SCOPE_PAYS": "Cette entité",
+        "SCOPE_OWN_PAYS": "Propre à un pays",
+        "FIELD_PAYS": "Pays",
+        "HINT_PAYS": "Une valeur est créée pour chaque pays coché.",
+        "ERR_PAYS_REQUIRED": "Choisissez au moins un pays.",
         "COL_ACTIONS": "Actions",
         "EMPTY_MESSAGE": "Aucune valeur. Cliquez sur « Ajouter une valeur » pour commencer.",
         "ACTIVE": "Actif",
@@ -8528,6 +8532,14 @@
         "L1": "Niveau 1",
         "L2": "Niveau 2"
       }
+    },
+    "PHOTO": {
+      "TITLE": "Photo proposée",
+      "CURRENT": "Photo actuelle",
+      "PROPOSED": "Nouvelle photo",
+      "MISSING": "Photo introuvable",
+      "HINT": "En approuvant la demande, la nouvelle photo remplace automatiquement l'actuelle sur le profil.",
+      "APPLIED": "Demande approuvée : cette photo a été appliquée au profil."
     }
   },
   "IT_PROVISIONING": {

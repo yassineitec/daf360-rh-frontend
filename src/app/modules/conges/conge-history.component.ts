@@ -248,6 +248,7 @@ export class CongeHistoryComponent extends CongeListBase implements OnInit {
     this.loadedPays = this.pays();
 
     this.sortKey.set('dateDebut');
+    this.rememberFilters(`conges.history.${this.scope}`);
     this.loadTypes();
     this.refreshAll();
   }

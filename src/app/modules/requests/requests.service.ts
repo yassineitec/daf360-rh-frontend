@@ -42,6 +42,11 @@ export class RequestsService {
       `${this.base}/requests/${id}/historique`);
   }
 
+  /** « Mise à jour photo de profil »: the picture the employee proposes (rh-service, 2026-12-14). */
+  pendingPhoto(id: number): Observable<Blob> {
+    return this.http.get(`${this.base}/requests/${id}/pending-photo`, { responseType: 'blob' });
+  }
+
   /** Submit a new request for a profile. Attachment is sent via FormData when present. */
   submitRequest(profileId: number, typeId: number, comment: string, file?: File | null): Observable<EmployeeRequest> {
     if (file) {

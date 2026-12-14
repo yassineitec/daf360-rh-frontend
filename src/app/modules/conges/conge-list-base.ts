@@ -1,9 +1,10 @@
-import { computed, inject, signal } from '@angular/core';
+import { Injector, WritableSignal, computed, inject, signal } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
 import {
   FilterField, FilterResult, SearchToolbarFilterConfig, ToolbarToggleOption,
 } from '@khalilrebhiitec/daf360';
 
+import { rememberPageState } from '../../core/page-state';
 import { CongesService } from './conges.service';
 import { CongeCounts, CongeFilter, CongePage, CongeRow, DemandeEtat } from './models/conge.model';
 
@@ -62,6 +63,22 @@ export abstract class CongeListBase {
   /** Server-side sort. The key must be one the server accepts — see CongeFilter.sort. */
   readonly sortKey = signal<string>('createdAt');
   readonly sortDir = signal<'asc' | 'desc'>('desc');
+
+  private readonly injector = inject(Injector);
+
+  /**
+   * Mémorise recherche, filtres, tri, page et vue de l'écran (voir `rememberPageState`) :
+   * ouvrir une autre page RH puis revenir retrouve la liste telle qu'on l'a laissée.
+   * À appeler dans `ngOnInit`, APRÈS les valeurs par défaut de l'écran et AVANT le premier
+   * chargement — l'état mémorisé prime sur ces défauts.
+   */
+  protected rememberFilters(key: string, extra: Record<string, WritableSignal<any>> = {}): void {
+    rememberPageState(key, {
+      viewMode: this.viewMode, search: this.search, etat: this.etat, type: this.type,
+      from: this.from, to: this.to, currentPage: this.currentPage, pageSize: this.pageSize,
+      sortKey: this.sortKey, sortDir: this.sortDir, ...extra,
+    }, this.injector);
+  }
 
   /** The selectable leave types, for the filter dropdown. Fetched, never hardcoded. */
   readonly types = signal<{ label: string; value: string }[]>([]);

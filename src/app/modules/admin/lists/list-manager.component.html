@@ -162,9 +162,12 @@
 
           <!-- Per-pays lists only (see `columns`): a shared value is offered to EVERY entity,
                which is the thing to spot before adding an entity-specific one next to it. -->
+          <!-- Plusieurs pays affichés : le badge nomme le pays de la valeur au lieu de « Cette entité ». -->
           <ng-template dafCell="scope" let-row>
             @if (row['_source'].paysId === null) {
               <daf-badge [label]="'ADMIN.data.lists.SCOPE_ALL' | translate" [options]="{ variant: 'neutral' }" />
+            } @else if (multiPaysView()) {
+              <daf-badge [label]="paysLabel(row['_source'].paysId)" [options]="{ variant: 'info' }" />
             } @else {
               <daf-badge [label]="'ADMIN.data.lists.SCOPE_PAYS' | translate" [options]="{ variant: 'info' }" />
             }
@@ -192,6 +195,17 @@
 <ng-template #bodyTpl>
   <form [formGroup]="addForm" (ngSubmit)="addValue()">
     <div class="lm-add-grid">
+      <!-- Liste par pays affichée pour plusieurs pays : une valeur est créée pour chaque pays coché. -->
+      @if (multiPaysView()) {
+        <div class="lm-rules-span">
+          <daf-select
+            [options]="paysOptions()"
+            [selected]="addPaysIds()"
+            [config]="{ label: ('ADMIN.data.lists.FIELD_PAYS' | translate), required: true, multiple: true,
+                        searchable: true, fullWidth: true, hint: ('ADMIN.data.lists.HINT_PAYS' | translate) }"
+            (selectedChange)="onAddPaysChange($any($event))" />
+        </div>
+      }
       <daf-form-field
         [options]="{ label: ('ADMIN.data.lists.FIELD_CODE' | translate), placeholder: ('ADMIN.data.lists.PH_CODE' | translate), required: true, fullWidth: true }"
         [value]="addForm.controls['valueCode'].value"
@@ -223,7 +237,7 @@
       }
     </div>
   </form>
-  @if (isContractTypeList() && rulesError()) {
+  @if (rulesError()) {
     <p class="lm-rules-error">{{ rulesError() }}</p>
   }
   <div class="lm-modal-footer">

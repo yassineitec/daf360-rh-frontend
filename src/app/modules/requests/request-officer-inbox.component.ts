@@ -2,6 +2,7 @@ import {
   Component, computed, effect, inject, OnInit, signal, untracked,
 } from '@angular/core';
 import { injectHeaderPays } from '../../core/header-pays';
+import { rememberPageState } from '../../core/page-state';
 import { Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { catchError, of } from 'rxjs';
@@ -67,7 +68,7 @@ const GUIDE_STEPS: GuideStep[] = [
 
     <!-- Filters -->
     <div class="filters-bar" data-guide="filters">
-      <select class="filter-select" [(ngModel)]="filterStatus" (ngModelChange)="reload()">
+      <select class="filter-select" [ngModel]="filterStatus()" (ngModelChange)="filterStatus.set($event); reload()">
         <option value="">{{ 'REQUESTS.INBOX.FILTER_ALL' | translate }}</option>
         <option value="SUBMITTED">{{ 'REQUESTS.INBOX.FILTER_SUBMITTED' | translate }}</option>
         <option value="IN_REVIEW">{{ 'REQUESTS.INBOX.FILTER_IN_REVIEW' | translate }}</option>
@@ -169,12 +170,16 @@ export class RequestOfficerInboxComponent implements OnInit {
   totalPages = signal(1);
   page       = signal(0);
 
-  filterStatus  = '';
+  filterStatus  = signal('');
   /** Spring `sort` from the table header (e.g. `submissionDate,asc`); null = server default. */
   sort          = signal<string | null>(null);
   /** The header state the table re-mounts with — it is rebuilt by the loading `@if` on every fetch. */
   private tableSortSeed = signal<{ key: string; dir: 'asc' | 'desc' } | null>(null);
   refuseTarget  = signal<EmployeeRequest | null>(null);
+  /** Statut, tri et page gardés en changeant de page RH (restaurés avant le premier chargement). */
+  private readonly memoryRestored = rememberPageState('requests.inbox', {
+    filterStatus: this.filterStatus, sort: this.sort, tableSortSeed: this.tableSortSeed, page: this.page,
+  });
   /** The refused request's type name, in the UI language, for the modal text. */
   readonly refuseTypeName = computed(() => {
     const r = this.refuseTarget();
@@ -282,7 +287,8 @@ export class RequestOfficerInboxComponent implements OnInit {
 
   ngOnInit() {
     this.loadedPays = this.pays();
-    this.reload();
+    // Page restaurée : la garder au premier chargement.
+    this.reload(!this.memoryRestored);
   }
 
   reload(resetPage = true) {
@@ -291,7 +297,7 @@ export class RequestOfficerInboxComponent implements OnInit {
     const seq = ++this.loadSeq;
     this.svc.listRequests({
       paysId:  this.pays(),
-      status:  (this.filterStatus || undefined) as RequestStatus | undefined,
+      status:  (this.filterStatus() || undefined) as RequestStatus | undefined,
       sort:    this.sort() ?? undefined,
       page:    this.page(),
       size:    30,

@@ -1,6 +1,6 @@
 import { BodyPortalDirective } from '../../shared/body-portal.directive';
 import {
-  Component, computed, inject, OnInit, signal,
+  Component, computed, DestroyRef, inject, OnInit, signal,
 } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { SlicePipe } from '@angular/common';
@@ -225,8 +225,37 @@ const GUIDE_STEPS: GuideStep[] = [
               </p>
             </daf-card>
 
+            <!-- Mise à jour photo de profil: current photo → proposed one (applied on approval) -->
+            @if (isPhotoRequest()) {
+              <daf-card [options]="{ variant: 'glass', padding: 'lg', radius: 'xl' }">
+                <h3 class="m-0 mb-4 flex items-center gap-2 text-[13px] font-semibold uppercase tracking-wider text-on-surface-variant">
+                  <span class="material-symbols-outlined text-[18px] text-teal">add_a_photo</span>
+                  {{ 'REQUESTS.PHOTO.TITLE' | translate }}
+                </h3>
+                <div class="flex flex-wrap items-center justify-center gap-8">
+                  <div class="flex flex-col items-center gap-2">
+                    <img [src]="employeeAvatarUrl()" alt="" class="h-36 w-36 rounded-full bg-surface-container object-cover object-top" />
+                    <span class="text-[12px] font-semibold text-on-surface-variant">{{ 'REQUESTS.PHOTO.CURRENT' | translate }}</span>
+                  </div>
+                  <span class="material-symbols-outlined text-[32px] text-outline">arrow_forward</span>
+                  <div class="flex flex-col items-center gap-2">
+                    @if (proposedPhotoUrl(); as url) {
+                      <img [src]="url" alt="" class="h-36 w-36 rounded-full bg-surface-container object-cover object-top" />
+                    } @else {
+                      <span class="flex h-36 w-36 items-center justify-center rounded-full border-2 border-dashed border-outline-variant
+                                   px-4 text-center text-[12px] text-outline">{{ 'REQUESTS.PHOTO.MISSING' | translate }}</span>
+                    }
+                    <span class="text-[12px] font-semibold text-on-surface-variant">{{ 'REQUESTS.PHOTO.PROPOSED' | translate }}</span>
+                  </div>
+                </div>
+                <p class="m-0 mt-4 text-center text-[12px] text-outline">
+                  {{ (req()!.status === 'APPROVED' ? 'REQUESTS.PHOTO.APPLIED' : 'REQUESTS.PHOTO.HINT') | translate }}
+                </p>
+              </daf-card>
+            }
+
             <!-- Documents joints -->
-            @if (req()!.attachmentUrl) {
+            @if (req()!.attachmentUrl && !isPhotoRequest()) {
               <daf-card [options]="{ variant: 'glass', padding: 'lg', radius: 'xl' }">
                 <h3 class="m-0 mb-3 flex items-center gap-2 text-[13px] font-semibold uppercase tracking-wider text-on-surface-variant">
                   <span class="material-symbols-outlined text-[18px] text-teal">attachment</span>
@@ -446,6 +475,15 @@ export class RequestDetailComponent implements OnInit {
     return this.isOfficer() && (s === 'SUBMITTED' || s === 'IN_REVIEW' || s === 'PENDING_L2');
   });
   isDocumentType    = computed(() => false);
+
+  /** « Mise à jour photo de profil » carrying the proposed picture (pending-photo:…). */
+  readonly isPhotoRequest = computed(() => {
+    const r = this.req();
+    return r?.typeCode === 'CHANGEMENT_PHOTO' && !!r.attachmentUrl?.startsWith('pending-photo:');
+  });
+  /** Object URL of the proposed picture, fetched with the token. */
+  readonly proposedPhotoUrl = signal<string | null>(null);
+  private readonly destroyRef = inject(DestroyRef);
   isDocumentRequest = computed(() => {
     const r = this.req();
     return r ? this.DOCUMENT_TYPES.includes(r.typeCode ?? '') : false;
@@ -594,6 +632,19 @@ export class RequestDetailComponent implements OnInit {
   ngOnInit() {
     this.requestId = Number(this.route.snapshot.paramMap.get('id'));
     this.loadRequest();
+    this.destroyRef.onDestroy(() => this.setProposedPhoto(null));
+  }
+
+  private loadProposedPhoto(): void {
+    if (!this.isPhotoRequest()) { this.setProposedPhoto(null); return; }
+    this.svc.pendingPhoto(this.requestId).pipe(catchError(() => of(null)))
+      .subscribe(b => this.setProposedPhoto(b ? URL.createObjectURL(b) : null));
+  }
+
+  private setProposedPhoto(url: string | null): void {
+    const old = this.proposedPhotoUrl();
+    if (old) URL.revokeObjectURL(old);
+    this.proposedPhotoUrl.set(url);
   }
 
   private loadRequest() {
@@ -602,6 +653,7 @@ export class RequestDetailComponent implements OnInit {
       .subscribe(r => {
         this.loading.set(false);
         this.req.set(r);
+        this.loadProposedPhoto();
         if (r?.status === 'APPROVED') {
           this.loadDocuments();
           if (this.isDocumentRequest()) {
