@@ -354,6 +354,7 @@ export class CongeInboxComponent extends CongeListBase implements OnInit {
   ngOnInit(): void {
     // The queue opens on what is waiting — the only state that needs an answer.
     this.etat.set('EN_ATTENTE');
+    this.rememberFilters('conges.inbox');
     this.loadTypes();
     this.loadTypeRules();
     this.refreshAll();

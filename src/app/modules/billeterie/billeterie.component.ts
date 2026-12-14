@@ -1,4 +1,5 @@
 import { Component, computed, effect, inject, OnInit, signal, untracked, viewChild } from '@angular/core';
+import { rememberPageState } from '../../core/page-state';
 import { injectHeaderPays } from '../../core/header-pays';
 import { catchError, of } from 'rxjs';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -227,6 +228,14 @@ export class BilleterieComponent implements OnInit {
 
   /** Queue-table header sort — applied to the whole filtered queue, before paging. Kept across views. */
   readonly sort = signal<BilleterieSort | null>(null);
+
+  /** Recherche, filtres, tri, page et vue gardés en changeant de page RH (l'onglet suit l'URL). */
+  private readonly memory = rememberPageState('billeterie', {
+    viewMode: this.viewMode, search: this.search, pricedFilter: this.pricedFilter,
+    employeeFilter: this.employeeFilter, countryFilter: this.countryFilter,
+    periodFilter: this.periodFilter, currentPage: this.currentPage, pageSize: this.pageSize,
+    sort: this.sort,
+  });
   readonly sortedItems = computed(() => sortBilleterie(this.filteredItems(), this.sort()));
 
   readonly totalElements = computed(() => this.filteredItems().length);

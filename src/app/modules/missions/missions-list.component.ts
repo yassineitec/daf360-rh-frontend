@@ -1,4 +1,5 @@
 import { Component, computed, effect, inject, OnInit, signal, untracked, viewChild } from '@angular/core';
+import { rememberPageState } from '../../core/page-state';
 import { inHeaderPays, injectHeaderPays } from '../../core/header-pays';
 import { catchError, of } from 'rxjs';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -122,10 +123,19 @@ export class MissionsListComponent implements OnInit {
     return this.allEmployees().filter(e => inHeaderPays(pays, e.paysId));
   });
 
-  /** Changement de drapeaux = retour à la page 1 (les projections suivent d'elles-mêmes). */
+  /**
+   * Changement de drapeaux = retour à la page 1 (les projections suivent d'elles-mêmes).
+   * Seulement sur un VRAI changement : le premier passage ne doit pas écraser la page
+   * restaurée par `rememberPageState`.
+   */
+  private shownPays = this.pays();
   private readonly followHeaderPays = effect(() => {
-    this.pays();
-    untracked(() => this.currentPage.set(0));
+    const pays = this.pays();
+    untracked(() => {
+      if (pays === this.shownPays) return;
+      this.shownPays = pays;
+      this.currentPage.set(0);
+    });
   });
   /** Whole-page skeleton — first load only (§5). */
   readonly firstLoad = signal(true);
@@ -206,6 +216,14 @@ export class MissionsListComponent implements OnInit {
 
   /** Table header sort — applied to the whole filtered set, before paging. Kept across views. */
   readonly sort = signal<MissionSort | null>(null);
+
+  /** Recherche, filtres, tri, page et vue gardés en changeant de page RH. */
+  private readonly memory = rememberPageState('missions.list', {
+    viewMode: this.viewMode, search: this.search, statusFilter: this.statusFilter,
+    employeeFilter: this.employeeFilter, scopeFilter: this.scopeFilter,
+    periodFilter: this.periodFilter, currentPage: this.currentPage, pageSize: this.pageSize,
+    sort: this.sort,
+  });
   readonly sortedItems = computed(() => sortMissions(this.filteredItems(), this.sort()));
 
   readonly totalElements = computed(() => this.filteredItems().length);

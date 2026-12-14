@@ -1,13 +1,5 @@
 import { Injectable, WritableSignal, effect, inject } from '@angular/core';
-import { NavigationEnd, Router } from '@angular/router';
-import { filter } from 'rxjs';
-
-/**
- * Zone où les filtres des sections survivent : `/rh/admin` (avec ou sans `?tab=`) et les
- * deux sections aussi servies seules, `admin/lists` et `admin/notifications`. Sans préfixe
- * fixe, pour valoir sous le shell (`/rh/admin`) comme en app servie seule (`/admin`).
- */
-const ADMIN_ZONE = /\/admin(\/lists|\/notifications)?$/;
+import { clearOnModuleExit } from '../../core/module-zone';
 
 /**
  * Mémoire des filtres des sections de `/rh/admin`, une entrée par section (clé libre,
@@ -18,7 +10,7 @@ const ADMIN_ZONE = /\/admin(\/lists|\/notifications)?$/;
  * sans cette mémoire, ses filtres repartaient de zéro à chaque fois.
  *
  * Volontairement en mémoire seulement : un rechargement (F5) repart de sections propres.
- * Quitter `/rh/admin` efface tout, et changer d'entité aussi (`clear()`, appelé par
+ * Quitter le module RH efface tout, et changer d'entité aussi (`clear()`, appelé par
  * `AdminComponent`) : les filtres d'un pays — un département, un rôle — n'ont pas de sens
  * dans un autre, et le changement d'entité reconstruit déjà chaque section.
  */
@@ -27,12 +19,7 @@ export class AdminSectionStateService {
   private readonly state = new Map<string, Record<string, unknown>>();
 
   constructor() {
-    inject(Router).events
-      .pipe(filter((e): e is NavigationEnd => e instanceof NavigationEnd))
-      .subscribe(e => {
-        const path = e.urlAfterRedirects.split(/[?#]/)[0];
-        if (!ADMIN_ZONE.test(path)) this.state.clear();
-      });
+    clearOnModuleExit(() => { this.state.clear(); });
   }
 
   save(key: string, values: Record<string, unknown>): void {

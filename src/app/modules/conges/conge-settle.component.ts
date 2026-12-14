@@ -351,6 +351,7 @@ export class CongeSettleComponent extends CongeListBase implements OnInit {
 
   ngOnInit(): void {
     this.loadedPays = this.pays();
+    this.rememberFilters('conges.settle', { mineOnly: this.mineOnly });
     this.loadEmployees();
     this.loadTypes();
     this.refreshAll();

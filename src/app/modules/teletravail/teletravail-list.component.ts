@@ -1,4 +1,5 @@
-import { Component, Input, OnInit, TemplateRef, effect, inject, signal, untracked, viewChild } from '@angular/core';
+import { Component, Injector, Input, OnInit, TemplateRef, effect, inject, signal, untracked, viewChild } from '@angular/core';
+import { rememberPageState } from '../../core/page-state';
 import { injectHeaderPays } from '../../core/header-pays';
 import { ActivatedRoute } from '@angular/router';
 import { DatePipe, NgTemplateOutlet } from '@angular/common';
@@ -293,6 +294,7 @@ export class TeletravailListComponent implements OnInit {
   private readonly translate = inject(TranslateService);
   private readonly userStore = inject(UserStore);
 
+  private readonly injector = inject(Injector);
   readonly firstLoad = signal(true);
   readonly loading = signal(false);
   readonly working = signal(false);
@@ -336,6 +338,12 @@ export class TeletravailListComponent implements OnInit {
     const fromRoute = this.route.snapshot.data['scope'] as TeletravailScope | undefined;
     if (fromRoute) this.scope = fromRoute;
     this.loadedPays = this.pays();
+    // Recherche, filtres, tri et page gardés en changeant de page RH (une mémoire par file).
+    rememberPageState(`teletravail.${this.scope}`, {
+      search: this.search, etatFilter: this.etatFilter, fromFilter: this.fromFilter,
+      toFilter: this.toFilter, currentPage: this.currentPage, pageSize: this.pageSize,
+      sortKey: this.sortKey, sortDir: this.sortDir,
+    }, this.injector);
     this.refreshAll();
   }
 
@@ -572,7 +580,21 @@ export class TeletravailListComponent implements OnInit {
       title: this.translate.instant('TELETRAVAIL.FILTER.TITLE'),
       applyLabel: this.translate.instant('TELETRAVAIL.FILTER.APPLY'),
       resetLabel: this.translate.instant('TELETRAVAIL.FILTER.RESET'),
+      // Le panneau se remplit UNE fois (seed) : il doit naître avec les filtres restaurés
+      // (voir rememberPageState dans ngOnInit). Un `select` attend un `string[]`.
+      initialValues: {
+        etat: this.etatFilter() ? [this.etatFilter() as string] : [],
+        from: this.dateOf(this.fromFilter()),
+        to:   this.dateOf(this.toFilter()),
+      },
     } as SearchToolbarFilterConfig;
+  }
+
+  /** '2026-12-10' → Date locale, construite par morceaux (pas de décalage UTC). */
+  private dateOf(iso: string | null): Date | null {
+    if (!iso) return null;
+    const [y, m, d] = iso.split('-').map(Number);
+    return y && m && d ? new Date(y, m - 1, d) : null;
   }
 
   applyFilters(result: FilterResult): void {

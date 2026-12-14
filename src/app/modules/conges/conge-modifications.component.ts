@@ -1,4 +1,5 @@
-import { Component, Input, OnInit, TemplateRef, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
+import { Component, Injector, Input, OnInit, TemplateRef, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
+import { rememberPageState } from '../../core/page-state';
 import { injectHeaderPays } from '../../core/header-pays';
 import { ActivatedRoute } from '@angular/router';
 import { DatePipe } from '@angular/common';
@@ -267,6 +268,7 @@ export class CongeModificationsComponent implements OnInit {
   private readonly notify = inject(NotificationService);
   private readonly translate = inject(TranslateService);
   private readonly userStore = inject(UserStore);
+  private readonly injector = inject(Injector);
 
   /** « En attente responsable » card = RESPOND_MODIFICATION_MANAGER (review RH-034/035). */
   readonly canManagerStage = computed(() => this.userStore.hasPermission(LEAVE_ACCESS.MODIF_MANAGER));
@@ -302,6 +304,11 @@ export class CongeModificationsComponent implements OnInit {
     const fromRoute = this.route.snapshot.data['stage'] as ModificationStage | undefined;
     if (fromRoute) this.stage = fromRoute;
     this.loadedPays = this.pays();
+    // Page, taille et tri gardés en changeant de page RH (une mémoire par file).
+    rememberPageState(`conges.modifications.${this.stage}`, {
+      currentPage: this.currentPage, pageSize: this.pageSize,
+      sortKey: this.sortKey, sortDir: this.sortDir,
+    }, this.injector);
     this.refreshAll();
   }
 

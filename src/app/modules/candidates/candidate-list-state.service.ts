@@ -1,6 +1,5 @@
-import { Injectable, inject } from '@angular/core';
-import { NavigationEnd, Router } from '@angular/router';
-import { filter } from 'rxjs';
+import { Injectable } from '@angular/core';
+import { clearOnModuleExit } from '../../core/module-zone';
 
 /** Tout ce qui décrit la liste des candidats (`/rh/candidates/list`) telle que l'utilisateur l'a laissée. */
 export interface CandidateListState {
@@ -15,31 +14,19 @@ export interface CandidateListState {
 }
 
 /**
- * Zone où les filtres survivent : la liste (`candidates/list`) et la fiche d'un candidat
- * qu'elle ouvre (`candidates/42`). Sans préfixe fixe, pour valoir sous le shell
- * (`/rh/candidates/list`) comme en app servie seule (`/candidates/list`).
- */
-const CANDIDATE_LIST_ZONE = /\/candidates\/(list|\d+)$/;
-
-/**
  * Mémorise les filtres de la liste des candidats pour que le retour depuis la fiche d'un
  * candidat retrouve la liste telle qu'on l'a quittée.
  *
  * Volontairement en mémoire seulement : un rechargement (F5) repart d'une liste propre.
- * Et toute navigation hors de la zone liste / fiche efface l'état — revenir par le menu
- * après être passé ailleurs ne ramène pas l'ancien filtre.
+ * Changer de module (accueil du shell, autre module) efface l'état ; toute page du
+ * module le garde, et revenir par le menu retrouve l'ancien filtre.
  */
 @Injectable({ providedIn: 'root' })
 export class CandidateListStateService {
   private state: CandidateListState | null = null;
 
   constructor() {
-    inject(Router).events
-      .pipe(filter((e): e is NavigationEnd => e instanceof NavigationEnd))
-      .subscribe(e => {
-        const path = e.urlAfterRedirects.split(/[?#]/)[0];
-        if (!CANDIDATE_LIST_ZONE.test(path)) this.state = null;
-      });
+    clearOnModuleExit(() => { this.state = null; });
   }
 
   save(state: CandidateListState): void {

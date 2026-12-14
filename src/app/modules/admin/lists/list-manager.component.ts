@@ -1,6 +1,8 @@
 import { BodyPortalDirective } from '../../../shared/body-portal.directive';
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, TemplateRef, computed, inject, input, OnInit, signal, untracked, viewChild } from '@angular/core';
+import { Component, TemplateRef, computed, effect, inject, input, OnInit, signal, untracked, viewChild } from '@angular/core';
+import { forkJoin, of, catchError, map } from 'rxjs';
+import { CountryPickerService } from '../../../core/country-picker.service';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { FormsModule } from '@angular/forms';
 import { injectHeaderPays } from '../../../core/header-pays';
@@ -139,6 +141,63 @@ export class ListManagerComponent implements OnInit {
     const ids = (this.headerPays() ?? '').split(',').filter(Boolean);
     return ids.length === 1 ? Number(ids[0]) : null;
   });
+
+  /** Pays du sélecteur de la barre (périmètre du rôle) — ce que « Tous les pays » recouvre. */
+  private readonly countryPicker = inject(CountryPickerService);
+
+  /**
+   * Les pays dont une liste par pays AFFICHE les valeurs :
+   * - un ou plusieurs drapeaux cochés → exactement ces pays ;
+   * - aucun (« Tous les pays ») → tous les pays du sélecteur ;
+   * - en attendant cette liste (ou si elle est vide) → l'entité `paysId`, comme avant.
+   * Le back laisse écrire dans tout pays du périmètre du rôle (assertCanWritePays).
+   */
+  readonly listPaysIds = computed<number[]>(() => {
+    const flags = (this.headerPays() ?? '').split(',')
+      .map(Number).filter(id => Number.isInteger(id) && id > 0);
+    if (flags.length) return flags;
+    const all = [...new Set(this.countryPicker.countries().map(c => Number(c.id)))]
+      .filter(id => Number.isInteger(id) && id > 0).sort((a, b) => a - b);
+    if (all.length) return all;
+    const own = this.paysId();
+    return own != null ? [own] : [];
+  });
+
+  /** Pays de référence (règles « Décider » d'une valeur commune, ajout) : l'entité `paysId` si affichée, sinon le premier. */
+  readonly mainPaysId = computed<number | null>(() => {
+    const ids = this.listPaysIds();
+    const own = this.paysId();
+    return own != null && ids.includes(own) ? own : (ids[0] ?? own);
+  });
+
+  /** Libellé d'un pays du sélecteur (langue courante), pour la colonne Entité et le choix à l'ajout. */
+  paysLabel(id: number | null): string {
+    if (id == null) return '';
+    return this.countryPicker.countries().find(c => Number(c.id) === id)?.label ?? `#${id}`;
+  }
+
+  /** Pays proposés à l'ajout d'une valeur (liste par pays, plusieurs pays affichés). */
+  readonly paysOptions = computed<SelectOption[]>(() =>
+    this.countryPicker.countries().map(c => ({ value: String(c.id), label: c.label })));
+
+  /** Pays cochés dans la fenêtre d'ajout (ids en chaîne, pour `daf-select`). */
+  readonly addPaysIds = signal<string[]>([]);
+
+  private loadedPaysKey: string | null = null;
+
+  /** Changement de drapeaux : la page reste valide, les règles « Décider » des pays sont rechargées. */
+  private readonly followPays = effect(() => {
+    const key = this.listPaysIds().join(',');
+    untracked(() => {
+      if (key === this.loadedPaysKey) return;
+      const first = this.loadedPaysKey === null;
+      this.loadedPaysKey = key;
+      if (first) return;
+      this.currentPage.update(p => Math.min(p, this.totalPages() - 1));
+      if (this.isContractTypeList()) this.loadNatureConfigs();
+    });
+  });
+
   adding  = signal(false);
 
   /** Steps of the card's page guide (one view: the lists and their values). */
@@ -205,17 +264,20 @@ export class ListManagerComponent implements OnInit {
 
   /** Per-pays list: whether the selected list is split by entity right now. */
   readonly isPerPaysView = computed(() =>
-    !!this.selectedType()?.isPerPays && this.paysId() != null);
+    !!this.selectedType()?.isPerPays && this.listPaysIds().length > 0);
+
+  /** Liste par pays affichée pour plusieurs pays : la colonne Entité nomme le pays de chaque ligne. */
+  readonly multiPaysView = computed(() => this.isPerPaysView() && this.listPaysIds().length > 1);
 
   /**
    * The admin endpoint returns every entity's values at once. For a per-pays list, keep the
-   * picked entity's own values plus the shared ones (pays_id NULL) — exactly what a form of
-   * that entity is offered (ConfigurableListValueRepository.findActiveByListTypeAndPays).
+   * shown entities' own values plus the shared ones (pays_id NULL) — exactly what a form of
+   * each entity is offered (ConfigurableListValueRepository.findActiveByListTypeAndPays).
    */
   readonly scopedValues = computed(() => {
     if (!this.isPerPaysView()) return this.values();
-    const pays = this.paysId();
-    return this.values().filter(v => v.paysId === pays || v.paysId === null);
+    const pays = new Set(this.listPaysIds());
+    return this.values().filter(v => v.paysId === null || pays.has(v.paysId));
   });
 
   /** The « Filtrer » panel's fields — the scope one only where the list is split by entity. */
@@ -232,7 +294,7 @@ export class ListManagerComponent implements OnInit {
         placeholder: t('ADMIN.filters.allFem'),
         options: [
           { value: 'all',  label: t('ADMIN.data.lists.SCOPE_ALL') },
-          { value: 'pays', label: t('ADMIN.data.lists.SCOPE_PAYS') },
+          { value: 'pays', label: t(this.multiPaysView() ? 'ADMIN.data.lists.SCOPE_OWN_PAYS' : 'ADMIN.data.lists.SCOPE_PAYS') },
         ],
       }] : []),
     ];
@@ -267,6 +329,7 @@ export class ListManagerComponent implements OnInit {
       v.valueCode, v.labelFr, v.labelEn,
       t(v.isActive ? 'ADMIN.data.lists.ACTIVE' : 'ADMIN.data.lists.INACTIVE'),
       v.isSystem ? t('ADMIN.data.lists.SYSTEM') : null,
+      this.multiPaysView() ? (v.paysId === null ? t('ADMIN.data.lists.SCOPE_ALL') : this.paysLabel(v.paysId)) : null,
     ]);
   });
 
@@ -423,8 +486,18 @@ export class ListManagerComponent implements OnInit {
 
   readonly natureOptions: SelectOption[] = NATURES.map(n => ({ value: n, label: n }));
 
-  /** The entity's Échéances de contrat rows: what a type without rules of its own inherits. */
-  readonly natureConfigs = signal<ContractTypeConfig[]>([]);
+  /** Each shown entity's Échéances de contrat rows: what a type without rules of its own inherits. */
+  private readonly natureConfigsByPays = signal<Map<number, ContractTypeConfig[]>>(new Map());
+
+  /**
+   * L'entité dont la fenêtre ouverte (ajout / modification d'un type) montre les choix
+   * « Décider » ; `null` = le pays de référence. Une ligne du tableau utilise son propre pays.
+   */
+  readonly rulesPaysId = signal<number | null>(null);
+
+  private ctxPays(): number | null {
+    return this.rulesPaysId() ?? this.mainPaysId();
+  }
 
   /** Every list type, hidden ones included — to find « Décision de contrat » by code. */
   private allListTypes: ListType[] = [];
@@ -432,11 +505,13 @@ export class ListManagerComponent implements OnInit {
   /** Every « Décision de contrat » value (all entities) — the choices a type can offer. */
   private readonly decisionValues = signal<ListValue[]>([]);
 
-  /** Active choices of the entity being edited (its own + shared), in list order. */
-  private readonly decisionChoices = computed(() => {
-    const pays = this.paysId();
+  /** Active choices of an entity (its own + shared), in list order. */
+  private choicesFor(pays: number | null): ListValue[] {
     return this.decisionValues().filter(v => v.isActive && (v.paysId === null || v.paysId === pays));
-  });
+  }
+
+  /** Active choices of the entity the open modal is about. */
+  private readonly decisionChoices = computed(() => this.choicesFor(this.ctxPays()));
   readonly trialChoices = computed(() =>
     this.decisionChoices().filter(c => TRIAL_ACTIONS.includes(c.decisionAction ?? '')));
   readonly endChoices = computed(() =>
@@ -458,8 +533,8 @@ export class ListManagerComponent implements OnInit {
   }
 
   /** Every choice carrying one of these actions — what a nature's rules (actions) offer. */
-  private choicesOfActions(actions: string[]): string[] {
-    return this.decisionChoices().filter(c => actions.includes(c.decisionAction ?? '')).map(c => c.valueCode);
+  private choicesOfActions(actions: string[], pays = this.ctxPays()): string[] {
+    return this.choicesFor(pays).filter(c => actions.includes(c.decisionAction ?? '')).map(c => c.valueCode);
   }
 
   /**
@@ -467,19 +542,19 @@ export class ListManagerComponent implements OnInit {
    * (« BREAK_TRIAL »): such a code means every choice of that action, unless a choice is itself
    * coded so (backend ContractRules.offers). Codes of deleted choices are dropped.
    */
-  private normalizeChoices(codes: string[]): string[] {
-    const choices = this.decisionChoices();
+  private normalizeChoices(codes: string[], pays = this.ctxPays()): string[] {
+    const choices = this.choicesFor(pays);
     const out: string[] = [];
     for (const code of codes) {
       const own = choices.filter(c => c.valueCode === code);
       const picked = own.length ? own : choices.filter(c => c.decisionAction === code);
       for (const c of picked) if (!out.includes(c.valueCode)) out.push(c.valueCode);
     }
-    return this.sortChoices(out);
+    return this.sortChoices(out, pays);
   }
 
-  private sortChoices(codes: string[]): string[] {
-    const order = this.decisionChoices().map(c => c.valueCode);
+  private sortChoices(codes: string[], pays = this.ctxPays()): string[] {
+    const order = this.choicesFor(pays).map(c => c.valueCode);
     return codes.sort((a, b) => order.indexOf(a) - order.indexOf(b));
   }
 
@@ -489,13 +564,18 @@ export class ListManagerComponent implements OnInit {
   rulesSaving  = signal(false);
   rulesError   = signal<string | null>(null);
 
+  private natureLoadSeq = 0;
+
+  /** Échéances de contrat de chaque pays affiché ; un pays en erreur garde les valeurs par défaut. */
   private loadNatureConfigs(): void {
-    const pays = this.paysId();
-    if (pays == null) { this.natureConfigs.set([]); return; }
-    this.alertsSvc.list(pays).subscribe({
-      next: list => this.natureConfigs.set(list),
-      error: () => this.natureConfigs.set([]),   // the defaults below still apply
-    });
+    const paysIds = this.listPaysIds();
+    const seq = ++this.natureLoadSeq;
+    if (!paysIds.length) { this.natureConfigsByPays.set(new Map()); return; }
+    forkJoin(paysIds.map(p => this.alertsSvc.list(p).pipe(catchError(() => of([] as ContractTypeConfig[])))))
+      .subscribe(lists => {
+        if (seq !== this.natureLoadSeq) return;
+        this.natureConfigsByPays.set(new Map(paysIds.map((p, i) => [p, lists[i]] as const)));
+      });
   }
 
   /** The nature a type follows: its lifecycle_nature, else its own code when it is one, else CDI. */
@@ -507,32 +587,33 @@ export class ListManagerComponent implements OnInit {
   }
 
   /** The rules a nature gives a type that has none of its own (Échéances de contrat, else defaults). */
-  inheritedRules(nature: string): Omit<RulesForm, 'nature' | 'custom'> {
-    const cfg = this.natureConfigs().find(c => c.contractTypeCode === nature) ?? null;
+  inheritedRules(nature: string, pays = this.ctxPays()): Omit<RulesForm, 'nature' | 'custom'> {
+    const configs = pays != null ? this.natureConfigsByPays().get(pays) ?? [] : [];
+    const cfg = configs.find(c => c.contractTypeCode === nature) ?? null;
     const d = defaultDecisions(nature);
     return {
       renewable: cfg?.trialPeriodRenewable ?? false,
       max:       cfg?.trialMaxRenewals ?? 1,
-      trial:     this.choicesOfActions(cfg?.trialDecisions ?? d.trial),
-      end:       this.choicesOfActions(cfg?.endDecisions ?? d.end),
+      trial:     this.choicesOfActions(cfg?.trialDecisions ?? d.trial, pays),
+      end:       this.choicesOfActions(cfg?.endDecisions ?? d.end, pays),
     };
   }
 
-  private emptyRules(nature: string): RulesForm {
-    return { nature, custom: false, ...this.inheritedRules(nature) };
+  private emptyRules(nature: string, pays = this.ctxPays()): RulesForm {
+    return { nature, custom: false, ...this.inheritedRules(nature, pays) };
   }
 
-  private rulesOfValue(v: ListValue): RulesForm {
+  private rulesOfValue(v: ListValue, pays = this.ctxPays()): RulesForm {
     const nature = this.natureOf(v);
-    if (!v.customDecisions) return this.emptyRules(nature);
-    const inherited = this.inheritedRules(nature);
+    if (!v.customDecisions) return this.emptyRules(nature, pays);
+    const inherited = this.inheritedRules(nature, pays);
     return {
       nature,
       custom:    true,
       renewable: v.trialRenewable ?? inherited.renewable,
       max:       v.trialMaxRenewals ?? inherited.max,
-      trial:     v.trialDecisions ? this.normalizeChoices(v.trialDecisions) : inherited.trial,
-      end:       v.endDecisions ? this.normalizeChoices(v.endDecisions) : inherited.end,
+      trial:     v.trialDecisions ? this.normalizeChoices(v.trialDecisions, pays) : inherited.trial,
+      end:       v.endDecisions ? this.normalizeChoices(v.endDecisions, pays) : inherited.end,
     };
   }
 
@@ -577,8 +658,8 @@ export class ListManagerComponent implements OnInit {
   }
 
   /** « Essai : Confirmer la période d'essai, Rompre… · Fin : Prolonger le contrat » */
-  summaryOf(r: { trial: string[]; end: string[] }): string {
-    const choices = this.decisionChoices();
+  summaryOf(r: { trial: string[]; end: string[] }, pays = this.ctxPays()): string {
+    const choices = this.choicesFor(pays);
     const t = (code: string) => {
       const c = choices.find(x => x.valueCode === code);
       return c ? this.choiceLabel(c) : code;
@@ -592,13 +673,15 @@ export class ListManagerComponent implements OnInit {
 
   /** Table cell of a contract type: where its rules come from, and what they offer. */
   decisionsCell(v: ListValue): { own: boolean; badge: string; text: string } {
-    const r = this.rulesOfValue(v);
+    // Le pays de la ligne (une valeur commune : le pays de référence), pas celui d'une fenêtre ouverte.
+    const pays = v.paysId ?? this.mainPaysId();
+    const r = this.rulesOfValue(v, pays);
     return {
       own: r.custom,
       badge: r.custom
         ? this.translate.instant('ADMIN.data.lists.RULES.OWN')
         : this.translate.instant('ADMIN.data.lists.RULES.INHERITED_SHORT', { nature: r.nature }),
-      text: this.summaryOf(r),
+      text: this.summaryOf(r, pays),
     };
   }
 
@@ -618,6 +701,7 @@ export class ListManagerComponent implements OnInit {
    */
   openTypeEditModal(v: ListValue, tab: 'info' | 'rules' = 'info'): void {
     this.rulesEditing.set(v);
+    this.rulesPaysId.set(v.paysId ?? this.mainPaysId());
     this.typeEditTab.set(tab);
     this.editForm.reset({
       labelFr: v.labelFr, labelEn: v.labelEn, sortOrder: v.sortOrder, isActive: v.isActive, decisionAction: '',
@@ -674,6 +758,7 @@ export class ListManagerComponent implements OnInit {
   });
 
   ngOnInit(): void {
+    this.countryPicker.load();   // déjà chargée par la barre latérale en général (appel unique)
     this.listService.getListTypes().subscribe({
       next: all => {
         this.allListTypes = all;
@@ -704,6 +789,9 @@ export class ListManagerComponent implements OnInit {
 
   openAddForm(): void {
     this.addForm.reset({ sortOrder: 0, decisionAction: this.isDecisionList() ? DECISION_ACTIONS[0] : '' });
+    // Pré-coche les pays affichés : ce qu'on voit est l'endroit où l'on ajoute (décochable).
+    this.addPaysIds.set(this.listPaysIds().map(String));
+    this.rulesPaysId.set(this.mainPaysId());
     this.rules = this.emptyRules('CDI');
     this.rulesError.set(null);
     this.modalRef = this.modal.open({
@@ -719,6 +807,18 @@ export class ListManagerComponent implements OnInit {
 
   cancelAdd(): void {
     this.modalRef?.close();
+  }
+
+  /**
+   * Pays cochés dans la fenêtre d'ajout. Les choix « Décider » montrés sont ceux du pays de
+   * référence s'il reste coché, sinon du premier pays coché ; des règles héritées suivent.
+   */
+  onAddPaysChange(ids: string[]): void {
+    this.addPaysIds.set(ids);
+    const nums = ids.map(Number);
+    const main = this.mainPaysId();
+    this.rulesPaysId.set(main != null && nums.includes(main) ? main : (nums[0] ?? main));
+    if (!this.rules.custom) this.rules = this.emptyRules(this.rules.nature);
   }
 
   loadValues(id: number, resetPage = true): void {
@@ -792,29 +892,47 @@ export class ListManagerComponent implements OnInit {
       return;
     }
     const type = this.selectedType()!;
+    // A per-pays list gets one value per entity checked in the modal (several shown) or the
+    // single shown entity; a global one stays shared (null), as before.
+    const paysIds: (number | null)[] = !type.isPerPays
+      ? [null]
+      : this.multiPaysView()
+        ? [...new Set(this.addPaysIds().map(Number).filter(n => Number.isInteger(n) && n > 0))]
+        : [this.mainPaysId()];
+    if (paysIds.length === 0) {
+      this.rulesError.set(this.translate.instant('ADMIN.data.lists.ERR_PAYS_REQUIRED'));
+      this.error.set(this.translate.instant('ADMIN.data.lists.ERR_PAYS_REQUIRED'));
+      return;
+    }
     this.adding.set(true);
-    // A per-pays list gets the value for the entity picked in /rh/admin; a global one stays
-    // shared (null), as before.
-    const paysId = type.isPerPays ? this.paysId() : null;
     // « Type de contrat »: its nature and, if asked, its own « Décider » rules.
     const { decisionAction, ...rest } = this.addForm.value;
-    const dto: CreateListValueRequest = {
-      listTypeId: type.id, paysId, ...rest,
-      ...(this.isDecisionList() && decisionAction ? { decisionAction } : {}),
-      ...(this.isContractTypeList() ? this.rulesPayload() : {}),
+    const create = (paysId: number | null) => {
+      const dto: CreateListValueRequest = {
+        listTypeId: type.id, paysId, ...rest,
+        ...(this.isDecisionList() && decisionAction ? { decisionAction } : {}),
+        ...(this.isContractTypeList() ? this.rulesPayload() : {}),
+      };
+      return this.listService.createValue(dto).pipe(
+        map(() => null),
+        catchError(err => of(`${paysId != null && paysIds.length > 1 ? this.paysLabel(paysId) + ' : ' : ''}${
+          err?.error?.detail ?? err?.error?.message ?? this.translate.instant('ADMIN.data.lists.ERR_CREATE')}`)),
+      );
     };
-    this.listService.createValue(dto).subscribe({
-      next: () => {
-        this.adding.set(false);
+    forkJoin(paysIds.map(create)).subscribe(results => {
+      this.adding.set(false);
+      const failures = results.filter((r): r is string => r !== null);
+      if (failures.length < results.length) this.loadValues(type.id);
+      if (failures.length === 0) {
         this.modalRef?.close();
         this.addForm.reset({ sortOrder: 0 });
         this.flash(this.translate.instant('ADMIN.data.lists.MSG_ADDED'));
-        this.loadValues(type.id);
-      },
-      error: err => {
-        this.adding.set(false);
-        this.error.set(err?.error?.detail ?? err?.error?.message ?? this.translate.instant('ADMIN.data.lists.ERR_CREATE'));
-      },
+        return;
+      }
+      // Échec partiel : seuls les pays en erreur restent cochés, à corriger puis renvoyer.
+      this.addPaysIds.set(paysIds.filter((_, i) => results[i] !== null).map(String));
+      this.rulesError.set(failures.join(' — '));   // affiché dans la fenêtre
+      this.error.set(failures.join(' — '));
     });
   }
 

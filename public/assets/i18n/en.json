@@ -7449,6 +7449,10 @@
         "COL_NATURE": "Contract rules",
         "SCOPE_ALL": "All entities",
         "SCOPE_PAYS": "This entity",
+        "SCOPE_OWN_PAYS": "Country-specific",
+        "FIELD_PAYS": "Countries",
+        "HINT_PAYS": "One value is created for each checked country.",
+        "ERR_PAYS_REQUIRED": "Pick at least one country.",
         "COL_ACTIONS": "Actions",
         "EMPTY_MESSAGE": "No values. Click « Add a value » to get started.",
         "ACTIVE": "Active",
@@ -8789,6 +8793,14 @@
         "L1": "Level 1",
         "L2": "Level 2"
       }
+    },
+    "PHOTO": {
+      "TITLE": "Proposed photo",
+      "CURRENT": "Current photo",
+      "PROPOSED": "New photo",
+      "MISSING": "Photo not found",
+      "HINT": "Approving the request automatically replaces the current photo on the profile.",
+      "APPLIED": "Request approved: this photo was applied to the profile."
     }
   },
   "IT_PROVISIONING": {

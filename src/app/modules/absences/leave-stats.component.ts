@@ -1,4 +1,5 @@
 import { Component, OnInit, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
+import { rememberPageState } from '../../core/page-state';
 import { injectHeaderPays } from '../../core/header-pays';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
@@ -159,6 +160,13 @@ export class LeaveStatsComponent implements OnInit {
   readonly totalElements = signal(0);
   readonly totalPages = computed(() => Math.max(1, Math.ceil(this.totalElements() / this.pageSize())));
   readonly pageSizeOptions = PAGE_SIZE_OPTIONS;
+
+  /** Recherche, filtres, tri, page et vue gardés en changeant de page RH. */
+  private readonly memory = rememberPageState('leave-stats', {
+    viewMode: this.viewMode, search: this.search, collaborateurs: this.collaborateurs,
+    months: this.months, years: this.years, sortKey: this.sortKey, sortDir: this.sortDir,
+    currentPage: this.currentPage, pageSize: this.pageSize,
+  });
   readonly skeletonSlots = computed(() => Array.from({ length: Math.min(this.pageSize(), 12) }, (_, i) => i));
 
   // ── Pays : les drapeaux cochés dans la navbar du shell ─────────────────────
@@ -317,6 +325,12 @@ export class LeaveStatsComponent implements OnInit {
       cancelLabel: t('LEAVE_STATS.FILTER.CANCEL'),
       resetLabel: t('LEAVE_STATS.FILTER.RESET'),
       align: 'right',
+      // Seed lu une fois : le panneau naît avec les filtres restaurés (rememberPageState).
+      initialValues: {
+        collaborateurs: untracked(this.collaborateurs),
+        months: untracked(this.months),
+        years: untracked(this.years),
+      },
     };
   });
 
