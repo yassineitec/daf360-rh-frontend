@@ -6712,7 +6712,8 @@
         "teletravail-rules": "télétravail, remote, travail à distance, demi-journée, plafond, quota, préavis",
         "contract-alerts": "échéances de contrat, fin de contrat, période d'essai, CDD, CDI, alertes, types de contrat, renouvellement",
         "help-faq": "FAQ, aide, questions, réponses, assistant, guides, chatbot",
-        "audit": "journal d'audit, historique, traçabilité, logs, modifications, qui a fait quoi"
+        "audit": "journal d'audit, historique, traçabilité, logs, modifications, qui a fait quoi",
+        "document-signatories": "signataires, signature, soussigné, DG, directeur, gérant, CIN, raison sociale, attestation, certificat de travail, reçu pour solde, PDF"
       },
       "catTabsLabel": "Catégories d'administration",
       "noResult": "Aucune section ne correspond à la recherche.",
@@ -6751,7 +6752,8 @@
         "teletravailRules": "Télétravail",
         "contractAlerts": "Échéances de contrat",
         "helpFaq": "Assistant & FAQ",
-        "documentTypes": "Types de documents"
+        "documentTypes": "Types de documents",
+        "documentSignatories": "Signataires des documents"
       }
     },
     "users": {
@@ -8505,6 +8507,79 @@
       "no": "Non",
       "holidays": {
         "year": "Année"
+      }
+    },
+    "signatories": {
+      "TITLE": "Signataires des documents",
+      "SUBTITLE": "Ces valeurs sont imprimées sur les PDF RH de l’entité sélectionnée (« Je soussigné(e) … »). Le signataire des attestations signe les attestations, le reçu pour solde de tout compte et le contrat d’avance ; le gérant signe le certificat de travail.",
+      "blocks": {
+        "company": {
+          "TITLE": "Société",
+          "HINT": "Facultatif — raison sociale imprimée sur les documents."
+        },
+        "dg": {
+          "TITLE": "Signataire des attestations",
+          "HINT": "Attestations, reçu pour solde de tout compte, contrat d’avance."
+        },
+        "gerant": {
+          "TITLE": "Gérant (certificat de travail)",
+          "HINT": "Chaque champ laissé vide reprend celui du signataire des attestations ; la fonction vaut « Gérant » par défaut."
+        }
+      },
+      "PREVIEW": "Aperçu :",
+      "SAVE": "Enregistrer",
+      "CANCEL": "Annuler",
+      "SAVED": "Signataires enregistrés ({{count}} modification(s)).",
+      "ERR_LOAD": "Impossible de charger les signataires.",
+      "ERR_SAVE": "L’enregistrement des signataires a échoué.",
+      "READONLY": "Lecture seule : la modification demande la permission HR_ADMIN_ROLES.",
+      "PREVIEW_TEXT": "Je soussigné(e) {{name}}, titulaire de la CIN N° : {{cin}} délivrée à {{city}} le {{date}}, {{title}}",
+      "GERANT_DEFAULT_TITLE": "Gérant",
+      "fields": {
+        "COMPANY_NAME": {
+          "LABEL": "Raison sociale",
+          "PLACEHOLDER": "Ex. Société TEST SARL"
+        },
+        "DG_NAME": {
+          "LABEL": "Nom et prénom",
+          "PLACEHOLDER": "Ex. Signataire TEST"
+        },
+        "DG_CIN": {
+          "LABEL": "N° CIN",
+          "PLACEHOLDER": "Ex. 00000000"
+        },
+        "DG_CIN_CITY": {
+          "LABEL": "Lieu de délivrance du CIN",
+          "PLACEHOLDER": "Ex. Tunis"
+        },
+        "DG_CIN_DATE": {
+          "LABEL": "Date de délivrance du CIN",
+          "PLACEHOLDER": "Tel qu’imprimé, ex. 02 septembre 2019"
+        },
+        "DG_TITLE": {
+          "LABEL": "Fonction",
+          "PLACEHOLDER": "Ex. Responsable Administrative et Financière"
+        },
+        "GERANT_NAME": {
+          "LABEL": "Nom et prénom",
+          "PLACEHOLDER": "Vide = signataire des attestations"
+        },
+        "GERANT_CIN": {
+          "LABEL": "N° CIN",
+          "PLACEHOLDER": "Vide = signataire des attestations"
+        },
+        "GERANT_CIN_CITY": {
+          "LABEL": "Lieu de délivrance du CIN",
+          "PLACEHOLDER": "Vide = signataire des attestations"
+        },
+        "GERANT_CIN_DATE": {
+          "LABEL": "Date de délivrance du CIN",
+          "PLACEHOLDER": "Vide = signataire des attestations"
+        },
+        "GERANT_TITLE": {
+          "LABEL": "Fonction",
+          "PLACEHOLDER": "Par défaut : Gérant"
+        }
       }
     }
   },
