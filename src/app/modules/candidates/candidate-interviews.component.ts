@@ -238,6 +238,18 @@ interface SynthesisRow {
                           </span>
                         </div>
                         <p class="mt-3 whitespace-pre-line text-[13px] leading-relaxed text-on-surface">{{ r.summary }}</p>
+                        <!-- « Compte rendu d'entretien » PDF (Word model 03) of this PV. -->
+                        <div class="mt-2 flex justify-end">
+                          <button type="button" data-action="report-pdf"
+                                  class="inline-flex items-center gap-1 rounded-lg border border-outline-variant/40 px-2.5 py-1 text-[12px] font-semibold text-primary hover:bg-primary/5 disabled:opacity-50"
+                                  [disabled]="pdfLoadingId() === r.id" (click)="downloadPdf(iv, r)">
+                            <span class="material-symbols-outlined text-[16px]">picture_as_pdf</span>
+                            {{ (pdfLoadingId() === r.id ? 'CANDIDATES.INTERVIEWS.PV.PDF_LOADING' : 'CANDIDATES.INTERVIEWS.PV.PDF') | translate }}
+                          </button>
+                        </div>
+                        @if (pdfErrorId() === r.id) {
+                          <p class="mt-1 text-right text-[11px] text-error">{{ 'CANDIDATES.INTERVIEWS.PV.PDF_ERROR' | translate }}</p>
+                        }
 
                         <!-- Questionnaire answers (V135), as the interviewer was asked them. -->
                         @if (r.answers.length) {
@@ -674,6 +686,30 @@ export class CandidateInterviewsComponent implements OnInit {
 
   opinionBadge(o: InterviewOpinion): BadgeOptions {
     return { variant: o === 'FAVORABLE' ? 'success' : o === 'RESERVED' ? 'warning' : 'danger', size: 'sm', dot: true };
+  }
+
+  // ── « Compte rendu d'entretien » PDF of one PV ───────────────────────────────
+  readonly pdfLoadingId = signal<number | null>(null);
+  readonly pdfErrorId   = signal<number | null>(null);
+
+  downloadPdf(iv: CandidateInterview, r: InterviewReport): void {
+    this.pdfLoadingId.set(r.id);
+    this.pdfErrorId.set(null);
+    this.svc.downloadReportPdf(this.candidateId, iv.id, r.id).subscribe({
+      next: blob => {
+        this.pdfLoadingId.set(null);
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `compte-rendu-entretien-${iv.id}-${r.id}.pdf`;
+        a.click();
+        URL.revokeObjectURL(url);
+      },
+      error: () => {
+        this.pdfLoadingId.set(null);
+        this.pdfErrorId.set(r.id);
+      },
+    });
   }
 
   // ── RH validation (V132) ─────────────────────────────────────────────────────
