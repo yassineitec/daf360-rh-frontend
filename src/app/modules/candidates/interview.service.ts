@@ -122,6 +122,13 @@ export class InterviewService {
       `${this.candidatesBase}/${candidateId}/interviews/${interviewId}/report`, dto);
   }
 
+  /** « Compte rendu d'entretien » PDF of one PV (its author, or an RH reader of every PV). */
+  downloadReportPdf(candidateId: number, interviewId: number, reportId: number): Observable<Blob> {
+    return this.http.get(
+      `${this.candidatesBase}/${candidateId}/interviews/${interviewId}/reports/${reportId}/pdf`,
+      { responseType: 'blob' });
+  }
+
   /** The questionnaire of this interview's type — what the PV asks (V135). */
   getQuestionnaire(candidateId: number, interviewId: number): Observable<InterviewQuestion[]> {
     return this.http.get<InterviewQuestion[]>(

@@ -33,6 +33,7 @@ import { OvertimeAdminComponent }       from './overtime/overtime-admin.componen
 import { InterviewTypesAdminComponent }      from './interview-types-admin.component';
 import { OffboardingCatalogAdminComponent }   from './offboarding-catalog-admin.component';
 import { DocumentTemplatesAdminComponent }   from './document-templates-admin.component';
+import { DocumentSignatoriesAdminComponent } from './document-signatories-admin.component';
 import { SharePointAdminComponent }         from './sharepoint/sharepoint-admin.component';
 import { DocumentTypesAdminComponent }      from './document-types/document-types-admin.component';
 import { AbsenceTypesAdminComponent }       from './absence-types-admin.component';
@@ -130,6 +131,9 @@ const TABS: { key: AdminTab; category: AdminCategory; labelKey: string; permissi
   { key: 'candidate-emails', category: 'career',     labelKey: 'ADMIN.shell.tabs.candidateEmails',     permission: ADMIN_TAB_ACCESS['candidate-emails'], icon: 'forward_to_inbox',      tone: 'primary' },
   { key: 'offboarding-catalog', category: 'career',   labelKey: 'ADMIN.shell.tabs.offboardingCatalog',  permission: ADMIN_TAB_ACCESS['offboarding-catalog'], icon: 'logout',                tone: 'danger' },
   { key: 'document-templates', category: 'documents',    labelKey: 'ADMIN.shell.tabs.documentTemplates',   permission: ADMIN_TAB_ACCESS['document-templates'], icon: 'article',               tone: 'teal' },
+  // Who signs the HR PDFs (« Je soussigné(e) … ») for the entity: the DG_* / GERANT_* /
+  // COMPANY_NAME parameters, as labelled fields instead of raw keys in « Paramètres ».
+  { key: 'document-signatories', category: 'documents',  labelKey: 'ADMIN.shell.tabs.documentSignatories', permission: ADMIN_TAB_ACCESS['document-signatories'], icon: 'signature',             tone: 'teal' },
   // Its own permission, not HR_ADMIN_ROLES: the folder browser in this tab can enumerate
   // every employee folder on the HR SharePoint site, which is a different capability from
   // editing roles even though the same people hold both today.
@@ -201,6 +205,7 @@ const GUIDE_STEPS: GuideStep[] = [
     InterviewTypesAdminComponent,
     OffboardingCatalogAdminComponent,
     DocumentTemplatesAdminComponent,
+    DocumentSignatoriesAdminComponent,
     SharePointAdminComponent,
     DocumentTypesAdminComponent,
     AbsenceTypesAdminComponent,
@@ -304,6 +309,7 @@ const GUIDE_STEPS: GuideStep[] = [
             @if (activeTab() === 'interview-types')     { <app-interview-types-admin [paysId]="paysId()" /> }
             @if (activeTab() === 'offboarding-catalog')  { <app-offboarding-catalog-admin [paysId]="paysId()" /> }
             @if (activeTab() === 'document-templates')   { <app-document-templates-admin [paysId]="paysId()" /> }
+            @if (activeTab() === 'document-signatories') { <app-document-signatories-admin [paysId]="paysId()" /> }
             @if (activeTab() === 'sharepoint')            { <app-sharepoint-admin [paysId]="paysId()" /> }
             @if (activeTab() === 'document-types')        { <app-document-types-admin [paysId]="paysId()" /> }
             <!-- No [paysId]: the leave-type catalogue is company-wide, not per-country. -->

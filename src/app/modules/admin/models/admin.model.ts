@@ -190,7 +190,7 @@ export interface RegimeDto {
 // ─────────────────────────────────────────────────────────────────────────────
 // Admin tabs
 // ─────────────────────────────────────────────────────────────────────────────
-export type AdminTab = 'roles' | 'parameters' | 'holidays' | 'request-types' | 'regimes' | 'lists' | 'notifications' | 'breaks' | 'ref-data' | 'overtime' | 'interview-types' | 'offboarding-catalog' | 'document-templates' | 'sharepoint' | 'users' | 'absence-types' | 'pays-calendar' | 'autorisation-rules' | 'teletravail-rules' | 'contract-alerts' | 'help-faq' | 'document-types' | 'candidate-emails' | 'audit';
+export type AdminTab = 'roles' | 'parameters' | 'holidays' | 'request-types' | 'regimes' | 'lists' | 'notifications' | 'breaks' | 'ref-data' | 'overtime' | 'interview-types' | 'offboarding-catalog' | 'document-templates' | 'document-signatories' | 'sharepoint' | 'users' | 'absence-types' | 'pays-calendar' | 'autorisation-rules' | 'teletravail-rules' | 'contract-alerts' | 'help-faq' | 'document-types' | 'candidate-emails' | 'audit';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Offboarding task catalog
@@ -235,7 +235,7 @@ export interface OffboardingValidator {
 // ─────────────────────────────────────────────────────────────────────────────
 // Document templates
 // ─────────────────────────────────────────────────────────────────────────────
-export const TEMPLATE_CATEGORIES = ['ATTESTATION', 'CONTRACT', 'LETTRE', 'AUTRE'] as const;
+export const TEMPLATE_CATEGORIES = ['ATTESTATION', 'CONTRACT', 'LETTRE', 'ENTRETIEN', 'AUTRE'] as const;
 export type TemplateCategory = typeof TEMPLATE_CATEGORIES[number];
 
 export interface VariableDef {

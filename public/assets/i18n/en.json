@@ -2236,6 +2236,9 @@
         "ERR_OPINION": "Give your opinion on the candidate.",
         "ERR_SAVE": "Could not save the report.",
         "NONE": "No report filed yet.",
+        "PDF": "Report (PDF)",
+        "PDF_LOADING": "Generating…",
+        "PDF_ERROR": "The report could not be generated.",
         "QUESTIONNAIRE": "Evaluation grid",
         "NOT_RATED": "Not rated yet — move the slider",
         "CLEAR_RATING": "Clear the rating",
@@ -6712,7 +6715,8 @@
         "teletravail-rules": "remote work, telework, work from home, half day, cap, quota, notice",
         "contract-alerts": "contract deadlines, contract end, trial period, probation, fixed-term, permanent, alerts, contract types, renewal",
         "help-faq": "FAQ, help, questions, answers, assistant, guides, chatbot",
-        "audit": "audit log, history, traceability, logs, changes, who did what"
+        "audit": "audit log, history, traceability, logs, changes, who did what",
+        "document-signatories": "signatories, signature, undersigned, director, manager, gérant, ID card, CIN, company name, attestation, employment certificate, PDF"
       },
       "catTabsLabel": "Administration categories",
       "noResult": "No section matches the search.",
@@ -6751,7 +6755,8 @@
         "teletravailRules": "Remote work",
         "contractAlerts": "Contract deadlines",
         "helpFaq": "Assistant & FAQ",
-        "documentTypes": "Document types"
+        "documentTypes": "Document types",
+        "documentSignatories": "Document signatories"
       }
     },
     "users": {
@@ -7252,6 +7257,7 @@
           "ATTESTATION": "Certificate",
           "CONTRACT": "Contract",
           "LETTRE": "Letter / Correspondence",
+          "ENTRETIEN": "Interview",
           "AUTRE": "Other"
         }
       },
@@ -8505,6 +8511,79 @@
       "no": "No",
       "holidays": {
         "year": "Year"
+      }
+    },
+    "signatories": {
+      "TITLE": "Document signatories",
+      "SUBTITLE": "These values are printed on the HR PDFs of the selected entity (« Je soussigné(e) … »). The attestation signatory signs the attestations, the final settlement receipt and the advance contract; the gérant signs the employment certificate (certificat de travail).",
+      "blocks": {
+        "company": {
+          "TITLE": "Company",
+          "HINT": "Optional — company name printed on the documents."
+        },
+        "dg": {
+          "TITLE": "Attestation signatory",
+          "HINT": "Attestations, final settlement receipt, advance contract."
+        },
+        "gerant": {
+          "TITLE": "Gérant (employment certificate)",
+          "HINT": "Each field left empty uses the attestation signatory’s; the position defaults to « Gérant »."
+        }
+      },
+      "PREVIEW": "Preview:",
+      "SAVE": "Save",
+      "CANCEL": "Cancel",
+      "SAVED": "Signatories saved ({{count}} change(s)).",
+      "ERR_LOAD": "Could not load the signatories.",
+      "ERR_SAVE": "Saving the signatories failed.",
+      "READONLY": "Read-only: editing requires the HR_ADMIN_ROLES permission.",
+      "PREVIEW_TEXT": "Je soussigné(e) {{name}}, titulaire de la CIN N° : {{cin}} délivrée à {{city}} le {{date}}, {{title}}",
+      "GERANT_DEFAULT_TITLE": "Gérant",
+      "fields": {
+        "COMPANY_NAME": {
+          "LABEL": "Company name",
+          "PLACEHOLDER": "e.g. TEST Company Ltd"
+        },
+        "DG_NAME": {
+          "LABEL": "Full name",
+          "PLACEHOLDER": "e.g. Signataire TEST"
+        },
+        "DG_CIN": {
+          "LABEL": "ID card number (CIN)",
+          "PLACEHOLDER": "e.g. 00000000"
+        },
+        "DG_CIN_CITY": {
+          "LABEL": "ID card place of issue",
+          "PLACEHOLDER": "e.g. Tunis"
+        },
+        "DG_CIN_DATE": {
+          "LABEL": "ID card date of issue",
+          "PLACEHOLDER": "As printed, e.g. 02 septembre 2019"
+        },
+        "DG_TITLE": {
+          "LABEL": "Position",
+          "PLACEHOLDER": "e.g. Administrative and Financial Manager"
+        },
+        "GERANT_NAME": {
+          "LABEL": "Full name",
+          "PLACEHOLDER": "Empty = attestation signatory"
+        },
+        "GERANT_CIN": {
+          "LABEL": "ID card number (CIN)",
+          "PLACEHOLDER": "Empty = attestation signatory"
+        },
+        "GERANT_CIN_CITY": {
+          "LABEL": "ID card place of issue",
+          "PLACEHOLDER": "Empty = attestation signatory"
+        },
+        "GERANT_CIN_DATE": {
+          "LABEL": "ID card date of issue",
+          "PLACEHOLDER": "Empty = attestation signatory"
+        },
+        "GERANT_TITLE": {
+          "LABEL": "Position",
+          "PLACEHOLDER": "Default: Gérant"
+        }
       }
     }
   },

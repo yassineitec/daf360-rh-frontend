@@ -29,6 +29,9 @@ export const ADMIN_TAB_ACCESS = {
   'offboarding-catalog': ['RH_MANAGE_OFFBOARDING'],
   /** DocumentTemplateController (new code, RH-050). */
   'document-templates':  ['RH_ADMIN_DOCUMENT_TEMPLATES'],
+  /** DG_* / GERANT_* / COMPANY_NAME rows of ParameterSetController — its write code (HR_ADMIN_ROLES);
+   *  its GET also takes HR_UPDATE_PROFILE, so a template-only holder could not even read them. */
+  'document-signatories': ['HR_ADMIN_ROLES'],
   'sharepoint':          ['ADMIN_SHAREPOINT'],
   /** /api/hr/sharepoint/document-types* — SharePointAdminController. */
   'document-types':      ['ADMIN_SHAREPOINT'],
