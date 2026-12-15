@@ -265,6 +265,7 @@ const DEFAULT_HTML = `<!DOCTYPE html>
     .cat-badge.cat-attestation { background:#dbeafe;color:#1d4ed8 }
     .cat-badge.cat-contract    { background:#d1fae5;color:#065f46 }
     .cat-badge.cat-lettre      { background:#fef9c3;color:#854d0e }
+    .cat-badge.cat-entretien   { background:#ede9fe;color:#5b21b6 }
     .cat-badge.cat-autre       { background:var(--color-bg-secondary);color:var(--color-text-muted) }
     .var-count      { font-size:12px;color:var(--color-text-muted) }
     .no-vars        { color:var(--color-text-muted);opacity:.4 }

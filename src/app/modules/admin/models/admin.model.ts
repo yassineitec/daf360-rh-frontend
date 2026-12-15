@@ -235,7 +235,7 @@ export interface OffboardingValidator {
 // ─────────────────────────────────────────────────────────────────────────────
 // Document templates
 // ─────────────────────────────────────────────────────────────────────────────
-export const TEMPLATE_CATEGORIES = ['ATTESTATION', 'CONTRACT', 'LETTRE', 'AUTRE'] as const;
+export const TEMPLATE_CATEGORIES = ['ATTESTATION', 'CONTRACT', 'LETTRE', 'ENTRETIEN', 'AUTRE'] as const;
 export type TemplateCategory = typeof TEMPLATE_CATEGORIES[number];
 
 export interface VariableDef {

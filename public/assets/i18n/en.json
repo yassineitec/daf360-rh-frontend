@@ -7257,6 +7257,7 @@
           "ATTESTATION": "Certificate",
           "CONTRACT": "Contract",
           "LETTRE": "Letter / Correspondence",
+          "ENTRETIEN": "Interview",
           "AUTRE": "Other"
         }
       },
