@@ -217,6 +217,7 @@ export class MissionDetailDrawerComponent {
       { label: this.t('MISSIONS.DETAIL.DESTINATION'), value: destination(m) },
       { label: this.t('MISSIONS.DETAIL.ADDRESS'), value: m.address },
       { label: this.t('MISSIONS.DETAIL.RESPONSABLE'), value: m.responsableDisplayName },
+      { label: this.t('MISSIONS.DETAIL.CREATED_BY'), value: m.createdByName },
       { label: this.t('MISSIONS.DETAIL.PLANNED_BY'), value: m.createdByName },
     ]);
   });

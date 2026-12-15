@@ -120,6 +120,7 @@ export class MissionsCardsSectionComponent {
         metricsColumns: 2,
         metrics: [
           { label: t('MISSIONS.LIST.COL_DESTINATION'), value: destination(m) },
+          { label: t('MISSIONS.LIST.COL_CREATED_BY'), value: m.createdByName ?? '—' },
           { label: t('MISSIONS.CARD.PERIOD'),
             value: `${localeDate(m.startDate, loc)} → ${localeDate(m.endDate, loc)}` },
           // A late mission trades its countdown for the delay, which is the only urgency

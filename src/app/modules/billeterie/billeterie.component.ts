@@ -110,6 +110,8 @@ export class BilleterieComponent implements OnInit {
   // ── Data ─────────────────────────────────────────────────────────────────
   readonly missions = signal<Mission[]>([]);
   readonly requests = signal<MissionChangeRequest[]>([]);
+  /** V154: new missions waiting to be accepted (onglet Demandes). */
+  readonly newRequests = signal<Mission[]>([]);
   readonly firstLoad = signal(true);
   readonly loading = signal(false);
   readonly error = signal<string | null>(null);
@@ -149,7 +151,7 @@ export class BilleterieComponent implements OnInit {
    * show the same mission for context.
    */
   readonly deciding = signal<{
-    target: 'mission' | 'request';
+    target: 'mission' | 'request' | 'newRequest';
     mission: Mission;
     approve: boolean;
     request?: MissionChangeRequest;
@@ -202,6 +204,9 @@ export class BilleterieComponent implements OnInit {
     this.svc.pendingChangeRequests(pays)
       .pipe(catchError(() => of([] as MissionChangeRequest[])))
       .subscribe(list => { if (seq === this.loadSeq) this.requests.set(list); });
+    this.svc.pendingValidation(pays)
+      .pipe(catchError(() => of([] as Mission[])))
+      .subscribe(list => { if (seq === this.loadSeq) this.newRequests.set(list); });
   }
 
   // ── Projections ──────────────────────────────────────────────────────────
@@ -260,9 +265,9 @@ export class BilleterieComponent implements OnInit {
     const all = this.missions();
     return {
       queue:    all.length,
-      unpriced: all.filter(m => !m.expenses).length,
+      unpriced: all.filter(m => m.status === 'PENDING_HR' && !m.expenses).length,
       late:     all.filter(m => isLate(m)).length,
-      asks:     this.requests().length,
+      asks:     this.requests().length + this.newRequests().length,
     };
   });
 
@@ -271,8 +276,9 @@ export class BilleterieComponent implements OnInit {
     if (this.missions().length) {
       badges.push({ label: String(this.missions().length), variant: 'warning', pill: true });
     }
-    if (this.requests().length) {
-      badges.push({ label: String(this.requests().length), variant: 'teal', pill: true });
+    const asks = this.requests().length + this.newRequests().length;
+    if (asks) {
+      badges.push({ label: String(asks), variant: 'teal', pill: true });
     }
     return badges;
   });
@@ -281,7 +287,9 @@ export class BilleterieComponent implements OnInit {
     this.translate.currentLang();
     const total = this.missions().length;
     if (total === 0) return null;
-    const rate = Math.round(((total - this.stats().unpriced) / total) * 100);
+    const toPrice = this.missions().filter(m => m.status === 'PENDING_HR').length;
+    if (toPrice === 0) return null;
+    const rate = Math.round(((toPrice - this.stats().unpriced) / toPrice) * 100);
     return {
       value: this.translate.instant('BILLETERIE.DELTA_PRICED', { pct: rate }),
       direction: rate >= 70 ? 'up' : rate >= 40 ? 'neutral' : 'down',
@@ -314,7 +322,7 @@ export class BilleterieComponent implements OnInit {
         id: 'requests',
         label: this.translate.instant('BILLETERIE.TAB_REQUESTS_SHORT'),
         icon: 'edit_calendar',
-        count: this.requests().length || null,
+        count: (this.requests().length + this.newRequests().length) || null,
       },
     ];
   });
@@ -431,6 +439,28 @@ export class BilleterieComponent implements OnInit {
     }
   }
 
+  /** V154 — onglet Demandes : valider ou refuser une nouvelle mission. */
+  onNewRequestAction(event: { mission: Mission; action: BilleterieAction }): void {
+    if (event.action === 'view') { this.openDetail(event.mission); return; }
+    if (event.action !== 'accept-request' && event.action !== 'refuse-request') return;
+    this.modalError.set(null);
+    this.deciding.set({ target: 'newRequest', mission: event.mission, approve: event.action === 'accept-request' });
+  }
+
+  /** Wording of the decision modal for what is being decided. */
+  readonly decisionTitleKey = computed(() => {
+    const d = this.deciding();
+    if (!d) return null;
+    if (d.target === 'newRequest') return d.approve ? 'BILLETERIE.REQUEST_VALIDATE_TITLE' : 'BILLETERIE.REQUEST_REJECT_TITLE';
+    if (d.target === 'mission' && d.approve) return 'BILLETERIE.SUBMIT_TITLE';
+    return null;
+  });
+  readonly decisionConfirmKey = computed(() => {
+    const d = this.deciding();
+    if (!d || !d.approve) return null;
+    return d.target === 'newRequest' ? 'BILLETERIE.REQUEST_VALIDATE' : d.target === 'mission' ? 'BILLETERIE.SUBMIT' : null;
+  });
+
   onRequestAction(event: { request: MissionChangeRequest; action: ChangeRequestAction }): void {
     if (event.action === 'accept') this.resolveRequest(event.request);
     else this.askRequestRefusal(event.request);
@@ -494,15 +524,39 @@ export class BilleterieComponent implements OnInit {
       return;
     }
 
+    if (pending.target === 'newRequest') {
+      const id = pending.mission.id;
+      const decide = pending.approve
+        ? this.svc.requestValidate(id, decision.notes)
+        : this.svc.requestReject(id, decision.notes ?? '');
+      decide.subscribe({
+        next: saved => {
+          this.submitting.set(false);
+          this.deciding.set(null);
+          this.newRequests.update(list => list.filter(m => m.id !== id));
+          // Accepted → it now waits to be priced on « À traiter ».
+          if (pending.approve) this.missions.update(list => [...list.filter(m => m.id !== id), saved]);
+        },
+        error: err => {
+          this.submitting.set(false);
+          this.modalError.set(errorMessage(err, this.translate));
+        },
+      });
+      return;
+    }
+
     const call = pending.approve
       ? this.svc.hrValidate(pending.mission.id, decision.notes)
       : this.svc.hrReject(pending.mission.id, decision.notes ?? '');
     call.subscribe({
-      next: () => {
+      next: saved => {
         this.submitting.set(false);
         this.deciding.set(null);
-        // Off the queue either way — validated goes to finance, rejected is terminal.
-        this.missions.update(list => list.filter(m => m.id !== pending.mission.id));
+        // V154: submitted costs stay on « À traiter » (« En attente d'approbation ») until the
+        // mission is over; a refusal is terminal and leaves the queue.
+        this.missions.update(list => pending.approve
+          ? list.map(m => (m.id === saved.id ? saved : m))
+          : list.filter(m => m.id !== pending.mission.id));
       },
       error: err => {
         this.submitting.set(false);

@@ -13,6 +13,7 @@ import { Mission, MissionExpense, MissionStatus } from './mission.model';
  */
 
 const STATUS_VARIANTS: Record<MissionStatus, BadgeVariant> = {
+  PENDING_VALIDATION: 'warning',
   PENDING_HR:       'warning',
   PENDING_FINANCE:  'info',
   APPROVED:         'success',
@@ -33,6 +34,21 @@ export function statusKey(status: string): string {
 /** Nothing more can happen to the mission. */
 export function isTerminal(status: MissionStatus): boolean {
   return status === 'REJECTED_HR' || status === 'REJECTED_FINANCE' || status === 'CANCELLED';
+}
+
+/**
+ * Page « Missions » vs « Historique » (V154): a mission is still OPEN while it is a request,
+ * being priced, awaiting finance, or approved and not over yet (« Mission en cours »).
+ */
+export function isOpenMission(m: Pick<Mission, 'status' | 'endDate'>, today = todayIso()): boolean {
+  if (m.status === 'APPROVED') return m.endDate >= today;
+  return !isTerminal(m.status);
+}
+
+/** Local calendar day as `yyyy-mm-dd` — compared to the missions' ISO dates as strings. */
+export function todayIso(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
 /** Still moving through the workflow — the complement of {@link isTerminal}. */

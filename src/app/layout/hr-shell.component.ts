@@ -141,21 +141,21 @@ export const APP_NAV_DEFS: AppNavDef[] = [
     id: 'missions',
     labelKey: 'NAV.MISSIONS_GROUP',
     icon: 'flight_takeoff',
-    permissions: ['RH_CREATE_MISSION', 'RH_MANAGE_MISSION_BILLETERIE'],
+    permissions: ['RH_CREATE_MISSION', 'RH_VIEW_MISSIONS', 'RH_VIEW_ALL_MISSIONS', 'RH_MANAGE_MISSION_BILLETERIE'],
     children: [
       {
         id: 'missions-current',
         labelKey: 'NAV.MISSIONS_CURRENT',
         icon: 'flight_takeoff',
         route: 'missions',
-        permissions: ['RH_CREATE_MISSION'],
+        permissions: ['RH_CREATE_MISSION', 'RH_VIEW_MISSIONS', 'RH_VIEW_ALL_MISSIONS'],
       },
       {
         id: 'missions-history',
         labelKey: 'NAV.MISSIONS_HISTORY',
         icon: 'history',
         route: 'missions/historique',
-        permissions: ['RH_CREATE_MISSION'],
+        permissions: ['RH_CREATE_MISSION', 'RH_VIEW_MISSIONS', 'RH_VIEW_ALL_MISSIONS'],
       },
       {
         id: 'billeterie',

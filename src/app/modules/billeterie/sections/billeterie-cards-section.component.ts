@@ -8,11 +8,23 @@ import { Mission } from '../../missions/mission.model';
 import { isOwnMission } from '../billeterie-access';
 import {
   cardBadgeBg, cardStatus, daysUntil, destination, formatAmount, initialsOf, isLate,
-  localeDate, localeOf,
+  localeDate, localeOf, statusKey,
 } from '../../missions/mission-display';
 
 /** What RH can do to a mission from the queue. */
-export type BilleterieAction = 'view' | 'price' | 'validate' | 'reject';
+export type BilleterieAction = 'view' | 'price' | 'validate' | 'reject' | 'accept-request' | 'refuse-request';
+
+/** V154: « request » = onglet Demandes (missions à valider), « queue » = onglet À traiter. */
+export type BilleterieStage = 'queue' | 'request';
+
+/**
+ * The state shown on a row: on « À traiter » a mission to price says whether its sheet exists;
+ * once submitted it shows its status (« En attente d'approbation », « Mission en cours »).
+ */
+export function billeterieStateLabel(m: Mission, t: (k: string) => string): string {
+  if (m.status === 'PENDING_HR') return m.expenses ? t('BILLETERIE.PRICED') : t('BILLETERIE.NOT_PRICED');
+  return t(statusKey(m.status));
+}
 
 /**
  * Card view of the billeterie queue — `daf-entity-card` per pending mission, the same
@@ -65,6 +77,7 @@ export class BilleterieCardsSectionComponent {
   readonly skeletonCount = input(6);
   /** The signed-in user's id — four eyes on Renseigner / Valider (review RH-029). */
   readonly selfId        = input<number | null>(null);
+  readonly stage         = input<BilleterieStage>('queue');
 
   readonly act = output<{ mission: Mission; action: BilleterieAction }>();
 
@@ -95,7 +108,7 @@ export class BilleterieCardsSectionComponent {
           status: cardStatus(m.status),
           // Not the status label here but the pricing state: on this queue every row is
           // PENDING_HR, so repeating it in every card would say nothing.
-          statusLabel: m.expenses ? t('BILLETERIE.PRICED') : t('BILLETERIE.NOT_PRICED'),
+          statusLabel: billeterieStateLabel(m, t),
         },
         metricsColumns: 2,
         metrics: [
@@ -126,6 +139,16 @@ export class BilleterieCardsSectionComponent {
     const actions: EntityCardAction[] = [
       { id: 'view',  icon: 'visibility',  tooltip: t('MISSIONS.LIST.VIEW') },
     ];
+    if (this.stage() === 'request') {
+      // Four eyes (V154): not on a mission the caller travels on or planned.
+      if (!isOwnMission(m, this.selfId())) {
+        actions.push({ id: 'accept-request', icon: 'check_circle', tooltip: t('BILLETERIE.REQUEST_VALIDATE') });
+      }
+      actions.push({ id: 'refuse-request', icon: 'block', tooltip: t('BILLETERIE.REQUEST_REJECT'), variant: 'danger' });
+      return actions;
+    }
+    // Submitted or running: read-only here, finance has the file.
+    if (m.status !== 'PENDING_HR') return actions;
     // Four eyes (RH-029): no pricing / validating of a mission the caller travels on or planned.
     const own = isOwnMission(m, this.selfId());
     if (!own) {

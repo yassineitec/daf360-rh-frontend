@@ -28,7 +28,7 @@ export interface MissionDecision {
   imports: [DafModalComponent, ButtonComponent, FormFieldComponent, TranslatePipe],
   template: `
     <app-daf-modal
-      [title]="(approve() ? 'MISSIONS.DECISION.APPROVE_TITLE' : 'MISSIONS.DECISION.REJECT_TITLE') | translate"
+      [title]="(titleKey() ?? (approve() ? 'MISSIONS.DECISION.APPROVE_TITLE' : 'MISSIONS.DECISION.REJECT_TITLE')) | translate"
       [visible]="visible()"
       [hasFooter]="true"
       (closed)="closed.emit()">
@@ -81,7 +81,7 @@ export interface MissionDecision {
           [options]="{
             variant: approve() ? 'teal' : 'danger',
             iconStart: approve() ? 'check_circle' : 'cancel',
-            label: ((approve() ? 'MISSIONS.DECISION.CONFIRM_APPROVE' : 'MISSIONS.DECISION.CONFIRM_REJECT') | translate),
+            label: ((confirmKey() ?? (approve() ? 'MISSIONS.DECISION.CONFIRM_APPROVE' : 'MISSIONS.DECISION.CONFIRM_REJECT')) | translate),
             loading: submitting(), disabled: submitting() || !canSubmit()
           }"
           (onClick)="submit.emit({ notes: notes() })" />
@@ -95,6 +95,9 @@ export class MissionDecisionModalComponent {
   readonly visible    = input(false);
   readonly mission    = input<Mission | null>(null);
   readonly approve    = input(true);
+  /** V154: the same modal decides a new request or submits the costs — its wording says which. */
+  readonly titleKey   = input<string | null>(null);
+  readonly confirmKey = input<string | null>(null);
   readonly submitting = input(false);
   readonly error      = input<string | null>(null);
 

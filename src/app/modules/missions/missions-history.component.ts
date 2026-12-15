@@ -20,7 +20,7 @@ import {
 import { MissionService } from './mission.service';
 import { Mission, MissionScope, MissionStatus } from './mission.model';
 import { MissionDetailDrawerComponent } from './mission-detail-drawer.component';
-import { countryOptions, employeeOptions, errorMessage, matchesPeriod } from './mission-display';
+import { isOpenMission, countryOptions, employeeOptions, errorMessage, matchesPeriod } from './mission-display';
 import { MissionsCardsSectionComponent } from './sections/missions-cards-section.component';
 import {
   MissionSort, MissionsTableSectionComponent, sortMissions,
@@ -137,7 +137,8 @@ export class MissionsHistoryComponent implements OnInit {
     this.error.set(null);
     this.svc.listMine().subscribe({
       next: list => {
-        this.allMissions.set(list.filter(m => CLOSED_STATUS_CODES.includes(m.status)));
+        // V154: an approved mission joins the history once its end date has passed.
+        this.allMissions.set(list.filter(m => !isOpenMission(m)));
         this.loading.set(false);
         this.firstLoad.set(false);
       },

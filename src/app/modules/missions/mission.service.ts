@@ -23,8 +23,12 @@ export class MissionService {
     return this.http.get<MissionEligibleEmployee[]>(`${this.base}/eligible-employees`);
   }
 
-  listMine(): Observable<Mission[]> {
-    return this.http.get<Mission[]>(this.base);
+  /**
+   * Page « Missions » (V154): the server returns the caller's own missions, or every
+   * mission of the role's country scope with RH_VIEW_ALL_MISSIONS (× the navbar flags).
+   */
+  listMine(pays?: string): Observable<Mission[]> {
+    return this.http.get<Mission[]>(this.base, { params: pays ? { paysId: pays } : {} });
   }
 
   create(payload: MissionPayload): Observable<Mission> {
@@ -39,6 +43,19 @@ export class MissionService {
   /** `pays` : drapeaux de la navbar (`179,64`) ; absent = tout le périmètre du rôle. */
   pendingHr(pays?: string): Observable<Mission[]> {
     return this.http.get<Mission[]>(`${this.base}/pending-hr`, { params: pays ? { paysId: pays } : {} });
+  }
+
+  /** « Frais des missions » › Demandes (V154): new missions waiting to be accepted. */
+  pendingValidation(pays?: string): Observable<Mission[]> {
+    return this.http.get<Mission[]>(`${this.base}/pending-validation`, { params: pays ? { paysId: pays } : {} });
+  }
+
+  requestValidate(id: number, notes: string | null): Observable<Mission> {
+    return this.http.post<Mission>(`${this.base}/${id}/request-validate`, { notes });
+  }
+
+  requestReject(id: number, notes: string): Observable<Mission> {
+    return this.http.post<Mission>(`${this.base}/${id}/request-reject`, { notes });
   }
 
   /** Creates the sheet on first call, updates it afterwards — one endpoint either way. */

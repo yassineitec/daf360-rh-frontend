@@ -154,6 +154,7 @@ export class MissionsTableSectionComponent {
       { key: 'employee',    label: t('MISSIONS.LIST.COL_EMPLOYEE'), type: 'avatar', sortable: true },
       { key: 'destination', label: t('MISSIONS.LIST.COL_DESTINATION'), sortable: true },
       { key: 'period',      label: t('MISSIONS.LIST.COL_PERIOD'), sortable: true },
+      { key: 'createdBy',   label: t('MISSIONS.LIST.COL_CREATED_BY') },
       { key: 'status',      label: t('MISSIONS.LIST.COL_STATUS'), type: 'badge', sortable: true },
       { key: 'cost',        label: t('BILLETERIE.COL_TOTAL'), align: 'right', sortable: true },
     ];
@@ -175,6 +176,7 @@ export class MissionsTableSectionComponent {
       },
       destination: destination(m),
       period: `${localeDate(m.startDate, loc)} → ${localeDate(m.endDate, loc)}`,
+      createdBy: m.createdByName ?? '—',
       late: isLate(m),
       lateDays: Math.abs(daysUntil(m.startDate)),
       status: {

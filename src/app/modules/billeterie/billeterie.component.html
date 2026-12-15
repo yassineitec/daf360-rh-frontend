@@ -101,6 +101,17 @@
       }
 
     } @else {
+      <!-- V154: the new missions to accept, then the employees' asks on running missions. -->
+      <h2 class="text-title-md font-bold text-on-surface">{{ 'BILLETERIE.NEW_REQUESTS_TITLE' | translate }}</h2>
+      <rh-billeterie-table-section
+        stage="request"
+        [items]="newRequests()"
+        [loading]="loading()"
+        [skeletonRows]="5"
+        [emptyMessage]="'BILLETERIE.EMPTY_NEW_REQUESTS' | translate"
+        [selfId]="selfId()"
+        (act)="onNewRequestAction($event)" />
+      <h2 class="text-title-md font-bold text-on-surface">{{ 'BILLETERIE.CHANGE_REQUESTS_TITLE' | translate }}</h2>
       <rh-change-requests-table-section data-guide="requests"
         [items]="requests()"
         [loading]="loading()"
@@ -125,6 +136,8 @@
   [visible]="!!deciding()"
   [mission]="deciding()?.mission ?? null"
   [approve]="deciding()?.approve ?? true"
+  [titleKey]="decisionTitleKey()"
+  [confirmKey]="decisionConfirmKey()"
   [submitting]="submitting()"
   [error]="modalError()"
   (closed)="deciding.set(null)"

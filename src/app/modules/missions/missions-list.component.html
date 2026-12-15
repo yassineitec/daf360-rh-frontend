@@ -7,9 +7,11 @@
     [title]="'MISSIONS.LIST.TITLE' | translate"
     [subtitle]="'MISSIONS.LIST.SUBTITLE' | translate"
     [badges]="headerBadges()">
+    @if (canCreate()) {
     <daf-button pageActions
       [options]="{ variant: 'teal', label: ('MISSIONS.LIST.NEW_BTN' | translate), iconStart: 'add' }"
       (onClick)="openForm()" />
+    }
   </daf-page-header>
 
   <!-- KPIs — one row at every width, 24px gaps (§1). -->

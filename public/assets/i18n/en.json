@@ -4058,7 +4058,7 @@
   },
   "BILLETERIE_GUIDE": {
     "WELCOME": {
-      "TITLE": "Ticketing",
+      "TITLE": "Mission expenses",
       "TEXT": "HR's desk for missions: price the missions submitted by managers, approve or reject them, and answer employees' change or cancellation requests."
     },
     "KPIS": {
@@ -9325,9 +9325,9 @@
     "ADMIN": "Admin",
     "MISSIONS": "Missions",
     "MISSIONS_GROUP": "Missions",
-    "MISSIONS_CURRENT": "Current missions",
+    "MISSIONS_CURRENT": "Missions",
     "MISSIONS_HISTORY": "Mission history",
-    "BILLETERIE": "Ticketing",
+    "BILLETERIE": "Mission expenses",
     "CDI_CONVERSIONS": "Permanent contract requests",
     "REQUESTS_HISTORY": "Request history",
     "CONGES": "Leave",
@@ -9357,9 +9357,10 @@
       "ERROR": "Something went wrong. Please try again."
     },
     "STATUS": {
-      "PENDING_HR": "Awaiting HR",
-      "PENDING_FINANCE": "Awaiting finance",
-      "APPROVED": "Approved",
+      "PENDING_HR": "To be priced",
+      "PENDING_VALIDATION": "Awaiting validation",
+      "PENDING_FINANCE": "Awaiting approval",
+      "APPROVED": "Mission in progress",
       "REJECTED_HR": "Rejected by HR",
       "REJECTED_FINANCE": "Rejected by finance",
       "CANCELLED": "Cancelled"
@@ -9384,7 +9385,8 @@
     },
     "LIST": {
       "TITLE": "Missions",
-      "SUBTITLE": "Plan and track your team's missions",
+      "COL_CREATED_BY": "Created by",
+      "SUBTITLE": "Plan and follow missions",
       "NEW_BTN": "New mission",
       "TAB_ACTIVE": "Active ({{count}})",
       "TAB_CLOSED": "Closed ({{count}})",
@@ -9472,6 +9474,7 @@
       "DESTINATION": "Destination",
       "ADDRESS": "Location",
       "RESPONSABLE": "Owner",
+      "CREATED_BY": "Created by",
       "PLANNED_BY": "Planned by",
       "DETAILS": "Details"
     },
@@ -9575,8 +9578,17 @@
     }
   },
   "BILLETERIE": {
-    "TITLE": "Ticketing",
-    "SUBTITLE": "Price and approve the missions managers submitted",
+    "TITLE": "Mission expenses",
+    "NEW_REQUESTS_TITLE": "New missions to approve",
+    "CHANGE_REQUESTS_TITLE": "Employee requests",
+    "EMPTY_NEW_REQUESTS": "No new mission to approve",
+    "REQUEST_VALIDATE": "Approve the request",
+    "REQUEST_REJECT": "Reject the request",
+    "REQUEST_VALIDATE_TITLE": "Approve the new mission",
+    "REQUEST_REJECT_TITLE": "Reject the new mission",
+    "SUBMIT": "Submit",
+    "SUBMIT_TITLE": "Submit the costs for approval",
+    "SUBTITLE": "Approve new missions, enter their costs and submit them to finance",
     "TAB_QUEUE": "To handle ({{count}})",
     "TAB_REQUESTS": "Employee requests ({{count}})",
     "COL_TOTAL": "Estimated cost",
@@ -9584,7 +9596,7 @@
     "COL_REASON": "Reason",
     "NOT_PRICED": "Expenses missing",
     "PRICE": "Fill in the expenses",
-    "VALIDATE": "Approve and send to finance",
+    "VALIDATE": "Submit for approval",
     "REJECT": "Reject the mission",
     "ACCEPT_REQUEST": "Accept the request",
     "REFUSE_REQUEST": "Refuse the request",

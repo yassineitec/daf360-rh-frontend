@@ -151,7 +151,8 @@ export const routes: Routes = [
       {
         path: 'missions',
         canActivate: [permissionGuard],
-        data: { permissions: ['RH_CREATE_MISSION'] },
+        // V154: planners and viewers (own / all missions) — MissionService filters the rows.
+        data: { permissions: ['RH_CREATE_MISSION', 'RH_VIEW_MISSIONS', 'RH_VIEW_ALL_MISSIONS'] },
         loadChildren: () =>
           import('./modules/missions/missions.routes').then(m => m.MISSIONS_ROUTES),
       },

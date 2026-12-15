@@ -4058,7 +4058,7 @@
   },
   "BILLETERIE_GUIDE": {
     "WELCOME": {
-      "TITLE": "La Billeterie",
+      "TITLE": "Frais des missions",
       "TEXT": "Le bureau des RH pour les missions : chiffrer les missions soumises par les managers, les valider ou les refuser, et répondre aux demandes de changement ou d'annulation des collaborateurs."
     },
     "KPIS": {
@@ -9325,9 +9325,9 @@
     "ADMIN": "Admin",
     "MISSIONS": "Missions",
     "MISSIONS_GROUP": "Missions",
-    "MISSIONS_CURRENT": "Missions en cours",
+    "MISSIONS_CURRENT": "Missions",
     "MISSIONS_HISTORY": "Historique des missions",
-    "BILLETERIE": "Billeterie",
+    "BILLETERIE": "Frais des missions",
     "CDI_CONVERSIONS": "Passages en CDI",
     "REQUESTS_HISTORY": "Historique demande",
     "CONGES": "Congés",
@@ -9357,9 +9357,10 @@
       "ERROR": "Une erreur s'est produite. Veuillez réessayer."
     },
     "STATUS": {
-      "PENDING_HR": "En attente RH",
-      "PENDING_FINANCE": "En attente finance",
-      "APPROVED": "Validée",
+      "PENDING_HR": "À chiffrer",
+      "PENDING_VALIDATION": "En attente de validation",
+      "PENDING_FINANCE": "En attente d'approbation",
+      "APPROVED": "Mission en cours",
       "REJECTED_HR": "Refusée par RH",
       "REJECTED_FINANCE": "Refusée par finance",
       "CANCELLED": "Annulée"
@@ -9384,7 +9385,8 @@
     },
     "LIST": {
       "TITLE": "Missions",
-      "SUBTITLE": "Planifiez et suivez les missions de votre équipe",
+      "COL_CREATED_BY": "Créée par",
+      "SUBTITLE": "Planifiez et suivez les missions",
       "NEW_BTN": "Nouvelle mission",
       "TAB_ACTIVE": "En cours ({{count}})",
       "TAB_CLOSED": "Clôturées ({{count}})",
@@ -9472,6 +9474,7 @@
       "DESTINATION": "Destination",
       "ADDRESS": "Lieu",
       "RESPONSABLE": "Responsable",
+      "CREATED_BY": "Créée par",
       "PLANNED_BY": "Planifiée par",
       "DETAILS": "Détails"
     },
@@ -9575,8 +9578,17 @@
     }
   },
   "BILLETERIE": {
-    "TITLE": "Billeterie",
-    "SUBTITLE": "Chiffrez et validez les missions soumises par les managers",
+    "TITLE": "Frais des missions",
+    "NEW_REQUESTS_TITLE": "Nouvelles missions à valider",
+    "CHANGE_REQUESTS_TITLE": "Demandes des collaborateurs",
+    "EMPTY_NEW_REQUESTS": "Aucune nouvelle mission à valider",
+    "REQUEST_VALIDATE": "Valider la demande",
+    "REQUEST_REJECT": "Refuser la demande",
+    "REQUEST_VALIDATE_TITLE": "Valider la nouvelle mission",
+    "REQUEST_REJECT_TITLE": "Refuser la nouvelle mission",
+    "SUBMIT": "Soumettre",
+    "SUBMIT_TITLE": "Soumettre les frais pour approbation",
+    "SUBTITLE": "Validez les nouvelles missions, saisissez leurs frais et soumettez-les à la finance",
     "TAB_QUEUE": "À traiter ({{count}})",
     "TAB_REQUESTS": "Demandes des collaborateurs ({{count}})",
     "COL_TOTAL": "Coût estimé",
@@ -9584,7 +9596,7 @@
     "COL_REASON": "Motif",
     "NOT_PRICED": "Frais à renseigner",
     "PRICE": "Renseigner les frais",
-    "VALIDATE": "Valider et transmettre à la finance",
+    "VALIDATE": "Soumettre pour approbation",
     "REJECT": "Refuser la mission",
     "ACCEPT_REQUEST": "Accepter la demande",
     "REFUSE_REQUEST": "Refuser la demande",

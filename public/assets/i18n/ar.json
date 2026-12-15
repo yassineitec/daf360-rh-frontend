@@ -2435,7 +2435,7 @@
   },
   "BILLETERIE_GUIDE": {
     "WELCOME": {
-      "TITLE": "التذاكر",
+      "TITLE": "مصاريف المهام",
       "TEXT": "مكتب الموارد البشرية للمهام: تحديد تكلفة المهام التي يرسلها المسؤولون، والمصادقة عليها أو رفضها، والرد على طلبات الموظفين لتغييرها أو إلغائها."
     },
     "KPIS": {
@@ -5430,9 +5430,9 @@
     "ADMIN": "الإدارة",
     "MISSIONS": "المهام",
     "MISSIONS_GROUP": "المهام",
-    "MISSIONS_CURRENT": "المهام الجارية",
+    "MISSIONS_CURRENT": "المهام",
     "MISSIONS_HISTORY": "سجل المهام",
-    "BILLETERIE": "التذاكر",
+    "BILLETERIE": "مصاريف المهام",
     "REQUESTS_HISTORY": "سجل الطلبات",
     "CONGES": "الإجازات",
     "CONGES_INBOX": "قيد المعالجة",
@@ -5451,9 +5451,10 @@
       "ERROR": "حدث خطأ. يرجى المحاولة مرة أخرى."
     },
     "STATUS": {
-      "PENDING_HR": "في انتظار الموارد البشرية",
-      "PENDING_FINANCE": "في انتظار المالية",
-      "APPROVED": "مصادق عليها",
+      "PENDING_HR": "في انتظار التسعير",
+      "PENDING_VALIDATION": "في انتظار التحقق",
+      "PENDING_FINANCE": "في انتظار المصادقة",
+      "APPROVED": "مهمة جارية",
       "REJECTED_HR": "مرفوضة من الموارد البشرية",
       "REJECTED_FINANCE": "مرفوضة من المالية",
       "CANCELLED": "ملغاة"
@@ -5478,6 +5479,7 @@
     },
     "LIST": {
       "TITLE": "المهام",
+      "COL_CREATED_BY": "أنشأها",
       "SUBTITLE": "خطط وتابع مهام فريقك",
       "NEW_BTN": "مهمة جديدة",
       "TAB_ACTIVE": "جارية ({{count}})",
@@ -5561,6 +5563,7 @@
       "DESTINATION": "الوجهة",
       "ADDRESS": "المكان",
       "RESPONSABLE": "المسؤول",
+      "CREATED_BY": "أنشأها",
       "PLANNED_BY": "خُطط بواسطة",
       "DETAILS": "التفاصيل"
     },
@@ -5664,8 +5667,17 @@
     }
   },
   "BILLETERIE": {
-    "TITLE": "التذاكر",
-    "SUBTITLE": "حدد المصاريف وصادق على المهام التي أرسلها المسؤولون",
+    "TITLE": "مصاريف المهام",
+    "NEW_REQUESTS_TITLE": "مهام جديدة للمصادقة",
+    "CHANGE_REQUESTS_TITLE": "طلبات الموظفين",
+    "EMPTY_NEW_REQUESTS": "لا توجد مهام جديدة للمصادقة",
+    "REQUEST_VALIDATE": "المصادقة على الطلب",
+    "REQUEST_REJECT": "رفض الطلب",
+    "REQUEST_VALIDATE_TITLE": "المصادقة على المهمة الجديدة",
+    "REQUEST_REJECT_TITLE": "رفض المهمة الجديدة",
+    "SUBMIT": "تقديم",
+    "SUBMIT_TITLE": "تقديم المصاريف للمصادقة",
+    "SUBTITLE": "صادق على المهام الجديدة وأدخل مصاريفها وقدّمها إلى المالية",
     "TAB_QUEUE": "للمعالجة ({{count}})",
     "TAB_REQUESTS": "طلبات الموظفين ({{count}})",
     "COL_TOTAL": "التكلفة المقدرة",
@@ -5673,7 +5685,7 @@
     "COL_REASON": "السبب",
     "NOT_PRICED": "المصاريف غير محددة",
     "PRICE": "تحديد المصاريف",
-    "VALIDATE": "المصادقة والإحالة إلى المالية",
+    "VALIDATE": "تقديم للمصادقة",
     "REJECT": "رفض المهمة",
     "ACCEPT_REQUEST": "قبول الطلب",
     "REFUSE_REQUEST": "رفض الطلب",

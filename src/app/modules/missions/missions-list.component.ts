@@ -3,6 +3,7 @@ import { rememberPageState } from '../../core/page-state';
 import { inHeaderPays, injectHeaderPays } from '../../core/header-pays';
 import { catchError, of } from 'rxjs';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { UserStore } from '../../core/user.store';
 import { PageGuideComponent } from '../../shared/guide/page-guide.component';
 import { GuideStep } from '../../shared/guide/page-guide.types';
 import {
@@ -26,7 +27,7 @@ import {
 } from './mission.model';
 import { MissionFormModalComponent } from './mission-form-modal.component';
 import { MissionDetailDrawerComponent } from './mission-detail-drawer.component';
-import {
+import { isOpenMission,
   employeeOptions, errorMessage, isActive, isLate, isUpcoming, matchesPeriod,
 } from './mission-display';
 import {
@@ -45,7 +46,7 @@ const PAGE_SIZE_OPTIONS = [10, 20, 50, 100];
  * missions-history's `CLOSED_STATUS_CODES`: once HR or Finance answers, the mission
  * belongs to the history screen instead.
  */
-const OPEN_STATUS_CODES: MissionStatus[] = ['PENDING_HR', 'PENDING_FINANCE'];
+const OPEN_STATUS_CODES: MissionStatus[] = ['PENDING_VALIDATION', 'PENDING_HR', 'PENDING_FINANCE', 'APPROVED'];
 
 type ViewMode = 'grid' | 'list';
 
@@ -97,6 +98,10 @@ export class MissionsListComponent implements OnInit {
   readonly tableSection = viewChild(MissionsTableSectionComponent);
 
   private svc = inject(MissionService);
+  private userStore = inject(UserStore);
+
+  /** V154: the page opens with RH_VIEW_MISSIONS / RH_VIEW_ALL_MISSIONS too — planning stays RH_CREATE_MISSION. */
+  readonly canCreate = computed(() => this.userStore.hasPermission('RH_CREATE_MISSION'));
   private confirm = inject(ConfirmService);
   private translate = inject(TranslateService);
 
@@ -167,6 +172,8 @@ export class MissionsListComponent implements OnInit {
     this.load();
     // The eligible employees, fetched once: everyone in the role's country scope (not the
     // org chart below the caller); it does not change while they are on the page.
+    // Only a planner may call it (RH_CREATE_MISSION) — a viewer has no form to fill.
+    if (!this.canCreate()) return;
     this.svc.eligibleEmployees()
       .pipe(catchError(() => of([] as MissionEligibleEmployee[])))
       .subscribe(list => this.allEmployees.set(list));
@@ -212,7 +219,7 @@ export class MissionsListComponent implements OnInit {
 
   /** What this page lists before any filter — also the source of the panel's options. */
   private readonly openMissions = computed(() =>
-    this.missions().filter(m => OPEN_STATUS_CODES.includes(m.status)));
+    this.missions().filter(m => isOpenMission(m)));
 
   /** Table header sort — applied to the whole filtered set, before paging. Kept across views. */
   readonly sort = signal<MissionSort | null>(null);

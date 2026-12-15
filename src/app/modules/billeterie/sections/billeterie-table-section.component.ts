@@ -9,7 +9,7 @@ import { isOwnMission } from '../billeterie-access';
 import {
   daysUntil, destination, formatAmount, initialsOf, isLate, localeDate, localeOf,
 } from '../../missions/mission-display';
-import { BilleterieAction } from './billeterie-cards-section.component';
+import { BilleterieAction, BilleterieStage, billeterieStateLabel } from './billeterie-cards-section.component';
 
 /** Header sort as the page holds it — `null` = the queue's natural order. */
 export interface BilleterieSort {
@@ -122,6 +122,8 @@ export class BilleterieTableSectionComponent {
   readonly emptyMessage = input('');
   /** The signed-in user's id — four eyes on Renseigner / Valider (review RH-029). */
   readonly selfId       = input<number | null>(null);
+  /** V154: « request » (onglet Demandes) or « queue » (À traiter). */
+  readonly stage        = input<BilleterieStage>('queue');
   /** The page's current sort — seeds the header arrow when the table (re)mounts. */
   readonly sort         = input<BilleterieSort | null>(null);
 
@@ -160,8 +162,9 @@ export class BilleterieTableSectionComponent {
       lateDays: Math.abs(daysUntil(m.startDate)),
       untilDays: daysUntil(m.startDate),
       priced: {
-        label: m.expenses ? t('BILLETERIE.PRICED') : t('BILLETERIE.NOT_PRICED'),
-        options: { variant: m.expenses ? 'success' : 'warning', size: 'sm', dot: true },
+        label: billeterieStateLabel(m, t),
+        options: { variant: m.status === 'APPROVED' || (m.status === 'PENDING_HR' && m.expenses) ? 'success'
+                   : m.status === 'PENDING_FINANCE' ? 'info' : 'warning', size: 'sm', dot: true },
       } satisfies BadgeCell,
       total: formatAmount(m.expenses?.totalEstimatedCost ?? null, m.expenses?.currency ?? null, loc),
       _source: m,
@@ -192,19 +195,29 @@ export class BilleterieTableSectionComponent {
       sortLabel:         t('REQUESTS.TABLE.SORT_BY'),
       manualSort:        true,
       ...(sort ? { defaultSort: sort } : {}),
-      actions: [
+      actions: this.stage() === 'request' ? [
+        { id: 'view', icon: 'visibility', tooltip: t('MISSIONS.LIST.VIEW'),
+          onClick: (row) => emit(row, 'view') },
+        // Four eyes (V154): not on a mission the caller travels on or planned.
+        { id: 'accept-request', icon: 'check_circle', tooltip: t('BILLETERIE.REQUEST_VALIDATE'),
+          hidden: (row) => isOwnMission(mission(row), this.selfId()),
+          onClick: (row) => emit(row, 'accept-request') },
+        { id: 'refuse-request', icon: 'block', variant: 'danger', tooltip: t('BILLETERIE.REQUEST_REJECT'),
+          onClick: (row) => emit(row, 'refuse-request') },
+      ] : [
         { id: 'view', icon: 'visibility', tooltip: t('MISSIONS.LIST.VIEW'),
           onClick: (row) => emit(row, 'view') },
         // Four eyes (RH-029): not on a mission the caller travels on or planned.
         { id: 'price', icon: 'receipt_long', tooltip: t('BILLETERIE.PRICE'),
-          hidden: (row) => isOwnMission(mission(row), this.selfId()),
+          hidden: (row) => mission(row).status !== 'PENDING_HR' || isOwnMission(mission(row), this.selfId()),
           onClick: (row) => emit(row, 'price') },
         // No expense sheet yet → nothing to validate.
         { id: 'validate', icon: 'check_circle', tooltip: t('BILLETERIE.VALIDATE'),
           disabled: (row) => !mission(row).expenses,
-          hidden: (row) => isOwnMission(mission(row), this.selfId()),
+          hidden: (row) => mission(row).status !== 'PENDING_HR' || isOwnMission(mission(row), this.selfId()),
           onClick: (row) => emit(row, 'validate') },
         { id: 'reject', icon: 'block', variant: 'danger', tooltip: t('BILLETERIE.REJECT'),
+          hidden: (row) => mission(row).status !== 'PENDING_HR',
           onClick: (row) => emit(row, 'reject') },
       ],
     };

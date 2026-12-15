@@ -5,6 +5,7 @@
  */
 
 export type MissionStatus =
+  | 'PENDING_VALIDATION'
   | 'PENDING_HR'
   | 'REJECTED_HR'
   | 'PENDING_FINANCE'
@@ -131,6 +132,11 @@ export interface Mission {
   address: string | null;
 
   status: MissionStatus;
+
+  /** Who accepted the request (« Frais des missions » › Demandes) — V154. */
+  requestValidatedBy: number | null;
+  requestValidatedByName: string | null;
+  requestValidatedAt: string | null;
 
   hrValidatedBy: number | null;
   hrValidatedByName: string | null;
