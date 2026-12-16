@@ -1,34 +1,28 @@
 /**
- * The mission contract, mirroring rh-service's `dto/mission` package. Shared by both
- * RH screens (missions + billeterie); the finance remote and the shell keep their own
- * narrower copies of what they actually read.
+ * The mission contract (v3), mirroring rh-service's `dto/mission` package. Shared by the
+ * three RH screens (Gestion, Historique, Frais des missions); the finance remote and the
+ * shell keep their own narrower copies of what they actually read.
+ *
+ * Dates are ISO `yyyy-mm-dd`, instants ISO date-times.
  */
 
-export type MissionStatus =
-  | 'PENDING_VALIDATION'
-  | 'PENDING_HR'
-  | 'REJECTED_HR'
-  | 'PENDING_FINANCE'
-  | 'APPROVED'
-  | 'REJECTED_FINANCE'
-  | 'CANCELLED';
+/** Statut de la mission (§8.2). */
+export type MissionStatus = 'PENDING_VALIDATION' | 'VALIDATED' | 'REFUSED' | 'COMPLETED';
+
+/** Statut des frais — `null` sur la mission = « Non saisis ». */
+export type MissionExpenseStatus = 'DRAFT' | 'PENDING_FINANCE' | 'FINANCE_VALIDATED';
 
 export type MissionScope = 'NATIONAL' | 'INTERNATIONAL';
 
-export type MissionTransportMode = 'AVION' | 'TRAIN' | 'BUS' | 'VOITURE' | 'BATEAU' | 'AUTRE';
+export type MissionExpenseCategory = 'TRANSPORT' | 'LODGING' | 'MEALS' | 'PER_DIEM' | 'OTHER';
 
-export type MissionPaymentMethod = 'ESPECES' | 'VIREMENT' | 'CARTE' | 'AUTRE';
-
-export type MissionChangeRequestType = 'PERIOD_CHANGE' | 'CANCELLATION';
-
-export type MissionChangeRequestStatus = 'PENDING' | 'ACCEPTED' | 'REJECTED';
-
-/** The transport modes, in the order the select offers them. */
-export const TRANSPORT_MODES: MissionTransportMode[] =
-  ['AVION', 'TRAIN', 'BUS', 'VOITURE', 'BATEAU', 'AUTRE'];
-
-export const PAYMENT_METHODS: MissionPaymentMethod[] =
-  ['ESPECES', 'VIREMENT', 'CARTE', 'AUTRE'];
+export const MISSION_STATUSES: MissionStatus[] = ['PENDING_VALIDATION', 'VALIDATED', 'REFUSED', 'COMPLETED'];
+export const MISSION_EXPENSE_STATUSES: MissionExpenseStatus[] = ['DRAFT', 'PENDING_FINANCE', 'FINANCE_VALIDATED'];
+export const MISSION_SCOPES: MissionScope[] = ['NATIONAL', 'INTERNATIONAL'];
+export const MISSION_EXPENSE_CATEGORIES: MissionExpenseCategory[] =
+  ['TRANSPORT', 'LODGING', 'MEALS', 'PER_DIEM', 'OTHER'];
+/** Same list as the backend's `@Pattern(TND|EUR|USD|EGP)`. */
+export const MISSION_CURRENCIES = ['TND', 'EUR', 'USD', 'EGP'] as const;
 
 export interface MissionEligibleEmployee {
   id: number;
@@ -38,65 +32,21 @@ export interface MissionEligibleEmployee {
   paysId: number | null;
 }
 
-export interface MissionExpense {
-  currency: string | null;
-
-  allowanceDailyRate: number | null;
-  missionAllowance: number | null;
-
-  lodgingCost: number | null;
-  hotelName: string | null;
-  nights: number | null;
-  reservationNumber: string | null;
-
-  transportMode: MissionTransportMode | null;
-  transportCarrier: string | null;
-  ticketReference: string | null;
-  ticketCost: number | null;
-  /** ISO datetimes — the only hours in the whole process. */
-  outboundAt: string | null;
-  returnAt: string | null;
-
-  visaFees: number | null;
-  insuranceFees: number | null;
-  otherFees: number | null;
-  otherFeesLabel: string | null;
-
-  advanceAmount: number | null;
-  paymentMethod: MissionPaymentMethod | null;
-
-  cashPickupDate: string | null;
-  documentPickupDate: string | null;
-
-  hrNotes: string | null;
-
-  /** Read-only — the server recomputes it from the lines on every write. */
-  totalEstimatedCost: number | null;
-  preparedBy: number | null;
-  preparedAt: string | null;
-}
-
-export interface MissionChangeRequest {
-  id: number;
-  missionId: number;
-  missionTitle: string | null;
-  employeeName: string | null;
-  requestedBy: number;
-  requestedByName: string | null;
-  requestType: MissionChangeRequestType;
-  requestedStartDate: string | null;
-  requestedEndDate: string | null;
-  reason: string;
-  status: MissionChangeRequestStatus;
-  resolvedBy: number | null;
-  resolvedByName: string | null;
-  resolvedAt: string | null;
-  resolutionNotes: string | null;
-  createdAt: string;
+export interface MissionExpenseLine {
+  id: number | null;
+  category: MissionExpenseCategory;
+  description: string | null;
+  amount: number;
+  expenseDate: string;
+  comment: string | null;
+  attachmentName: string | null;
+  hasAttachment: boolean;
 }
 
 export interface MissionHistoryEntry {
   id: number;
+  /** `MISSION` or `EXPENSES` (V155). Old rows carry v1/v2 status codes (PENDING_HR, APPROVED…). */
+  kind: 'MISSION' | 'EXPENSES' | string;
   fromStatus: string | null;
   toStatus: string;
   actorUserId: number | null;
@@ -105,19 +55,27 @@ export interface MissionHistoryEntry {
   createdAt: string;
 }
 
+/** One field-level change (RG02, RG10). `field` = the backend's tracked field name. */
+export interface MissionChange {
+  id: number;
+  field: string;
+  oldValue: string | null;
+  newValue: string | null;
+  actorUserId: number | null;
+  actorName: string | null;
+  createdAt: string;
+}
+
 export interface Mission {
   id: number;
   paysId: number | null;
-
+  /** Pays de rattachement du collaborateur (libellé). */
+  employeePaysName: string | null;
   employeeUserId: number;
   employeeName: string | null;
   employeeRoleName: string | null;
-
   createdBy: number;
   createdByName: string | null;
-
-  responsableUserId: number | null;
-  responsableDisplayName: string | null;
 
   title: string;
   details: string | null;
@@ -129,44 +87,41 @@ export interface Mission {
   destinationPaysId: number | null;
   countryLabel: string | null;
   city: string;
-  address: string | null;
+  /** « Ville, Pays », computed by the server. */
+  destinationLabel: string | null;
 
   status: MissionStatus;
+  decidedBy: number | null;
+  decidedByName: string | null;
+  decidedAt: string | null;
+  decisionReason: string | null;
 
-  /** Who accepted the request (« Frais des missions » › Demandes) — V154. */
-  requestValidatedBy: number | null;
-  requestValidatedByName: string | null;
-  requestValidatedAt: string | null;
-
-  hrValidatedBy: number | null;
-  hrValidatedByName: string | null;
-  hrValidatedAt: string | null;
-  hrNotes: string | null;
-
+  expenseStatus: MissionExpenseStatus | null;
+  expenseCurrency: string | null;
+  /** Sum of the lines — null when no line exists. */
+  expenseTotal: number | null;
+  expenseSubmittedBy: number | null;
+  expenseSubmittedByName: string | null;
+  expenseSubmittedAt: string | null;
+  /** Reason of the last finance refusal. Detail only. */
+  lastFinanceRefusal: string | null;
   financeDecidedBy: number | null;
   financeDecidedByName: string | null;
   financeDecidedAt: string | null;
   financeNotes: string | null;
 
-  cancelledAt: string | null;
-  cancellationReason: string | null;
-
   createdAt: string;
   updatedAt: string | null;
 
-  expenses: MissionExpense | null;
-  pendingChangeRequest: MissionChangeRequest | null;
-  history: MissionHistoryEntry[] | null;
+  /** Detail only (null / absent on lists). */
+  expenseLines?: MissionExpenseLine[] | null;
+  changes?: MissionChange[] | null;
+  history?: MissionHistoryEntry[] | null;
 }
 
-/**
- * The create/adjust payload. Same shape for both, because RH's adjustment is the manager's
- * form re-submitted — see `MissionController#adjust`.
- */
+/** Create and edit payload — `CreateMissionRequest`. */
 export interface MissionPayload {
   employeeUserId: number;
-  responsableUserId: number | null;
-  responsableName: string | null;
   title: string;
   details: string | null;
   startDate: string;
@@ -175,9 +130,49 @@ export interface MissionPayload {
   destinationPaysId: number | null;
   countryLabel: string | null;
   city: string;
-  address: string | null;
 }
 
-/** Everything on the expense sheet that RH may actually write. */
-export type MissionExpensePayload =
-  Omit<MissionExpense, 'totalEstimatedCost' | 'preparedBy' | 'preparedAt'>;
+/** Filters of « Gestion des missions » / « Historique » / calendar (all optional). */
+export interface MissionFilter {
+  /** Navbar flags, `179,64`. */
+  paysId?: string;
+  employeeId?: number;
+  scope?: MissionScope;
+  from?: string;
+  to?: string;
+  status?: MissionStatus[];
+}
+
+export interface MissionCalendarEvent {
+  id: number;
+  title: string;
+  startDate: string;
+  endDate: string;
+  scope: MissionScope;
+  status: MissionStatus;
+  city: string | null;
+  countryLabel: string | null;
+  destinationLabel: string | null;
+  employeeUserId: number | null;
+  employeeName: string | null;
+}
+
+export interface PostponeMissionPayload {
+  startDate: string;
+  endDate: string;
+  reason: string;
+}
+
+export type MissionExpenseLinePayload = Omit<MissionExpenseLine, 'attachmentName' | 'hasAttachment'>;
+
+export interface SaveMissionExpensesPayload {
+  currency: string;
+  lines: MissionExpenseLinePayload[];
+}
+
+/** A pays of the group (`GET /api/hr/ref/pays`) — destination picker and labels. */
+export interface MissionPaysOption {
+  id: number;
+  isoCode: string | null;
+  frenchLabel: string | null;
+}

@@ -53,6 +53,15 @@ export const PERMISSION_LABELS: Record<string, string> = {
   CREATE_CANDIDATE:           'Créer un candidat',
   EDIT_CANDIDATE:             'Modifier un candidat',
   ACCEPT_REJECT_CANDIDATE:    'Accepter / refuser un candidat',
+  // Missions (v3)
+  RH_CREATE_MISSION:          'Ajouter une mission',
+  RH_VIEW_MISSIONS:           'Consulter ses missions (créées par soi)',
+  RH_VIEW_ALL_MISSIONS:       'Consulter les missions du périmètre pays',
+  RH_EDIT_MISSION:            'Modifier une mission',
+  RH_VALIDATE_MISSION:        'Valider une mission',
+  RH_REFUSE_MISSION:          'Refuser une mission',
+  RH_POSTPONE_MISSION:        'Reporter une mission',
+  RH_MANAGE_MISSION_BILLETERIE: 'Affecter et soumettre les frais des missions',
   // Module IT
   IT_PROVISIONING:            'Provisioning IT',
   // Administration

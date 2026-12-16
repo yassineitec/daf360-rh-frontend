@@ -1,6 +1,4 @@
-<!-- /rh/missions — canonical page shape (UI-PLAYBOOK §1), the same one
-     /rh/onboarding and /rh/it-provisioning use. `daf-page` owns the 32px rhythm, so
-     there is no wrapper and no gap between sections. `kpis="4"` matches the four tiles. -->
+<!-- /rh/missions — « Gestion des missions », canonical page shape (UI-PLAYBOOK §1). -->
 <daf-page [loading]="firstLoad()" [kpis]="4">
 
   <daf-page-header data-guide="header"
@@ -14,35 +12,25 @@
     }
   </daf-page-header>
 
-  <!-- KPIs — one row at every width, 24px gaps (§1). -->
   <section data-guide="kpis" class="grid grid-cols-4 gap-2 sm:gap-6">
     <daf-metric-card
-      [label]="'MISSIONS.KPI.PENDING_HR' | translate"
-      [value]="stats().pendingHr"
-      [delta]="pendingDelta()"
+      [label]="'MISSIONS.KPI.PENDING' | translate"
+      [value]="stats().pending"
       [options]="{ icon: 'pending_actions', iconColor: 'text-warning', iconBg: 'bg-warning/10' }" />
-
     <daf-metric-card
-      [label]="'MISSIONS.KPI.PENDING_FINANCE' | translate"
-      [value]="stats().pendingFinance"
-      [options]="{ icon: 'price_check', iconColor: 'text-primary', iconBg: 'bg-primary/10' }" />
-
+      [label]="'MISSIONS.KPI.VALIDATED' | translate"
+      [value]="stats().validated"
+      [options]="{ icon: 'check_circle', iconColor: 'text-success', iconBg: 'bg-success/10' }" />
     <daf-metric-card
       [label]="'MISSIONS.KPI.UPCOMING' | translate"
       [value]="stats().upcoming"
-      [delta]="upcomingDelta()"
       [options]="{ icon: 'flight_takeoff', iconColor: 'text-tertiary', iconBg: 'bg-tertiary/10' }" />
-
     <daf-metric-card
       [label]="'MISSIONS.KPI.LATE' | translate"
       [value]="stats().late"
-      [delta]="lateDelta()"
       [options]="{ icon: 'error', iconColor: 'text-danger', iconBg: 'bg-danger/10' }" />
   </section>
 
-  <!-- Search + status filter + view toggle: one lib toolbar, which renders its own
-       glass card and anchored filter panel. Both are client-side projections — the
-       endpoint returns the manager's whole list in one call. -->
   <div data-guide="toolbar">
   <daf-search-toolbar
     [placeholder]="'MISSIONS.LIST.SEARCH_PLACEHOLDER' | translate"
@@ -65,28 +53,40 @@
     </div>
   }
 
-  <!-- Content sits free in the page — never wrapped in an outer daf-card (§1). -->
   @if (viewMode() === 'grid') {
     <rh-missions-cards-section data-guide="items"
       [items]="pagedItems()"
       [loading]="loading()"
       [skeletonCount]="pageSize()"
       [emptyMessage]="emptyMessage()"
+      [actionsFor]="actionsFor()"
+      [confirmingId]="confirmingId()"
+      [busyId]="busyId()"
       (open)="openDetail($event)"
-      (act)="onCardAction($event)" />
-  } @else {
+      (act)="onAction($event)" />
+  } @else if (viewMode() === 'list') {
     <rh-missions-table-section data-guide="items"
       [items]="pagedItems()"
       [loading]="loading()"
       [skeletonRows]="pageSize()"
       [emptyMessage]="emptyMessage()"
       [sort]="sort()"
+      [actionsFor]="actionsFor()"
+      [confirmingId]="confirmingId()"
+      [busyId]="busyId()"
       (sortChange)="onSortChange($event)"
       (open)="openDetail($event)"
-      (act)="onCardAction($event)" />
+      (act)="onAction($event)" />
+  } @else {
+    <rh-missions-calendar data-guide="items"
+      [month]="calendarMonth()"
+      [events]="filteredEvents()"
+      [loading]="calendarLoading()"
+      (monthChange)="onMonthChange($event)"
+      (openMission)="openDetail($event)" />
   }
 
-  @if (totalPages() > 0) {
+  @if (viewMode() !== 'calendar' && totalPages() > 0) {
     <daf-pagination
       [currentPage]="currentPage()"
       [totalPages]="totalPages()"
@@ -99,19 +99,30 @@
 
 </daf-page>
 
-<!-- Modal and drawer at the PAGE ROOT, outside daf-page: both are position:fixed and
-     daf-card's glass variant would otherwise become their containing block (§10e). -->
+<!-- Modals and drawer at the PAGE ROOT (position:fixed, §10e). -->
 <rh-mission-form-modal
   [visible]="showForm()"
+  [mission]="editing()"
   [employees]="employees()"
+  [pays]="pays()"
   [submitting]="submitting()"
   [error]="formError()"
   (closed)="closeForm()"
-  (submit)="create($event)" />
+  (submit)="save($event)" />
+
+<rh-mission-decision-dialog
+  [mode]="decision()?.mode ?? 'refuse'"
+  [mission]="decision()?.mission ?? null"
+  (closed)="decision.set(null)"
+  (done)="onDecisionDone($event)" />
 
 <rh-mission-detail-drawer
   [mission]="selected()"
   [open]="!!selected()"
+  [employees]="employees()"
+  [pays]="pays()"
+  [showExpensesLink]="canSeeExpenses()"
+  (openExpenses)="openExpenses()"
   (closed)="selected.set(null)" />
 
 <rh-page-guide storageKey="missions" [steps]="guideSteps" />

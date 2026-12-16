@@ -5,6 +5,7 @@ import { CDI_CONVERSION_ACCESS } from '../../modules/cdi-conversions/cdi-convers
 import { REQUESTS_ACCESS } from '../../modules/requests/requests-access';
 import { ADMIN_ACCESS, ADMIN_TAB_ACCESS } from '../../modules/admin/admin-access';
 import { HOME_ACCESS } from '../../modules/home/home-access';
+import { MISSIONS_EXPENSES_PAGE, MISSIONS_PAGE } from '../../modules/missions/mission-access';
 
 /**
  * A page that has a guide, as listed by the « Centre d'aide » (/rh/aide).
@@ -84,7 +85,7 @@ export const GUIDE_PAGES: GuidePageDef[] = [
     helpTab: 'requests', pattern: /(^|\/)requests-history\/\d+$/ },
   { guideKey: 'requests-history', labelKey: 'NAV.REQUESTS_HISTORY', icon: 'history', route: 'requests-history',
     permissions: [...REQUESTS_ACCESS.HISTORY], helpTab: 'requests' },
-  { guideKey: 'missions-history', labelKey: 'NAV.MISSIONS_HISTORY', icon: 'history', route: 'missions/historique', permissions: ['RH_CREATE_MISSION', 'RH_VIEW_MISSIONS', 'RH_VIEW_ALL_MISSIONS'],
+  { guideKey: 'missions-history', labelKey: 'NAV.MISSIONS_HISTORY', icon: 'history', route: 'missions/historique', permissions: [...MISSIONS_PAGE],
     helpTab: 'missions' },
   // An /rh/admin card, before 'admin' whose route also matches it.
   { guideKey: 'admin-roles', labelKey: 'ADMIN.shell.tabs.roles', icon: 'admin_panel_settings', route: 'admin',
@@ -134,8 +135,8 @@ export const GUIDE_PAGES: GuidePageDef[] = [
     permissions: [...OFFBOARDING_ACCESS.PAGE] },
   { guideKey: 'cdi-conversions', labelKey: 'NAV.CDI_CONVERSIONS', icon: 'workspace_premium', route: 'cdi-conversions',
     permissions: [...CDI_CONVERSION_ACCESS.PAGE] },   // review RH-025
-  { guideKey: 'missions', labelKey: 'NAV.MISSIONS', icon: 'flight_takeoff', route: 'missions', permissions: ['RH_CREATE_MISSION', 'RH_VIEW_MISSIONS', 'RH_VIEW_ALL_MISSIONS'] },
-  { guideKey: 'billeterie', labelKey: 'NAV.BILLETERIE', icon: 'confirmation_number', route: 'billeterie', permissions: ['RH_MANAGE_MISSION_BILLETERIE'] },
+  { guideKey: 'missions', labelKey: 'NAV.MISSIONS_MANAGE', icon: 'flight_takeoff', route: 'missions', permissions: [...MISSIONS_PAGE] },
+  { guideKey: 'missions-expenses', labelKey: 'NAV.MISSIONS_EXPENSES', icon: 'receipt_long', route: 'missions/frais', permissions: [...MISSIONS_EXPENSES_PAGE] },
   { guideKey: 'conges-inbox', labelKey: 'NAV.CONGES', icon: 'beach_access', route: 'conges/inbox', permissions: ['GET_LEAVES', 'RESPONSE_LEAVE'] },
   { guideKey: 'requests', labelKey: 'NAV.REQUESTS', icon: 'inbox', route: 'requests', permissions: [...REQUESTS_ACCESS.PAGE] },
   // Same list as the /rh/admin route (app.routes.ts), « Journal d'audit » codes included (RH-031).

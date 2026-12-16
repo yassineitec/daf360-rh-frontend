@@ -23,6 +23,7 @@ import { CDI_CONVERSION_ACCESS } from '../modules/cdi-conversions/cdi-conversion
 import { REQUESTS_ACCESS } from '../modules/requests/requests-access';
 import { ADMIN_ACCESS } from '../modules/admin/admin-access';
 import { HOME_ACCESS } from '../modules/home/home-access';
+import { MISSIONS_EXPENSES_PAGE, MISSIONS_PAGE } from '../modules/missions/mission-access';
 export interface AppNavDef {
   id: string;
   /** i18n key under NAV.*, resolved in `navItems` — never a literal label. */
@@ -130,39 +131,38 @@ export const APP_NAV_DEFS: AppNavDef[] = [
       },
     ],
   },
-  // « Missions » — everything about a business trip, whoever handles it:
-  // the manager planning missions for their team (current / history, RH_CREATE_MISSION)
-  // and RH's billeterie desk pricing and validating them (RH_MANAGE_MISSION_BILLETERIE).
-  // The label covers both desks, not only the manager's.
+  // « Missions » (v3, spécification §2.1): « Gestion des missions » (create, validate /
+  // refuse / postpone, calendar), « Historique des missions » (read-only) and « Frais des
+  // missions » (expense lines, receipts, submission to finance).
   //
-  // The group carries the UNION of its children's codes, and each child keeps its own: a
-  // manager sees the two mission lists, an RH ticketing officer only « Billeterie ».
+  // The group carries the UNION of its children's codes, and each child keeps its own: an
+  // expense officer with only RH_MANAGE_MISSION_BILLETERIE sees « Frais des missions » alone.
   {
     id: 'missions',
     labelKey: 'NAV.MISSIONS_GROUP',
     icon: 'flight_takeoff',
-    permissions: ['RH_CREATE_MISSION', 'RH_VIEW_MISSIONS', 'RH_VIEW_ALL_MISSIONS', 'RH_MANAGE_MISSION_BILLETERIE'],
+    permissions: [...MISSIONS_PAGE, ...MISSIONS_EXPENSES_PAGE],
     children: [
       {
-        id: 'missions-current',
-        labelKey: 'NAV.MISSIONS_CURRENT',
+        id: 'missions-manage',
+        labelKey: 'NAV.MISSIONS_MANAGE',
         icon: 'flight_takeoff',
         route: 'missions',
-        permissions: ['RH_CREATE_MISSION', 'RH_VIEW_MISSIONS', 'RH_VIEW_ALL_MISSIONS'],
+        permissions: [...MISSIONS_PAGE],
       },
       {
         id: 'missions-history',
         labelKey: 'NAV.MISSIONS_HISTORY',
         icon: 'history',
         route: 'missions/historique',
-        permissions: ['RH_CREATE_MISSION', 'RH_VIEW_MISSIONS', 'RH_VIEW_ALL_MISSIONS'],
+        permissions: [...MISSIONS_PAGE],
       },
       {
-        id: 'billeterie',
-        labelKey: 'NAV.BILLETERIE',
-        icon: 'confirmation_number',
-        route: 'billeterie',
-        permissions: ['RH_MANAGE_MISSION_BILLETERIE'],
+        id: 'missions-expenses',
+        labelKey: 'NAV.MISSIONS_EXPENSES',
+        icon: 'receipt_long',
+        route: 'missions/frais',
+        permissions: [...MISSIONS_EXPENSES_PAGE],
       },
     ],
   },

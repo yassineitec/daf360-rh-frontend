@@ -3,7 +3,7 @@
  * i18n key (GUIDE.CENTER.* for the help center's own texts, HOME.GUIDE.* reused for the
  * documentation so a page's guide and its documentation never say two things).
  *
- * Filled in for the RH home page, the profiles directory, the profile file, the recruitment pipeline, the candidates board, the new-candidate form, the candidate file, IT provisioning, onboarding, offboarding, moves to CDI, missions, ticketing, leave, requests and administration; a new page adds its FAQ,
+ * Filled in for the RH home page, the profiles directory, the profile file, the recruitment pipeline, the candidates board, the new-candidate form, the candidate file, IT provisioning, onboarding, offboarding, moves to CDI, missions, mission expenses, leave, requests and administration; a new page adds its FAQ,
  * documentation and videos here, keyed by its `GUIDE_PAGES.guideKey`.
  */
 
@@ -515,17 +515,17 @@ export const HELP_CONTENT: Record<string, HelpPageContent> = {
     ],
     videos: [],
   },
-  // /rh/missions — the manager's missions still being validated.
+  // /rh/missions — « Gestion des missions » (v3).
   'missions': {
     faq: [
       { id: 'missions-create', questionKey: 'GUIDE.CENTER.FAQ.MISSIONS_LIST.CREATE.Q', answerKey: 'GUIDE.CENTER.FAQ.MISSIONS_LIST.CREATE.A' },
       { id: 'missions-submit-disabled', questionKey: 'GUIDE.CENTER.FAQ.MISSIONS_LIST.SUBMIT_DISABLED.Q', answerKey: 'GUIDE.CENTER.FAQ.MISSIONS_LIST.SUBMIT_DISABLED.A' },
-      { id: 'missions-costs', questionKey: 'GUIDE.CENTER.FAQ.MISSIONS_LIST.COSTS.Q', answerKey: 'GUIDE.CENTER.FAQ.MISSIONS_LIST.COSTS.A' },
-      { id: 'missions-steps', questionKey: 'GUIDE.CENTER.FAQ.MISSIONS_LIST.STEPS.Q', answerKey: 'GUIDE.CENTER.FAQ.MISSIONS_LIST.STEPS.A' },
-      { id: 'missions-cancel', questionKey: 'GUIDE.CENTER.FAQ.MISSIONS_LIST.CANCEL.Q', answerKey: 'GUIDE.CENTER.FAQ.MISSIONS_LIST.CANCEL.A' },
-      { id: 'missions-late', questionKey: 'GUIDE.CENTER.FAQ.MISSIONS_LIST.LATE.Q', answerKey: 'GUIDE.CENTER.FAQ.MISSIONS_LIST.LATE.A' },
-      { id: 'missions-team', questionKey: 'GUIDE.CENTER.FAQ.MISSIONS_LIST.TEAM.Q', answerKey: 'GUIDE.CENTER.FAQ.MISSIONS_LIST.TEAM.A' },
-      { id: 'missions-change', questionKey: 'GUIDE.CENTER.FAQ.MISSIONS_LIST.CHANGE.Q', answerKey: 'GUIDE.CENTER.FAQ.MISSIONS_LIST.CHANGE.A' },
+      { id: 'missions-validate', questionKey: 'GUIDE.CENTER.FAQ.MISSIONS_LIST.VALIDATE.Q', answerKey: 'GUIDE.CENTER.FAQ.MISSIONS_LIST.VALIDATE.A' },
+      { id: 'missions-refuse', questionKey: 'GUIDE.CENTER.FAQ.MISSIONS_LIST.REFUSE.Q', answerKey: 'GUIDE.CENTER.FAQ.MISSIONS_LIST.REFUSE.A' },
+      { id: 'missions-postpone', questionKey: 'GUIDE.CENTER.FAQ.MISSIONS_LIST.POSTPONE.Q', answerKey: 'GUIDE.CENTER.FAQ.MISSIONS_LIST.POSTPONE.A' },
+      { id: 'missions-edit', questionKey: 'GUIDE.CENTER.FAQ.MISSIONS_LIST.EDIT.Q', answerKey: 'GUIDE.CENTER.FAQ.MISSIONS_LIST.EDIT.A' },
+      { id: 'missions-calendar', questionKey: 'GUIDE.CENTER.FAQ.MISSIONS_LIST.CALENDAR.Q', answerKey: 'GUIDE.CENTER.FAQ.MISSIONS_LIST.CALENDAR.A' },
+      { id: 'missions-scope', questionKey: 'GUIDE.CENTER.FAQ.MISSIONS_LIST.SCOPE.Q', answerKey: 'GUIDE.CENTER.FAQ.MISSIONS_LIST.SCOPE.A' },
       { id: 'missions-detail', questionKey: 'GUIDE.CENTER.FAQ.MISSIONS_LIST.DETAIL.Q', answerKey: 'GUIDE.CENTER.FAQ.MISSIONS_LIST.DETAIL.A' },
     ],
     docs: [
@@ -533,6 +533,7 @@ export const HELP_CONTENT: Record<string, HelpPageContent> = {
       { titleKey: 'MISSIONS_GUIDE.LIST.KPIS.TITLE', textKey: 'MISSIONS_GUIDE.LIST.KPIS.TEXT' },
       { titleKey: 'MISSIONS_GUIDE.LIST.TOOLBAR.TITLE', textKey: 'MISSIONS_GUIDE.LIST.TOOLBAR.TEXT' },
       { titleKey: 'MISSIONS_GUIDE.LIST.ITEMS.TITLE', textKey: 'MISSIONS_GUIDE.LIST.ITEMS.TEXT' },
+      { titleKey: 'MISSIONS_GUIDE.LIST.CALENDAR.TITLE', textKey: 'MISSIONS_GUIDE.LIST.CALENDAR.TEXT' },
     ],
     videos: [],
   },
@@ -540,7 +541,8 @@ export const HELP_CONTENT: Record<string, HelpPageContent> = {
   'missions-history': {
     faq: [
       { id: 'missions-history-what', questionKey: 'GUIDE.CENTER.FAQ.MISSIONS_HISTORY.WHAT.Q', answerKey: 'GUIDE.CENTER.FAQ.MISSIONS_HISTORY.WHAT.A' },
-      { id: 'missions-history-refused', questionKey: 'GUIDE.CENTER.FAQ.MISSIONS_HISTORY.REFUSED.Q', answerKey: 'GUIDE.CENTER.FAQ.MISSIONS_HISTORY.REFUSED.A' },
+      { id: 'missions-history-trail', questionKey: 'GUIDE.CENTER.FAQ.MISSIONS_HISTORY.TRAIL.Q', answerKey: 'GUIDE.CENTER.FAQ.MISSIONS_HISTORY.TRAIL.A' },
+      { id: 'missions-history-legacy', questionKey: 'GUIDE.CENTER.FAQ.MISSIONS_HISTORY.LEGACY.Q', answerKey: 'GUIDE.CENTER.FAQ.MISSIONS_HISTORY.LEGACY.A' },
     ],
     docs: [
       { titleKey: 'MISSIONS_GUIDE.HISTORY.KPIS.TITLE', textKey: 'MISSIONS_GUIDE.HISTORY.KPIS.TEXT' },
@@ -549,25 +551,22 @@ export const HELP_CONTENT: Record<string, HelpPageContent> = {
     ],
     videos: [],
   },
-  // /rh/billeterie — HR's mission desk.
-  billeterie: {
+  // /rh/missions/frais — « Frais des missions » (replaces /rh/billeterie).
+  'missions-expenses': {
     faq: [
-      { id: 'billeterie-price', questionKey: 'GUIDE.CENTER.FAQ.BILLETERIE.PRICE.Q', answerKey: 'GUIDE.CENTER.FAQ.BILLETERIE.PRICE.A' },
-      { id: 'billeterie-allowance', questionKey: 'GUIDE.CENTER.FAQ.BILLETERIE.ALLOWANCE.Q', answerKey: 'GUIDE.CENTER.FAQ.BILLETERIE.ALLOWANCE.A' },
-      { id: 'billeterie-total', questionKey: 'GUIDE.CENTER.FAQ.BILLETERIE.TOTAL.Q', answerKey: 'GUIDE.CENTER.FAQ.BILLETERIE.TOTAL.A' },
-      { id: 'billeterie-validate', questionKey: 'GUIDE.CENTER.FAQ.BILLETERIE.VALIDATE.Q', answerKey: 'GUIDE.CENTER.FAQ.BILLETERIE.VALIDATE.A' },
-      { id: 'billeterie-reject', questionKey: 'GUIDE.CENTER.FAQ.BILLETERIE.REJECT.Q', answerKey: 'GUIDE.CENTER.FAQ.BILLETERIE.REJECT.A' },
-      { id: 'billeterie-requests', questionKey: 'GUIDE.CENTER.FAQ.BILLETERIE.REQUESTS.Q', answerKey: 'GUIDE.CENTER.FAQ.BILLETERIE.REQUESTS.A' },
-      { id: 'billeterie-late', questionKey: 'GUIDE.CENTER.FAQ.BILLETERIE.LATE.Q', answerKey: 'GUIDE.CENTER.FAQ.BILLETERIE.LATE.A' },
+      { id: 'missions-expenses-enter', questionKey: 'GUIDE.CENTER.FAQ.MISSIONS_EXPENSES.ENTER.Q', answerKey: 'GUIDE.CENTER.FAQ.MISSIONS_EXPENSES.ENTER.A' },
+      { id: 'missions-expenses-currency', questionKey: 'GUIDE.CENTER.FAQ.MISSIONS_EXPENSES.CURRENCY.Q', answerKey: 'GUIDE.CENTER.FAQ.MISSIONS_EXPENSES.CURRENCY.A' },
+      { id: 'missions-expenses-receipt', questionKey: 'GUIDE.CENTER.FAQ.MISSIONS_EXPENSES.RECEIPT.Q', answerKey: 'GUIDE.CENTER.FAQ.MISSIONS_EXPENSES.RECEIPT.A' },
+      { id: 'missions-expenses-submit', questionKey: 'GUIDE.CENTER.FAQ.MISSIONS_EXPENSES.SUBMIT.Q', answerKey: 'GUIDE.CENTER.FAQ.MISSIONS_EXPENSES.SUBMIT.A' },
+      { id: 'missions-expenses-locked', questionKey: 'GUIDE.CENTER.FAQ.MISSIONS_EXPENSES.LOCKED.Q', answerKey: 'GUIDE.CENTER.FAQ.MISSIONS_EXPENSES.LOCKED.A' },
+      { id: 'missions-expenses-refused', questionKey: 'GUIDE.CENTER.FAQ.MISSIONS_EXPENSES.REFUSED.Q', answerKey: 'GUIDE.CENTER.FAQ.MISSIONS_EXPENSES.REFUSED.A' },
+      { id: 'missions-expenses-reopen', questionKey: 'GUIDE.CENTER.FAQ.MISSIONS_EXPENSES.REOPEN.Q', answerKey: 'GUIDE.CENTER.FAQ.MISSIONS_EXPENSES.REOPEN.A' },
     ],
     docs: [
-      { titleKey: 'BILLETERIE_GUIDE.KPIS.TITLE', textKey: 'BILLETERIE_GUIDE.KPIS.TEXT' },
-      { titleKey: 'BILLETERIE_GUIDE.TABS.TITLE', textKey: 'BILLETERIE_GUIDE.TABS.TEXT' },
-      { titleKey: 'BILLETERIE_GUIDE.TOOLBAR.TITLE', textKey: 'BILLETERIE_GUIDE.TOOLBAR.TEXT' },
-      { titleKey: 'BILLETERIE_GUIDE.ITEMS.TITLE', textKey: 'BILLETERIE_GUIDE.ITEMS.TEXT' },
-      { titleKey: 'BILLETERIE_GUIDE.PRICE.TITLE', textKey: 'BILLETERIE_GUIDE.PRICE.TEXT' },
-      { titleKey: 'BILLETERIE_GUIDE.DECIDE.TITLE', textKey: 'BILLETERIE_GUIDE.DECIDE.TEXT' },
-      { titleKey: 'BILLETERIE_GUIDE.REQUESTS.TITLE', textKey: 'BILLETERIE_GUIDE.REQUESTS.TEXT' },
+      { titleKey: 'MISSIONS_GUIDE.EXPENSES.KPIS.TITLE', textKey: 'MISSIONS_GUIDE.EXPENSES.KPIS.TEXT' },
+      { titleKey: 'MISSIONS_GUIDE.EXPENSES.TOOLBAR.TITLE', textKey: 'MISSIONS_GUIDE.EXPENSES.TOOLBAR.TEXT' },
+      { titleKey: 'MISSIONS_GUIDE.EXPENSES.ITEMS.TITLE', textKey: 'MISSIONS_GUIDE.EXPENSES.ITEMS.TEXT' },
+      { titleKey: 'MISSIONS_GUIDE.EXPENSES.SUBMIT.TITLE', textKey: 'MISSIONS_GUIDE.EXPENSES.SUBMIT.TEXT' },
     ],
     videos: [],
   },

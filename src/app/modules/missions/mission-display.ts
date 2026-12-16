@@ -1,99 +1,138 @@
 import { BadgeVariant } from '@khalilrebhiitec/daf360';
 import { TranslateService } from '@ngx-translate/core';
 
-import { Mission, MissionExpense, MissionStatus } from './mission.model';
+import {
+  Mission, MissionExpenseCategory, MissionExpenseLine, MissionExpenseStatus, MissionHistoryEntry,
+  MissionStatus,
+} from './mission.model';
 
 /**
- * Display helpers shared by the Missions page, the Billeterie page, and the finance
- * remote's own queue — so none of them can disagree on a badge colour or on what a
- * mission's total actually costs.
+ * Display helpers shared by the three RH mission screens — so none of them can disagree on
+ * a badge colour, a label key or what a mission's destination reads like. Some formatters
+ * (dates, amounts, error message) are also reused by the CDI conversion screens.
  *
- * Labels are NOT here: they are i18n keys resolved by the templates (`MISSIONS.STATUS.*`),
- * unlike `shared/status-badge.utils`, whose French labels are hard-coded.
+ * Labels are NOT here: they are i18n keys resolved by the templates (`MISSIONS.STATUS.*`,
+ * `MISSIONS.EXPENSE_STATUS.*`, …).
  */
 
-const STATUS_VARIANTS: Record<MissionStatus, BadgeVariant> = {
+// ── Statuts ───────────────────────────────────────────────────────────────────
+
+/**
+ * v3 statuses, plus the v1/v2 codes still found in `mission_status_history` for old
+ * missions — labelled « (ancien circuit) », never shown raw.
+ */
+const STATUS_VARIANTS: Record<string, BadgeVariant> = {
   PENDING_VALIDATION: 'warning',
-  PENDING_HR:       'warning',
-  PENDING_FINANCE:  'info',
-  APPROVED:         'success',
-  REJECTED_HR:      'danger',
-  REJECTED_FINANCE: 'danger',
-  CANCELLED:        'neutral',
+  VALIDATED:          'success',
+  REFUSED:            'danger',
+  COMPLETED:          'neutral',
+  // Legacy (v1/v2) — history only.
+  PENDING_HR:         'warning',
+  PENDING_FINANCE:    'info',
+  APPROVED:           'success',
+  REJECTED_HR:        'danger',
+  REJECTED_FINANCE:   'danger',
+  CANCELLED:          'neutral',
 };
 
+/** The v1/v2 mission statuses (history of old missions). */
+export const LEGACY_MISSION_STATUSES = [
+  'PENDING_HR', 'PENDING_FINANCE', 'APPROVED', 'REJECTED_HR', 'REJECTED_FINANCE', 'CANCELLED',
+] as const;
+
 export function statusVariant(status: string): BadgeVariant {
-  return STATUS_VARIANTS[status as MissionStatus] ?? 'neutral';
+  return STATUS_VARIANTS[status] ?? 'neutral';
 }
 
-/** i18n key of a status label. */
+/** i18n key of a mission status label (legacy codes included, under `MISSIONS.STATUS`). */
 export function statusKey(status: string): string {
   return `MISSIONS.STATUS.${status}`;
 }
 
-/** Nothing more can happen to the mission. */
-export function isTerminal(status: MissionStatus): boolean {
-  return status === 'REJECTED_HR' || status === 'REJECTED_FINANCE' || status === 'CANCELLED';
+const EXPENSE_VARIANTS: Record<MissionExpenseStatus, BadgeVariant> = {
+  DRAFT:             'neutral',
+  PENDING_FINANCE:   'warning',
+  FINANCE_VALIDATED: 'success',
+};
+
+export function expenseStatusVariant(status: MissionExpenseStatus | null | undefined): BadgeVariant {
+  return status ? EXPENSE_VARIANTS[status] ?? 'neutral' : 'neutral';
+}
+
+/** i18n key of an expense status — `null` = « Non saisis ». */
+export function expenseStatusKey(status: MissionExpenseStatus | string | null | undefined): string {
+  return `MISSIONS.EXPENSE_STATUS.${status || 'NONE'}`;
+}
+
+export function categoryKey(category: MissionExpenseCategory | string): string {
+  return `MISSIONS.CATEGORY.${category}`;
+}
+
+export function scopeKey(scope: string): string {
+  return `MISSIONS.SCOPE.${scope}`;
+}
+
+/** i18n key of a `MissionChange.field` (« Ville de destination », « Date de départ »…). */
+export function changeFieldKey(field: string): string {
+  return `MISSIONS.ACTIVITY.FIELDS.${field}`;
 }
 
 /**
- * Page « Missions » vs « Historique » (V154): a mission is still OPEN while it is a request,
- * being priced, awaiting finance, or approved and not over yet (« Mission en cours »).
+ * `daf-entity-card`'s status slot has only three looks: grey `inactive`, warning
+ * `pending`, green `active`. The four statuses collapse onto them; the precision stays in
+ * the label.
  */
-export function isOpenMission(m: Pick<Mission, 'status' | 'endDate'>, today = todayIso()): boolean {
-  if (m.status === 'APPROVED') return m.endDate >= today;
-  return !isTerminal(m.status);
+export function cardStatus(status: MissionStatus): 'active' | 'inactive' | 'pending' {
+  if (status === 'VALIDATED') return 'active';
+  if (status === 'PENDING_VALIDATION') return 'pending';
+  return 'inactive';
 }
+
+/** The card has no danger variant: a refused mission turns its avatar tile red instead. */
+export function cardBadgeBg(mission: Pick<Mission, 'status'>): string | undefined {
+  return mission.status === 'REFUSED' ? 'bg-danger' : undefined;
+}
+
+/**
+ * The event a history row stands for — the key under `MISSIONS.ACTIVITY.EVENTS`.
+ *
+ * - MISSION rows: `CREATED` (no previous status), `POSTPONED` (back to PENDING_VALIDATION
+ *   from a status), otherwise the reached status (`VALIDATED`, `REFUSED`, `COMPLETED`).
+ * - EXPENSES rows: `EXP_RETURNED` (finance refusal or postponement: PENDING_FINANCE → DRAFT),
+ *   `EXP_REOPENED` (FINANCE_VALIDATED → DRAFT), otherwise `EXP_<reached status>`.
+ * - Legacy v1/v2 rows keep their own code (`PENDING_HR`, `APPROVED`…), labelled
+ *   « (ancien circuit) ».
+ */
+export function historyEventType(e: Pick<MissionHistoryEntry, 'kind' | 'fromStatus' | 'toStatus'>): string {
+  if (e.kind === 'EXPENSES') {
+    if (e.fromStatus === 'PENDING_FINANCE' && e.toStatus === 'DRAFT') return 'EXP_RETURNED';
+    if (e.fromStatus === 'FINANCE_VALIDATED' && e.toStatus === 'DRAFT') return 'EXP_REOPENED';
+    return `EXP_${e.toStatus}`;
+  }
+  if (!e.fromStatus) return 'CREATED';
+  if (e.toStatus === 'PENDING_VALIDATION') return 'POSTPONED';
+  return e.toStatus;
+}
+
+// ── Mission ───────────────────────────────────────────────────────────────────
 
 /** Local calendar day as `yyyy-mm-dd` — compared to the missions' ISO dates as strings. */
 export function todayIso(): string {
-  const d = new Date();
+  return toIsoDay(new Date());
+}
+
+export function toIsoDay(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-/** Still moving through the workflow — the complement of {@link isTerminal}. */
-export function isActive(status: MissionStatus): boolean {
-  return !isTerminal(status);
+/** Validated and still to come. */
+export function isUpcoming(mission: Pick<Mission, 'status' | 'startDate'>, today = todayIso()): boolean {
+  return mission.status === 'VALIDATED' && mission.startDate > today;
 }
 
-/**
- * `daf-entity-card`'s status slot has only three looks (UI-PLAYBOOK §6): grey
- * `inactive`, warning `pending`, green for anything else. Six mission statuses collapse
- * onto them and the precision stays in the label.
- */
-export function cardStatus(status: MissionStatus): 'active' | 'inactive' | 'pending' {
-  if (status === 'APPROVED') return 'active';
-  if (isTerminal(status)) return 'inactive';
-  return 'pending';
-}
-
-/**
- * The card has no danger variant, so — exactly like `/rh/it-provisioning` — a mission
- * needing attention turns its avatar tile red instead. Two cases qualify: a refusal the
- * manager has to act on, and an employee ask waiting on RH.
- */
-export function cardBadgeBg(mission: Mission): string | undefined {
-  const refused = mission.status === 'REJECTED_HR' || mission.status === 'REJECTED_FINANCE';
-  if (refused || mission.pendingChangeRequest) return 'bg-danger';
-  return undefined;
-}
-
-/** Approved and still to come — what the employee is packing for. */
-export function isUpcoming(mission: Mission, today = new Date()): boolean {
-  if (mission.status !== 'APPROVED') return false;
-  const start = parseIsoDate(mission.startDate)?.getTime();
-  return start !== undefined && start > startOfDay(today).getTime();
-}
-
-/**
- * A mission whose start date has passed while it is still waiting on a desk. The
- * equivalent of it-provisioning's overdue flag, and the only urgency signal the queues
- * carry.
- */
-export function isLate(mission: Mission, today = new Date()): boolean {
-  if (mission.status !== 'PENDING_HR' && mission.status !== 'PENDING_FINANCE') return false;
-  const start = parseIsoDate(mission.startDate)?.getTime();
-  return start !== undefined && start < startOfDay(today).getTime();
+/** Still waiting for the RH decision although the departure date has passed. */
+export function isLate(mission: Pick<Mission, 'status' | 'startDate'>, today = todayIso()): boolean {
+  return mission.status === 'PENDING_VALIDATION' && mission.startDate < today;
 }
 
 /** Whole days between today and the departure. Negative once it has started. */
@@ -103,43 +142,35 @@ export function daysUntil(startIso: string, today = new Date()): number {
   return Math.round((start.getTime() - startOfDay(today).getTime()) / 86_400_000);
 }
 
-/**
- * The destination on one line — "Tunis, Tunisie" or just "Tunis" for a national mission
- * where the country adds nothing.
- */
-export function destination(mission: Mission): string {
-  return mission.countryLabel ? `${mission.city}, ${mission.countryLabel}` : mission.city;
+/** « Ville, Pays » — the server's label, else rebuilt from the fields. */
+export function destination(m: Pick<Mission, 'destinationLabel' | 'city' | 'countryLabel'>): string {
+  if (m.destinationLabel) return m.destinationLabel;
+  return m.countryLabel ? `${m.city}, ${m.countryLabel}` : m.city;
 }
 
-/**
- * The figure the RH form shows live, BEFORE the server answers. It sums exactly what
- * `MissionExpense#recomputeTotal` sums — the advance excluded, since it is a share of the
- * total paid up front and not an extra cost. Keep the two in step.
- */
-export function estimatedTotal(expense: Partial<MissionExpense> | null | undefined): number {
-  if (!expense) return 0;
-  return [
-    expense.missionAllowance, expense.lodgingCost, expense.ticketCost,
-    expense.visaFees, expense.insuranceFees, expense.otherFees,
-  ].reduce<number>((sum, v) => sum + (v ?? 0), 0);
+/** Expenses may be written: mission validated / completed, and not waiting for finance (locked). */
+export function expensesEditable(m: Pick<Mission, 'status' | 'expenseStatus'>): boolean {
+  return (m.status === 'VALIDATED' || m.status === 'COMPLETED') && m.expenseStatus !== 'PENDING_FINANCE';
+}
+
+/** Live total of the editor — the server's `expenseTotal` is the same sum. */
+export function sumLines(lines: Pick<MissionExpenseLine, 'amount'>[]): number {
+  return lines.reduce((sum, l) => sum + (Number.isFinite(l.amount) ? l.amount : 0), 0);
 }
 
 /** Inclusive day count, from the dates alone — used before the server sends `durationDays`. */
 export function durationDays(startIso: string, endIso: string): number {
-  const start = new Date(startIso);
-  const end = new Date(endIso);
-  if (isNaN(start.getTime()) || isNaN(end.getTime())) return 0;
+  const start = parseIsoDate(startIso);
+  const end = parseIsoDate(endIso);
+  if (!start || !end) return 0;
   return Math.round((end.getTime() - start.getTime()) / 86_400_000) + 1;
 }
 
+// ── Formatage ─────────────────────────────────────────────────────────────────
+
 /**
- * The BCP-47 tag for the active UI language. Same mapping the offboarding, candidate and
- * profile sections use, so a date reads the same way on every RH screen.
- *
- * It matters: every formatter below took `locale = 'fr-FR'` and no caller ever passed
- * anything, so an English UI printed "14 sept. 2026" under an English label. Arabic falls
- * back to French formatting deliberately — `ar-*` would switch to Arabic-Indic digits,
- * which nothing else in the app does.
+ * The BCP-47 tag for the active UI language. Arabic falls back to French formatting
+ * deliberately — `ar-*` would switch to Arabic-Indic digits, which nothing else does.
  */
 export function localeOf(lang: string | null | undefined): string {
   return lang === 'en' ? 'en-GB' : 'fr-FR';
@@ -147,13 +178,12 @@ export function localeOf(lang: string | null | undefined): string {
 
 export function localeDate(iso: string | null, locale = 'fr-FR'): string {
   if (!iso) return '—';
-  const d = new Date(iso);
+  const d = /^\d{4}-\d{2}-\d{2}$/.test(iso) ? parseIsoDate(iso) ?? new Date(iso) : new Date(iso);
   return isNaN(d.getTime())
     ? iso
     : d.toLocaleDateString(locale, { day: '2-digit', month: 'short', year: 'numeric' });
 }
 
-/** Date + hour, for the travel times — the only values in the process that carry an hour. */
 export function localeDateTime(iso: string | null, locale = 'fr-FR'): string {
   if (!iso) return '—';
   const d = new Date(iso);
@@ -178,12 +208,14 @@ export function formatAmount(
 
 /**
  * The backend's own message when it sent one — it carries the useful detail (which dates
- * clash, which field is missing) that a generic string would throw away. Shared by both RH
- * mission screens so the two report a failure the same way.
+ * clash, why a transition is refused). Status-specific fallbacks otherwise.
  */
 export function errorMessage(err: unknown, translate: TranslateService): string {
-  const body = (err as { error?: { message?: string } } | null)?.error;
-  return body?.message || translate.instant('MISSIONS.COMMON.ERROR');
+  const e = err as { status?: number; error?: { message?: string } } | null;
+  if (e?.error?.message) return e.error.message;
+  if (e?.status === 404) return translate.instant('MISSIONS.COMMON.ERROR_404');
+  if (e?.status === 403) return translate.instant('MISSIONS.COMMON.ERROR_403');
+  return translate.instant('MISSIONS.COMMON.ERROR');
 }
 
 export function initialsOf(fullName: string | null): string {
@@ -208,13 +240,10 @@ function startOfDay(d: Date): Date {
   return new Date(d.getFullYear(), d.getMonth(), d.getDate());
 }
 
-// ── List filters (missions + missions/historique) ──────────────────────────────
+// ── Filtres de liste ──────────────────────────────────────────────────────────
 
-/**
- * True when the mission's period overlaps the picked range — one picked day is a one-day
- * range, no range means no filter.
- */
-export function matchesPeriod(mission: Mission, range: Date[] | null): boolean {
+/** True when the mission's period overlaps the picked range; no range = no filter. */
+export function matchesPeriod(mission: Pick<Mission, 'startDate' | 'endDate'>, range: Date[] | null): boolean {
   if (!range?.length) return true;
   const from = startOfDay(range[0]);
   const to = startOfDay(range[1] ?? range[0]);
@@ -225,12 +254,12 @@ export function matchesPeriod(mission: Mission, range: Date[] | null): boolean {
 }
 
 /** One option per distinct value found in the list, sorted by label. */
-function distinctOptions(
-  missions: Mission[],
-  pick: (m: Mission) => { value: string; label: string } | null,
+function distinctOptions<T>(
+  items: T[],
+  pick: (m: T) => { value: string; label: string } | null,
 ): { value: string; label: string }[] {
   const byValue = new Map<string, string>();
-  for (const m of missions) {
+  for (const m of items) {
     const opt = pick(m);
     if (opt && !byValue.has(opt.value)) byValue.set(opt.value, opt.label);
   }
@@ -238,14 +267,14 @@ function distinctOptions(
     .sort((a, b) => a.label.localeCompare(b.label));
 }
 
-/** The employees present in the list — the filter only offers choices that match. */
-export function employeeOptions(missions: Mission[]): { value: string; label: string }[] {
-  return distinctOptions(missions, m =>
-    ({ value: String(m.employeeUserId), label: m.employeeName || `#${m.employeeUserId}` }));
-}
-
-/** The destination countries present in the list (international missions carry one). */
-export function countryOptions(missions: Mission[]): { value: string; label: string }[] {
-  return distinctOptions(missions, m =>
-    m.countryLabel ? { value: m.countryLabel, label: m.countryLabel } : null);
+/** The employees present in the list (plus, optionally, the eligible ones). */
+export function employeeOptions(
+  missions: Pick<Mission, 'employeeUserId' | 'employeeName'>[],
+  extra: { id: number; fullName: string }[] = [],
+): { value: string; label: string }[] {
+  const all = [
+    ...missions.map(m => ({ id: m.employeeUserId, name: m.employeeName || `#${m.employeeUserId}` })),
+    ...extra.map(e => ({ id: e.id, name: e.fullName })),
+  ];
+  return distinctOptions(all, e => ({ value: String(e.id), label: e.name }));
 }

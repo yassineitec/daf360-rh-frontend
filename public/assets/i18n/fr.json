@@ -881,84 +881,6 @@
             "A": "Dans le détail de la demande : « Ouvrir l'évaluation ». Le fichier est aussi classé dans le dossier du collaborateur. Les demandes plus anciennes peuvent ne pas en avoir."
           }
         },
-        "MISSIONS_LIST": {
-          "CREATE": {
-            "Q": "Comment planifier une mission ?",
-            "A": "« Nouvelle mission », puis choisissez le collaborateur, l'objet, les dates de début et de fin, le type (nationale ou internationale), la ville (et le pays pour une mission internationale), le responsable et les détails. Cliquez sur « Soumettre à RH »."
-          },
-          "SUBMIT_DISABLED": {
-            "Q": "Pourquoi « Soumettre à RH » est-il grisé ?",
-            "A": "Un champ obligatoire manque : collaborateur, objet, dates (la fin ne peut pas être avant le début), type et ville, le pays pour une mission internationale, et un responsable (un collaborateur, ou sinon un responsable externe)."
-          },
-          "COSTS": {
-            "Q": "Qui renseigne les frais de mission (billet d'avion, hôtel, indemnité) ?",
-            "A": "Les RH, dans la Billeterie. Le formulaire du manager ne contient pas de frais : tant que les RH ne les ont pas saisis, la mission affiche « Frais à renseigner »."
-          },
-          "STEPS": {
-            "Q": "Quelles sont les étapes de validation d'une mission ?",
-            "A": "1. « En attente RH » : les RH chiffrent la mission puis la valident ou la refusent. 2. « En attente finance » : la finance la valide ou la refuse. 3. « Validée ». À chaque étape, un refus clôt la mission."
-          },
-          "CANCEL": {
-            "Q": "Comment annuler une mission ?",
-            "A": "Tant qu'elle est « En attente RH », cliquez sur l'icône rouge « Annuler la mission » et confirmez. L'annulation est définitive. Après validation par les RH, c'est le collaborateur qui demande l'annulation."
-          },
-          "LATE": {
-            "Q": "Que veut dire « En retard » sur une mission ?",
-            "A": "La date de départ est passée alors que la mission attend encore la validation des RH ou de la finance. La carte affiche le nombre de jours de retard."
-          },
-          "TEAM": {
-            "Q": "Pourquoi je ne trouve pas un collaborateur dans le formulaire de mission ?",
-            "A": "La liste ne propose que les membres de votre équipe : on ne planifie des missions que pour ses propres collaborateurs."
-          },
-          "CHANGE": {
-            "Q": "Le collaborateur veut changer les dates ou annuler sa mission : comment faire ?",
-            "A": "Il en fait la demande depuis son espace personnel DAF360. La mission affiche alors « Demande en attente », et les RH l'acceptent ou la refusent dans la Billeterie."
-          },
-          "DETAIL": {
-            "Q": "Où voir les frais et l'historique d'une mission ?",
-            "A": "« Voir le détail » : la mission (période, destination, responsable), les frais renseignés par les RH avec le coût total estimé, une éventuelle demande du collaborateur et l'historique des décisions."
-          }
-        },
-        "MISSIONS_HISTORY": {
-          "WHAT": {
-            "Q": "Que contient l'historique des missions ?",
-            "A": "Les missions clôturées : « Validée », « Refusée par RH », « Refusée par finance » et « Annulée ». Les missions encore en validation sont dans « Missions en cours »."
-          },
-          "REFUSED": {
-            "Q": "Pourquoi une mission a-t-elle été refusée ?",
-            "A": "Ouvrez-la : la section « Historique » du détail montre qui l'a refusée, quand, et le motif saisi."
-          }
-        },
-        "BILLETERIE": {
-          "PRICE": {
-            "Q": "Comment renseigner les frais d'une mission ?",
-            "A": "Billeterie, onglet « À traiter » : « Renseigner les frais » sur la mission. Choisissez la devise, puis remplissez l'indemnité et le montant, le logement, le transport, les frais annexes et l'avance. « Enregistrer les frais » ; vous pouvez y revenir avant de valider."
-          },
-          "ALLOWANCE": {
-            "Q": "Comment est calculée l'indemnité de mission ?",
-            "A": "Saisissez l'indemnité par jour : le bouton « Appliquer » propose le montant indemnité × nombre de jours de la mission. Il n'est jamais appliqué automatiquement ; vous pouvez saisir un autre montant."
-          },
-          "TOTAL": {
-            "Q": "Que comprend le « Coût total estimé » d'une mission ?",
-            "A": "L'indemnité, le logement, le billet, le visa, l'assurance et les autres frais. L'avance versée au collaborateur n'est pas ajoutée au total."
-          },
-          "VALIDATE": {
-            "Q": "Pourquoi je ne peux pas valider une mission dans la Billeterie ?",
-            "A": "La validation n'est possible qu'une fois les frais renseignés : enregistrez d'abord les frais. Ensuite, « Valider et transmettre à la finance » envoie la mission à la finance, qui prend la décision finale."
-          },
-          "REJECT": {
-            "Q": "Comment refuser une mission ?",
-            "A": "« Refuser la mission », puis saisissez le « Motif du refus » (obligatoire) et confirmez. La mission passe à « Refusée par RH » ; c'est définitif."
-          },
-          "REQUESTS": {
-            "Q": "Comment traiter une demande de modification ou d'annulation de mission ?",
-            "A": "Onglet « Demandes » : « Accepter la demande » déplace ou annule la mission tout de suite (sans confirmation) ; « Refuser la demande » demande un motif. Vérifiez la période demandée et le motif avant d'accepter."
-          },
-          "LATE": {
-            "Q": "Que veut dire « Départs dépassés » ?",
-            "A": "Des missions dont la date de départ est passée attendent encore votre traitement. La carte affiche le nombre de jours de retard : traitez-les en priorité."
-          }
-        },
         "ADMIN": {
           "ACCESS": {
             "Q": "Qui peut ouvrir l'Administration ?",
@@ -1467,6 +1389,88 @@
           "WHAT": {
             "Q": "Qu'est-ce que la « Boîte de réception RH » (/rh/requests/inbox) ?",
             "A": "Une ancienne file des demandes RH, en tableau simple, sans lien dans le menu. Elle permet d'approuver, ou de refuser avec un motif. La page « Boîte de réception » du menu montre les mêmes demandes avec la recherche, les filtres et l'urgence."
+          }
+        },
+        "MISSIONS_LIST": {
+          "CREATE": {
+            "Q": "Comment créer une mission ?",
+            "A": "« Nouvelle mission » en haut à droite (droit « Ajouter une mission »). Renseignez le collaborateur, le type, la destination, les dates, l’objet et un commentaire. La mission est créée en attente de validation RH."
+          },
+          "SUBMIT_DISABLED": {
+            "Q": "Pourquoi le bouton « Créer la mission » est-il grisé ?",
+            "A": "Un champ obligatoire manque : collaborateur, type, pays de destination (mission internationale), ville, dates (retour après départ) ou objet."
+          },
+          "VALIDATE": {
+            "Q": "Comment valider une mission ?",
+            "A": "Icône « Valider » sur la carte ou la ligne, puis « Oui » dans la confirmation. La mission passe « Validée » et le collaborateur reçoit une notification. Il faut le droit « Valider une mission »."
+          },
+          "REFUSE": {
+            "Q": "Comment refuser une mission ?",
+            "A": "Icône « Refuser », saisissez le motif (obligatoire) puis confirmez. La mission passe « Refusée » et n’accepte plus de frais."
+          },
+          "POSTPONE": {
+            "Q": "Que fait « Reporter » ?",
+            "A": "Il change les dates avec un motif. La mission repasse en attente de validation RH, même si elle était validée. Des frais en attente de validation financière reviennent en brouillon."
+          },
+          "EDIT": {
+            "Q": "Que peut-on modifier sur une mission validée ?",
+            "A": "Tout sauf le collaborateur et les dates : pour les dates, utilisez « Reporter ». Chaque modification est tracée dans l’historique (ancienne et nouvelle valeur)."
+          },
+          "CALENDAR": {
+            "Q": "Comment voir les missions sur un calendrier ?",
+            "A": "Icône calendrier à droite de la barre de recherche. Naviguez mois par mois ; chaque barre est une mission, colorée selon son type. Les refusées sont barrées."
+          },
+          "SCOPE": {
+            "Q": "Quelles missions vois-je ?",
+            "A": "Avec « Consulter les missions du périmètre pays », toutes celles des pays de votre rôle ; sinon, celles que vous avez créées."
+          },
+          "DETAIL": {
+            "Q": "Où voir qui a fait quoi ?",
+            "A": "Cliquez sur une mission : le détail montre la décision RH, les frais et la chronologie complète (statuts et modifications champ par champ)."
+          }
+        },
+        "MISSIONS_HISTORY": {
+          "WHAT": {
+            "Q": "Que contient l’historique ?",
+            "A": "Toutes les missions de votre périmètre, quel que soit leur statut, avec leur créateur et leur décideur. Aucune action n’y est possible."
+          },
+          "TRAIL": {
+            "Q": "Comment voir les modifications d’une mission ?",
+            "A": "Ouvrez la mission : la chronologie liste chaque changement de statut et chaque champ modifié, avec l’ancienne et la nouvelle valeur, l’auteur et la date-heure."
+          },
+          "LEGACY": {
+            "Q": "Que signifie « (ancien circuit) » ?",
+            "A": "Ces étapes datent de l’ancien processus des missions (chiffrage puis approbation finance). Elles sont conservées dans l’historique des missions concernées."
+          }
+        },
+        "MISSIONS_EXPENSES": {
+          "ENTER": {
+            "Q": "Comment saisir les frais d’une mission ?",
+            "A": "« Saisir les frais » sur la ligne de la mission (validée ou terminée). Choisissez la devise, ajoutez une ligne par dépense, puis « Enregistrer en brouillon »."
+          },
+          "CURRENCY": {
+            "Q": "Puis-je changer de devise ?",
+            "A": "Oui tant que les frais sont modifiables, mais les montants déjà saisis ne sont pas convertis."
+          },
+          "RECEIPT": {
+            "Q": "Comment joindre un justificatif ?",
+            "A": "Enregistrez d’abord la dépense, puis « Joindre » sur sa ligne : PDF, JPG ou PNG, 10 Mo maximum. Cliquez sur le nom du fichier pour l’ouvrir."
+          },
+          "SUBMIT": {
+            "Q": "Comment envoyer les frais à la finance ?",
+            "A": "« Soumettre pour validation » (au moins une dépense). Les frais passent « En attente de validation financière »."
+          },
+          "LOCKED": {
+            "Q": "Pourquoi ne puis-je pas modifier les frais ?",
+            "A": "Ils attendent la décision de la finance. Ils redeviennent modifiables si la finance les refuse, ou après sa validation."
+          },
+          "REFUSED": {
+            "Q": "La finance a refusé les frais : que faire ?",
+            "A": "Ils sont revenus en brouillon ; le motif s’affiche dans l’éditeur. Corrigez puis soumettez de nouveau."
+          },
+          "REOPEN": {
+            "Q": "Peut-on modifier des frais déjà validés par la finance ?",
+            "A": "Oui, mais toute modification les remet en brouillon : il faut les soumettre de nouveau."
           }
         }
       }
@@ -4009,89 +4013,81 @@
   "MISSIONS_GUIDE": {
     "LIST": {
       "WELCOME": {
-        "TITLE": "Les missions de votre équipe",
-        "TEXT": "Ici, vous planifiez les missions de vos collaborateurs et suivez celles encore en cours de validation (« En attente RH » ou « En attente finance »). Les missions traitées passent dans « Historique des missions »."
+        "TITLE": "Gestion des missions",
+        "TEXT": "Les missions de votre périmètre en attente de validation RH ou validées. Selon vos droits, vous les créez, les validez, les refusez, les reportez ou les modifiez directement depuis la carte ou la ligne."
       },
       "NEW": {
         "TITLE": "Nouvelle mission",
-        "TEXT": "« Nouvelle mission », en haut à droite, ouvre le formulaire « Planifier une mission » : collaborateur, objet, dates, type, destination et responsable. Elle part ensuite chez les RH."
+        "TEXT": "« Nouvelle mission » ouvre le formulaire : collaborateur, type, pays et ville de destination, dates de départ et de retour, objet et commentaire. La mission est créée en attente de validation RH."
       },
       "KPIS": {
         "TITLE": "Les compteurs",
-        "TEXT": "« En attente RH », « En attente finance », « À venir » (missions validées qui n'ont pas encore commencé) et « En retard » (départ passé alors que la mission attend encore une validation)."
+        "TEXT": "« En attente de validation », « Validées », « À venir » (validées, départ futur) et « Départ dépassé » (toujours en attente alors que la date de départ est passée)."
       },
       "TOOLBAR": {
         "TITLE": "Recherche, filtres et affichage",
-        "TEXT": "Cherchez un collaborateur, un objet, une ville ou un pays. « Filtrer » permet de choisir un statut, un collaborateur, la portée (nationale ou internationale) et une période. Les icônes à droite basculent entre « Vue cartes » et « Vue liste »."
+        "TEXT": "Cherchez un collaborateur, un objet ou une destination. « Filtrer » choisit les statuts (par défaut : en attente et validées), un collaborateur, le type et une période. Les icônes à droite basculent entre cartes, liste et calendrier."
       },
       "ITEMS": {
-        "TITLE": "Les missions",
-        "TEXT": "Chaque mission montre le collaborateur, l'objet, la destination, la période et le coût estimé (ou « Frais à renseigner »). « Voir le détail » ouvre la mission ; tant qu'elle est « En attente RH », l'icône rouge permet de l'annuler."
+        "TITLE": "Valider, refuser, reporter",
+        "TEXT": "« Valider » demande une confirmation dans la carte, puis le collaborateur est notifié. « Refuser » et « Reporter » demandent un motif ; un report repasse la mission en attente de validation. « Modifier » corrige la mission ; une fois validée, ses dates ne changent que par « Reporter »."
+      },
+      "CALENDAR": {
+        "TITLE": "Le calendrier",
+        "TEXT": "La vue calendrier montre une barre par mission sur sa période, couleur selon le type (nationale / internationale). Les missions refusées apparaissent barrées ; filtrez les statuts pour les masquer. Un clic ouvre le détail."
       },
       "END": {
         "TITLE": "C'est terminé !",
-        "TEXT": "Vous pouvez relancer ce guide à tout moment depuis « Aide & guides », onglet « Missions ». Vous y trouverez aussi les questions fréquentes de cette page."
+        "TEXT": "Vous pouvez relancer ce guide à tout moment depuis « Aide & guides », onglet « Gestion des missions »."
       }
     },
     "HISTORY": {
       "WELCOME": {
         "TITLE": "Historique des missions",
-        "TEXT": "Les missions déjà traitées : validées, refusées par les RH ou par la finance, ou annulées. Cette page sert à consulter."
+        "TEXT": "Toutes les missions de votre périmètre, quel que soit leur statut, avec qui les a créées et qui les a décidées. Consultation seule."
       },
       "KPIS": {
         "TITLE": "Les compteurs",
-        "TEXT": "« Missions clôturées », « Validées », « Refusées » (par les RH ou la finance) et « Annulées »."
+        "TEXT": "Nombre total de missions, puis les validées, terminées et refusées."
       },
       "TOOLBAR": {
         "TITLE": "Recherche, filtres et affichage",
-        "TEXT": "Cherchez un collaborateur, un objet, une ville ou un pays. « Filtrer » permet de choisir un statut, un collaborateur, la portée (nationale ou internationale) et une période. Les icônes à droite basculent entre « Vue cartes » et « Vue liste ». Le filtre propose aussi le pays de destination."
+        "TEXT": "Cherchez un collaborateur, un objet ou une destination ; filtrez par statut, période, collaborateur et type."
       },
       "ITEMS": {
-        "TITLE": "Les missions clôturées",
-        "TEXT": "Un clic ouvre le détail : la mission, les frais renseignés par les RH et l'historique des décisions, avec leurs motifs."
+        "TITLE": "La chronologie",
+        "TEXT": "Un clic ouvre le détail : la mission, la décision RH, les frais, et la chronologie complète — chaque changement de statut et chaque champ modifié (ancienne → nouvelle valeur), avec son auteur et sa date."
       },
       "END": {
         "TITLE": "C'est terminé !",
-        "TEXT": "Vous pouvez relancer ce guide à tout moment depuis « Aide & guides », onglet « Missions ». Vous y trouverez aussi les questions fréquentes de cette page."
+        "TEXT": "Vous pouvez relancer ce guide à tout moment depuis « Aide & guides »."
       }
-    }
-  },
-  "BILLETERIE_GUIDE": {
-    "WELCOME": {
-      "TITLE": "Frais des missions",
-      "TEXT": "Le bureau des RH pour les missions : chiffrer les missions soumises par les managers, les valider ou les refuser, et répondre aux demandes de changement ou d'annulation des collaborateurs."
     },
-    "KPIS": {
-      "TITLE": "Les compteurs",
-      "TEXT": "« Missions à traiter », « Frais à renseigner », « Départs dépassés » (le départ est passé alors que la mission attend encore) et « Demandes collaborateur »."
-    },
-    "TABS": {
-      "TITLE": "Les deux onglets",
-      "TEXT": "« À traiter » : les missions soumises par les managers, à chiffrer puis valider. « Demandes » : les demandes de modification de période ou d'annulation des collaborateurs."
-    },
-    "TOOLBAR": {
-      "TITLE": "Recherche et filtres",
-      "TEXT": "Cherchez un collaborateur, un objet ou une ville. « Filtrer » permet de choisir les missions dont les frais sont à renseigner ou déjà renseignés, un collaborateur, un pays et une période. Les icônes à droite basculent entre cartes et liste."
-    },
-    "ITEMS": {
-      "TITLE": "Les missions à traiter",
-      "TEXT": "Chaque mission montre le collaborateur, la destination, la période, le départ (dans N jours ou en retard) et le coût estimé. Les icônes : « Voir le détail », « Renseigner les frais », « Valider et transmettre à la finance » (une fois les frais saisis) et « Refuser la mission »."
-    },
-    "PRICE": {
-      "TITLE": "Renseigner les frais",
-      "TEXT": "La fenêtre « Frais de mission » : la devise (obligatoire), l'indemnité par jour et le montant total (« Appliquer » calcule indemnité × jours), le logement, le transport (billet, horaires), les frais annexes (visa, assurance) et l'avance remise au collaborateur. Le « Coût total estimé » se calcule en direct. « Enregistrer les frais » ne valide pas encore la mission."
-    },
-    "DECIDE": {
-      "TITLE": "Valider ou refuser",
-      "TEXT": "« Valider et transmettre à la finance » (commentaire facultatif) envoie la mission à la finance pour la décision finale. « Refuser la mission » demande un motif et clôt la mission. Les deux sont définitifs."
-    },
-    "REQUESTS": {
-      "TITLE": "Les demandes des collaborateurs",
-      "TEXT": "Chaque ligne indique la mission, le type (« Modification de période » ou annulation), la période demandée et le motif. « Accepter la demande » s'applique aussitôt, sans confirmation ; « Refuser la demande » demande un motif."
-    },
-    "END": {
-      "TITLE": "C'est terminé !",
-      "TEXT": "Vous pouvez relancer ce guide à tout moment depuis « Aide & guides », onglet « Billeterie ». Vous y trouverez aussi les questions fréquentes de cette page."
+    "EXPENSES": {
+      "WELCOME": {
+        "TITLE": "Frais des missions",
+        "TEXT": "Les missions validées ou terminées de votre périmètre, avec le statut de leurs frais : non saisis, brouillon, en attente de validation financière ou validés financièrement."
+      },
+      "KPIS": {
+        "TITLE": "Les compteurs",
+        "TEXT": "Une tuile par statut des frais."
+      },
+      "TOOLBAR": {
+        "TITLE": "Recherche et filtres",
+        "TEXT": "Cherchez un collaborateur, un objet ou une destination ; filtrez par statut des frais, collaborateur et type."
+      },
+      "ITEMS": {
+        "TITLE": "Saisir les frais",
+        "TEXT": "Choisissez la devise, ajoutez une ligne par dépense (type, description, montant, date, commentaire) puis enregistrez : le justificatif (PDF, JPG ou PNG, 10 Mo max.) se joint ensuite à chaque ligne."
+      },
+      "SUBMIT": {
+        "TITLE": "Soumettre",
+        "TEXT": "« Soumettre pour validation » envoie les frais à la finance ; ils ne sont plus modifiables jusqu’à sa décision. Un refus les renvoie en brouillon avec son motif."
+      },
+      "END": {
+        "TITLE": "C'est terminé !",
+        "TEXT": "Vous pouvez relancer ce guide à tout moment depuis « Aide & guides », onglet « Frais des missions »."
+      }
     }
   },
   "ADMIN_GUIDE": {
@@ -9323,11 +9319,8 @@
     "REQUESTS": "Demandes",
     "REQUESTS_INBOX": "Boîte de réception",
     "ADMIN": "Admin",
-    "MISSIONS": "Missions",
     "MISSIONS_GROUP": "Missions",
-    "MISSIONS_CURRENT": "Missions",
     "MISSIONS_HISTORY": "Historique des missions",
-    "BILLETERIE": "Frais des missions",
     "CDI_CONVERSIONS": "Passages en CDI",
     "REQUESTS_HISTORY": "Historique demande",
     "CONGES": "Congés",
@@ -9346,7 +9339,9 @@
     "TELETRAVAIL_QUEUE": "À traiter",
     "TELETRAVAIL_MINE": "Mes demandes",
     "TELETRAVAIL_TEAM": "Mon équipe",
-    "TELETRAVAIL_GLOBAL": "Toutes"
+    "TELETRAVAIL_GLOBAL": "Toutes",
+    "MISSIONS_MANAGE": "Gestion des missions",
+    "MISSIONS_EXPENSES": "Frais des missions"
   },
   "MISSIONS": {
     "COMMON": {
@@ -9354,60 +9349,62 @@
       "CANCEL": "Annuler",
       "BACK": "Retour",
       "CLOSE": "Fermer",
-      "ERROR": "Une erreur s'est produite. Veuillez réessayer."
+      "ERROR": "Une erreur s'est produite. Veuillez réessayer.",
+      "ERROR_404": "Cette mission n'existe pas ou ne fait pas partie de votre périmètre.",
+      "ERROR_403": "Vous n'avez pas le droit d'effectuer cette action."
     },
     "STATUS": {
-      "PENDING_HR": "À chiffrer",
-      "PENDING_VALIDATION": "En attente de validation",
-      "PENDING_FINANCE": "En attente d'approbation",
-      "APPROVED": "Mission en cours",
-      "REJECTED_HR": "Refusée par RH",
-      "REJECTED_FINANCE": "Refusée par finance",
-      "CANCELLED": "Annulée"
+      "PENDING_VALIDATION": "En attente de validation RH",
+      "VALIDATED": "Validée",
+      "REFUSED": "Refusée",
+      "COMPLETED": "Terminée",
+      "PENDING_HR": "À chiffrer (ancien circuit)",
+      "PENDING_FINANCE": "En attente finance (ancien circuit)",
+      "APPROVED": "Approuvée (ancien circuit)",
+      "REJECTED_HR": "Refusée par RH (ancien circuit)",
+      "REJECTED_FINANCE": "Refusée par la finance (ancien circuit)",
+      "CANCELLED": "Annulée (ancien circuit)"
+    },
+    "EXPENSE_STATUS": {
+      "NONE": "Non saisis",
+      "DRAFT": "Brouillon",
+      "PENDING_FINANCE": "En attente de validation financière",
+      "FINANCE_VALIDATED": "Validé financièrement"
     },
     "SCOPE": {
       "NATIONAL": "Nationale",
       "INTERNATIONAL": "Internationale"
     },
-    "TRANSPORT": {
-      "AVION": "Avion",
-      "TRAIN": "Train",
-      "BUS": "Bus",
-      "VOITURE": "Voiture",
-      "BATEAU": "Bateau",
-      "AUTRE": "Autre"
-    },
-    "PAYMENT": {
-      "ESPECES": "Espèces",
-      "VIREMENT": "Virement",
-      "CARTE": "Carte",
-      "AUTRE": "Autre"
+    "CATEGORY": {
+      "TRANSPORT": "Transport",
+      "LODGING": "Hébergement",
+      "MEALS": "Restauration",
+      "PER_DIEM": "Indemnités journalières",
+      "OTHER": "Autres frais"
     },
     "LIST": {
-      "TITLE": "Missions",
-      "COL_CREATED_BY": "Créée par",
-      "SUBTITLE": "Planifiez et suivez les missions",
+      "TITLE": "Gestion des missions",
+      "SUBTITLE": "Créez, validez, refusez ou reportez les missions de votre périmètre",
       "NEW_BTN": "Nouvelle mission",
-      "TAB_ACTIVE": "En cours ({{count}})",
-      "TAB_CLOSED": "Clôturées ({{count}})",
       "COL_EMPLOYEE": "Collaborateur",
-      "COL_SUBJECT": "Objet",
+      "COL_HOME_PAYS": "Pays",
+      "COL_SCOPE": "Type",
       "COL_DESTINATION": "Destination",
-      "COL_PERIOD": "Période",
+      "COL_START": "Départ",
+      "COL_END": "Retour",
+      "COL_SUBJECT": "Objet",
+      "COL_CREATED_BY": "Créée par",
+      "COL_DECIDED_BY": "Décidée par",
       "COL_STATUS": "Statut",
-      "VIEW": "Voir le détail",
-      "CANCEL": "Annuler la mission",
-      "CANCEL_CONFIRM_TITLE": "Annuler la mission",
-      "CANCEL_CONFIRM": "Annuler définitivement la mission « {{title}} » ?",
-      "CANCELLED_BY_MANAGER": "Annulée par le manager",
-      "CHANGE_REQUESTED": "Demande en attente",
-      "EMPTY_ACTIVE": "Aucune mission en cours",
-      "EMPTY_CLOSED": "Aucune mission clôturée",
+      "COL_PERIOD": "Période",
       "EMPLOYEE_UNKNOWN": "Collaborateur inconnu",
-      "SEARCH_PLACEHOLDER": "Rechercher un collaborateur, un objet, une ville…",
+      "SEARCH_PLACEHOLDER": "Rechercher un collaborateur, un objet, une destination…",
       "FILTER_ALL": "Tous les statuts",
+      "FILTER_DEFAULT_STATUSES": "En attente et validées",
       "VIEW_GRID": "Vue cartes",
       "VIEW_LIST": "Vue liste",
+      "VIEW_CALENDAR": "Vue calendrier",
+      "EMPTY": "Aucune mission en attente ou validée",
       "EMPTY_FILTERED": "Aucune mission ne correspond à cette recherche",
       "FILTERS": {
         "TITLE": "Filtres",
@@ -9416,205 +9413,200 @@
         "RESET": "Réinitialiser",
         "TRIGGER": "Filtrer",
         "ALL_EMPLOYEES": "Tous les collaborateurs",
-        "SCOPE": "Portée",
-        "ALL_SCOPES": "Nationale et internationale",
-        "COUNTRY": "Pays de destination",
-        "ALL_COUNTRIES": "Tous les pays"
-      },
-      "EMPTY": "Aucune mission planifiée pour le moment"
+        "ALL_SCOPES": "Nationale et internationale"
+      }
     },
     "HISTORY": {
       "TITLE": "Historique des missions",
-      "SUBTITLE": "Missions déjà traitées : validées, refusées ou annulées",
+      "SUBTITLE": "Toutes les missions de votre périmètre, quel que soit leur statut — consultation seule",
+      "EMPTY": "Aucune mission",
       "KPI": {
-        "TOTAL": "Missions clôturées",
-        "APPROVED_COUNT": "Validées",
-        "REJECTED_COUNT": "Refusées",
-        "CANCELLED_COUNT": "Annulées"
+        "TOTAL": "Missions",
+        "VALIDATED": "Validées",
+        "COMPLETED": "Terminées",
+        "REFUSED": "Refusées"
       }
     },
+    "KPI": {
+      "PENDING": "En attente de validation",
+      "VALIDATED": "Validées",
+      "UPCOMING": "À venir",
+      "LATE": "Départ dépassé"
+    },
+    "CARD": {
+      "PERIOD": "Période",
+      "DURATION": "Durée"
+    },
+    "ACTIONS": {
+      "VALIDATE": "Valider",
+      "REFUSE": "Refuser",
+      "POSTPONE": "Reporter",
+      "EDIT": "Modifier",
+      "VIEW": "Consulter",
+      "CONFIRM_VALIDATE": "Confirmer la validation ?",
+      "YES": "Oui",
+      "NO": "Non"
+    },
+    "TOAST": {
+      "VALIDATED": "Mission validée — le collaborateur est notifié",
+      "REFUSED": "Mission refusée",
+      "POSTPONED": "Mission reportée — elle attend une nouvelle validation RH",
+      "CREATED": "Mission créée — en attente de validation RH",
+      "UPDATED": "Mission modifiée",
+      "EXPENSES_SAVED": "Frais enregistrés en brouillon",
+      "EXPENSES_SUBMITTED": "Frais soumis pour validation financière"
+    },
     "FORM": {
-      "TITLE_NEW": "Planifier une mission",
-      "TITLE_EDIT": "Ajuster la mission",
+      "TITLE_NEW": "Nouvelle mission",
+      "TITLE_EDIT": "Modifier la mission",
       "EMPLOYEE": "Collaborateur",
-      "EMPLOYEE_PLACEHOLDER": "Choisir dans votre équipe",
+      "EMPLOYEE_PLACEHOLDER": "Choisir un collaborateur",
+      "HOME_PAYS": "Pays de rattachement",
+      "SCOPE": "Type de mission",
+      "COUNTRY": "Pays de destination",
+      "COUNTRY_NATIONAL_HINT": "Mission nationale : pays du collaborateur",
+      "COUNTRY_OTHER": "Autre pays de destination",
+      "COUNTRY_OTHER_OPTION": "Autre pays (saisie libre)",
+      "COUNTRY_PLACEHOLDER": "Ex. Canada",
+      "CITY": "Ville de destination",
+      "CITY_PLACEHOLDER": "Ex. Sfax",
+      "START_DATE": "Date de départ",
+      "END_DATE": "Date de retour",
+      "END_BEFORE_START": "La date de retour doit être postérieure ou égale à la date de départ",
+      "DURATION": "{{days}} jour(s)",
       "SUBJECT": "Objet de la mission",
       "SUBJECT_PLACEHOLDER": "Ex. Audit client Sfax",
-      "START_DATE": "Date de début",
-      "END_DATE": "Date de fin",
-      "DURATION": "{{days}} jour(s)",
-      "SCOPE": "Type de mission",
-      "CITY": "Ville",
-      "CITY_PLACEHOLDER": "Ex. Tunis",
-      "COUNTRY": "Pays",
-      "COUNTRY_PLACEHOLDER": "Ex. Tunisie",
-      "ADDRESS": "Lieu précis",
-      "ADDRESS_PLACEHOLDER": "Adresse, site, bureau…",
-      "RESPONSABLE": "Responsable (collaborateur)",
-      "RESPONSABLE_PLACEHOLDER": "Choisir un collaborateur",
-      "RESPONSABLE_EXTERNAL": "Responsable externe",
-      "RESPONSABLE_EXTERNAL_PLACEHOLDER": "Nom du contact",
-      "RESPONSABLE_HINT": "À renseigner si le responsable n’est pas un collaborateur",
-      "DETAILS": "Détails de la mission",
-      "DETAILS_PLACEHOLDER": "Objectifs, livrables, contexte…",
-      "SUBMIT": "Soumettre à RH",
-      "SAVE": "Enregistrer"
+      "DETAILS": "Commentaire",
+      "DETAILS_PLACEHOLDER": "Objectifs, contexte…",
+      "SUBMIT": "Créer la mission",
+      "SAVE": "Enregistrer",
+      "LOCKED_HINT": "Mission validée : le collaborateur et les dates ne se modifient plus. Pour changer les dates, utilisez « Reporter »."
+    },
+    "DECISION": {
+      "REFUSE_TITLE": "Refuser la mission",
+      "POSTPONE_TITLE": "Reporter la mission",
+      "POSTPONE_REVALIDATE": "La mission repassera en attente de validation RH et devra être revalidée.",
+      "POSTPONE_EXPENSES_BACK": "Les frais soumis reviendront en brouillon.",
+      "REFUSE_REASON": "Motif du refus",
+      "POSTPONE_REASON": "Motif du report",
+      "REASON_PLACEHOLDER": "Obligatoire — visible dans l’historique de la mission"
+    },
+    "CALENDAR": {
+      "PREV": "Mois précédent",
+      "NEXT": "Mois suivant",
+      "TODAY": "Aujourd'hui",
+      "EMPTY": "Aucune mission sur ce mois"
     },
     "DETAIL": {
       "TITLE": "Détail de la mission",
       "PLAN": "La mission",
-      "EXPENSES": "Frais",
-      "NO_EXPENSES": "Frais non encore renseignés par RH",
-      "HISTORY": "Historique",
+      "DETAILS": "Commentaire",
       "EMPLOYEE": "Collaborateur",
       "ROLE": "Rôle",
-      "PERIOD": "Période",
-      "DURATION": "Durée (jours)",
+      "HOME_PAYS": "Pays de rattachement",
       "SCOPE": "Type",
       "DESTINATION": "Destination",
-      "ADDRESS": "Lieu",
-      "RESPONSABLE": "Responsable",
+      "START": "Départ",
+      "END": "Retour",
+      "DURATION": "Durée",
       "CREATED_BY": "Créée par",
-      "PLANNED_BY": "Planifiée par",
-      "DETAILS": "Détails"
+      "CREATED_AT": "Créée le",
+      "DECISION": "Décision RH",
+      "DECIDED_BY": "Décidée par",
+      "DECIDED_AT": "Décidée le",
+      "DECISION_REASON": "Motif",
+      "EXPENSES": "Frais",
+      "EXPENSES_PREFIX": "Frais :",
+      "NO_EXPENSES": "Aucun frais saisi",
+      "OPEN_EXPENSES": "Ouvrir dans Frais des missions",
+      "SUBMITTED_BY": "Soumis par",
+      "SUBMITTED_AT": "Soumis le",
+      "FINANCE_BY": "Décision finance par",
+      "FINANCE_AT": "Décision finance le",
+      "FINANCE_NOTES": "Commentaire finance"
     },
     "EXPENSES": {
-      "TITLE": "Frais de mission",
-      "SECTION_ALLOWANCE": "Frais de mission",
-      "SECTION_ALLOWANCE_HINT": "Indemnité journalière et montant total accordé",
-      "SECTION_LODGING": "Logement",
-      "SECTION_TRANSPORT": "Transport",
-      "SECTION_OTHER": "Frais annexes",
-      "SECTION_HANDOVER": "Remise au collaborateur",
-      "SECTION_HANDOVER_HINT": "Avance versée et dates de récupération de l'argent et des documents",
+      "TITLE": "Saisir les frais de la mission",
+      "TITLE_VIEW": "Frais de la mission",
+      "PAGE_TITLE": "Frais des missions",
+      "PAGE_SUBTITLE": "Saisissez les frais des missions validées et soumettez-les à la validation financière",
+      "TOTAL": "Total",
       "CURRENCY": "Devise",
-      "DAILY_RATE": "Indemnité / jour",
-      "ALLOWANCE": "Frais de mission",
-      "APPLY_SUGGESTION": "Appliquer {{amount}}",
-      "LODGING": "Coût de logement",
-      "HOTEL": "Hôtel",
-      "NIGHTS": "Nuits",
-      "RESERVATION": "N° de réservation",
-      "TRANSPORT_MODE": "Mode de transport",
-      "CARRIER": "Compagnie",
-      "TICKET_REF": "Billet de transport",
-      "TICKET_COST": "Coût du billet",
-      "OUTBOUND": "Départ",
-      "OUTBOUND_TIME": "Heure de départ",
-      "RETURN": "Retour",
-      "RETURN_TIME": "Heure de retour",
-      "VISA": "Frais de visa",
-      "INSURANCE": "Assurance",
-      "OTHER": "Autres frais",
-      "OTHER_LABEL": "Nature des autres frais",
-      "ADVANCE": "Avance versée",
-      "PAYMENT_METHOD": "Mode de paiement",
-      "CASH_PICKUP": "Récupération de l'argent",
-      "DOC_PICKUP": "Récupération des documents",
-      "HR_NOTES": "Notes RH",
-      "HR_NOTES_PLACEHOLDER": "Précisions sur la réservation, l’agence, les justificatifs…",
-      "TOTAL": "Coût total estimé",
-      "SAVE": "Enregistrer les frais"
-    },
-    "DECISION": {
-      "APPROVE_TITLE": "Valider la mission",
-      "REJECT_TITLE": "Refuser la mission",
-      "NOTES": "Commentaire",
-      "NOTES_PLACEHOLDER": "Optionnel",
-      "REASON": "Motif du refus",
-      "REASON_PLACEHOLDER": "Expliquez le refus",
-      "CONFIRM_APPROVE": "Valider",
-      "CONFIRM_REJECT": "Refuser"
-    },
-    "CHANGE": {
-      "TYPE": {
-        "PERIOD_CHANGE": "Modification de période",
-        "CANCELLATION": "Demande d’annulation"
-      },
-      "REQUESTED_PERIOD": "Période demandée",
-      "REQUESTED_BY": "Demandée par"
-    },
-    "KPI": {
-      "PENDING_HR": "En attente RH",
-      "PENDING_FINANCE": "En attente finance",
-      "UPCOMING": "À venir",
-      "LATE": "En retard",
-      "DELTA_ASKS": "{{count}} demande(s) collaborateur",
-      "DELTA_APPROVED": "{{pct}} % validées",
-      "DELTA_LATE": "{{count}} départ(s) dépassé(s)"
-    },
-    "CARD": {
-      "PERIOD": "Période",
-      "DURATION": "Durée",
-      "COST": "Coût estimé",
-      "DEPARTURE": "Départ",
-      "IN_DAYS": "dans {{days}} j",
-      "LATE": "Retard",
-      "LATE_DAYS": "{{days}} j de retard"
+      "CURRENCY_HINT": "Changer de devise ne convertit pas les montants déjà saisis.",
+      "CURRENCY_FIRST": "Choisissez d’abord la devise.",
+      "LINE": "Dépense {{n}}",
+      "REMOVE_LINE": "Supprimer",
+      "ADD_LINE": "Ajouter une dépense",
+      "NO_LINES": "Aucune dépense saisie",
+      "COL_CATEGORY": "Type",
+      "COL_DESCRIPTION": "Description",
+      "COL_AMOUNT": "Montant",
+      "COL_DATE": "Date",
+      "COL_COMMENT": "Commentaire",
+      "COL_RECEIPT": "Justificatif",
+      "COL_DURATION": "Durée (j)",
+      "COL_STATUS": "Statut des frais",
+      "RECEIPT": "Justificatif",
+      "ATTACH": "Joindre",
+      "REPLACE_RECEIPT": "Remplacer",
+      "ATTACH_AFTER_SAVE": "Enregistrez la dépense pour joindre un justificatif",
+      "RECEIPT_TYPE": "Justificatif refusé : formats acceptés PDF, JPG, PNG.",
+      "RECEIPT_SIZE": "Justificatif refusé : 10 Mo maximum.",
+      "SAVE_DRAFT": "Enregistrer en brouillon",
+      "SUBMIT": "Soumettre pour validation",
+      "PENDING_FINANCE_BANNER": "En attente de validation financière : les frais ne sont pas modifiables.",
+      "VALIDATED_BANNER": "Ces frais sont validés par la finance. Toute modification les remettra en brouillon et ils devront être soumis de nouveau.",
+      "LAST_REFUSAL": "Refusés par la finance : {{reason}}",
+      "EMPTY": "Aucune mission validée dans votre périmètre",
+      "ENTER": "Saisir les frais",
+      "MODIFY": "Modifier les frais",
+      "CONSULT": "Consulter"
     },
     "ACTIVITY": {
       "BUTTON": "Activité",
       "SEARCH": "Rechercher dans l'activité…",
       "EMPTY": "Aucune action enregistrée.",
       "ERROR": "Impossible de charger l'activité.",
-      "TITLE": "Activité de la mission",
+      "TITLE": "Historique de la mission",
       "CATEGORIES": {
-        "DEMANDE": "Demande",
-        "RH": "Décision RH",
-        "FINANCE": "Décision finance"
+        "MISSION": "Mission",
+        "EXPENSES": "Frais",
+        "CHANGES": "Modification"
       },
       "EVENTS": {
         "CREATED": "Mission créée",
-        "PENDING_HR": "Envoyée aux RH",
-        "PENDING_FINANCE": "Validée par les RH — envoyée à la finance",
-        "REJECTED_HR": "Refusée par les RH",
-        "APPROVED": "Validée par la finance",
-        "REJECTED_FINANCE": "Refusée par la finance",
-        "CANCELLED": "Mission annulée"
+        "POSTPONED": "Mission reportée",
+        "VALIDATED": "Mission validée",
+        "REFUSED": "Mission refusée",
+        "COMPLETED": "Mission terminée",
+        "UPDATED": "Mission modifiée",
+        "PENDING_VALIDATION": "En attente de validation RH",
+        "EXP_DRAFT": "Frais enregistrés en brouillon",
+        "EXP_PENDING_FINANCE": "Frais soumis à la finance",
+        "EXP_FINANCE_VALIDATED": "Frais validés par la finance",
+        "EXP_RETURNED": "Frais renvoyés en brouillon",
+        "EXP_REOPENED": "Frais validés modifiés — retour en brouillon",
+        "PENDING_HR": "Envoyée au chiffrage (ancien circuit)",
+        "PENDING_FINANCE": "Envoyée à la finance (ancien circuit)",
+        "APPROVED": "Approuvée par la finance (ancien circuit)",
+        "REJECTED_HR": "Refusée par RH (ancien circuit)",
+        "REJECTED_FINANCE": "Refusée par la finance (ancien circuit)",
+        "CANCELLED": "Annulée (ancien circuit)"
       },
       "FIELDS": {
-        "status": "Statut"
+        "status": "Statut",
+        "expenseStatus": "Statut des frais",
+        "employeeUserId": "Collaborateur",
+        "scope": "Type",
+        "destinationPaysId": "Pays de destination",
+        "countryLabel": "Pays de destination (saisie libre)",
+        "city": "Ville de destination",
+        "startDate": "Date de départ",
+        "endDate": "Date de retour",
+        "title": "Objet",
+        "details": "Commentaire"
       }
     }
-  },
-  "BILLETERIE": {
-    "TITLE": "Frais des missions",
-    "NEW_REQUESTS_TITLE": "Nouvelles missions à valider",
-    "CHANGE_REQUESTS_TITLE": "Demandes des collaborateurs",
-    "EMPTY_NEW_REQUESTS": "Aucune nouvelle mission à valider",
-    "REQUEST_VALIDATE": "Valider la demande",
-    "REQUEST_REJECT": "Refuser la demande",
-    "REQUEST_VALIDATE_TITLE": "Valider la nouvelle mission",
-    "REQUEST_REJECT_TITLE": "Refuser la nouvelle mission",
-    "SUBMIT": "Soumettre",
-    "SUBMIT_TITLE": "Soumettre les frais pour approbation",
-    "SUBTITLE": "Validez les nouvelles missions, saisissez leurs frais et soumettez-les à la finance",
-    "TAB_QUEUE": "À traiter ({{count}})",
-    "TAB_REQUESTS": "Demandes des collaborateurs ({{count}})",
-    "COL_TOTAL": "Coût estimé",
-    "COL_ASK": "Demande",
-    "COL_REASON": "Motif",
-    "NOT_PRICED": "Frais à renseigner",
-    "PRICE": "Renseigner les frais",
-    "VALIDATE": "Soumettre pour approbation",
-    "REJECT": "Refuser la mission",
-    "ACCEPT_REQUEST": "Accepter la demande",
-    "REFUSE_REQUEST": "Refuser la demande",
-    "EMPTY_QUEUE": "Aucune mission à traiter",
-    "EMPTY_REQUESTS": "Aucune demande en attente",
-    "TAB_QUEUE_SHORT": "À traiter",
-    "TAB_REQUESTS_SHORT": "Demandes",
-    "KPI_QUEUE": "Missions à traiter",
-    "KPI_UNPRICED": "Frais à renseigner",
-    "KPI_LATE": "Départs dépassés",
-    "KPI_ASKS": "Demandes collaborateur",
-    "DELTA_PRICED": "{{pct}} % chiffrées",
-    "SEARCH_PLACEHOLDER": "Rechercher un collaborateur, un objet, une ville…",
-    "PRICED": "Frais renseignés",
-    "COL_STATE": "Frais",
-    "COL_SUBMITTED": "Soumise le",
-    "REQUESTS_HISTORY": "Historique demande",
-    "ADMIN": "Admin"
   },
   "CONGES": {
     "ETAT": {

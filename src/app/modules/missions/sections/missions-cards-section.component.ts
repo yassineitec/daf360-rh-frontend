@@ -1,13 +1,13 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
-import { TranslateService } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
-  EntityCardAction, EntityCardComponent, EntityCardOptions, SkeletonComponent,
+  ButtonComponent, EntityCardAction, EntityCardComponent, EntityCardOptions, SkeletonComponent,
 } from '@khalilrebhiitec/daf360';
 
 import { Mission } from '../mission.model';
+import { MissionActions, NO_MISSION_ACTIONS } from '../mission-access';
 import {
-  cardBadgeBg, cardStatus, daysUntil, destination, formatAmount, initialsOf, isLate,
-  localeDate, localeOf, statusKey,
+  cardBadgeBg, cardStatus, destination, initialsOf, localeDate, localeOf, scopeKey, statusKey,
 } from '../mission-display';
 
 /** One card's options plus the mission its actions act on. */
@@ -17,31 +17,37 @@ interface MissionCard {
   options: EntityCardOptions;
 }
 
-/** What a card can ask the page to do. `cancel` is only offered while RH has not answered. */
-export type MissionCardAction = 'view' | 'cancel';
+/**
+ * What a card or a row can ask the page to do. `validate` opens the inline confirmation,
+ * `confirm-validate` / `cancel-validate` answer it; refuse / postpone open the decision
+ * dialog, edit the form.
+ */
+export type MissionCardAction =
+  | 'view' | 'validate' | 'confirm-validate' | 'cancel-validate' | 'refuse' | 'postpone' | 'edit';
+
+/** The icon buttons of a mission, in the order the card and the row show them. */
+export function actionButtons(a: MissionActions): { id: MissionCardAction; icon: string; key: string; danger?: boolean }[] {
+  return [
+    ...(a.validate ? [{ id: 'validate' as const, icon: 'check_circle', key: 'MISSIONS.ACTIONS.VALIDATE' }] : []),
+    ...(a.refuse ? [{ id: 'refuse' as const, icon: 'cancel', key: 'MISSIONS.ACTIONS.REFUSE', danger: true }] : []),
+    ...(a.postpone ? [{ id: 'postpone' as const, icon: 'event_repeat', key: 'MISSIONS.ACTIONS.POSTPONE' }] : []),
+    ...(a.edit ? [{ id: 'edit' as const, icon: 'edit', key: 'MISSIONS.ACTIONS.EDIT' }] : []),
+  ];
+}
 
 /**
- * Card view of `/rh/missions`, on `daf-entity-card` (UI-PLAYBOOK §6) — the same shape as
- * `rh-it-provisioning-cards-section`, so the two RH list pages read alike.
+ * Card view of « Gestion des missions » / « Historique », on `daf-entity-card`.
  *
- * Stateless: missions in, `(open)`/`(act)` out. Options are built in a `computed()` so
- * they are memoised per data change rather than per change-detection cycle, and the labels
- * are translated in one place.
- *
- * Three constraints of the component shaped the mapping:
- * - **One status slot with three looks**, so the six mission statuses collapse onto
- *   active/pending/inactive (`cardStatus`) and the precision lives in `statusLabel`.
- * - **No danger variant**, so a refused mission — or one with an employee ask waiting —
- *   turns its avatar tile red (`cardBadgeBg`), the same cue it-provisioning uses for an
- *   overdue file.
- * - **No content slot**, so the destination and the cost become metrics rather than the
- *   richer two-line block the table can project.
+ * Stateless: missions in, `(open)`/`(act)` out. The action icons follow `actionsFor`
+ * (rights × status, see `missionActions`); « Valider » asks for confirmation INSIDE the
+ * card (a strip over its foot: « Confirmer la validation ? Oui / Non »), never a browser
+ * `confirm()`.
  */
 @Component({
   selector: 'rh-missions-cards-section',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [EntityCardComponent, SkeletonComponent],
+  imports: [EntityCardComponent, SkeletonComponent, ButtonComponent, TranslatePipe],
   host: { class: 'block' },
   template: `
     @if (loading()) {
@@ -53,11 +59,30 @@ export type MissionCardAction = 'view' | 'cancel';
     } @else {
       <div class="grid grid-cols-1 gap-6 min-[420px]:grid-cols-2 xl:grid-cols-3">
         @for (card of cards(); track card.id) {
-          <daf-entity-card
-            [options]="card.options"
-            (cardClick)="open.emit(card.id)"
-            (viewClick)="open.emit(card.id)"
-            (actionClick)="act.emit({ mission: card.mission, action: $any($event.id) })" />
+          <div class="relative">
+            <daf-entity-card
+              [options]="card.options"
+              (cardClick)="open.emit(card.id)"
+              (viewClick)="open.emit(card.id)"
+              (actionClick)="act.emit({ mission: card.mission, action: $any($event.id) })" />
+            @if (confirmingId() === card.id) {
+              <div class="absolute inset-x-0 bottom-0 z-10 flex flex-wrap items-center justify-between gap-2
+                          rounded-b-xl border-t border-outline-variant/40 bg-surface px-4 py-3 shadow-sm"
+                   (click)="$event.stopPropagation()">
+                <span class="text-body-md font-semibold text-on-surface">
+                  {{ 'MISSIONS.ACTIONS.CONFIRM_VALIDATE' | translate }}
+                </span>
+                <div class="flex items-center gap-2">
+                  <daf-button
+                    [options]="{ variant: 'secondary', size: 'sm', label: ('MISSIONS.ACTIONS.NO' | translate), disabled: busyId() === card.id }"
+                    (onClick)="act.emit({ mission: card.mission, action: 'cancel-validate' })" />
+                  <daf-button
+                    [options]="{ variant: 'teal', size: 'sm', iconStart: 'check', label: ('MISSIONS.ACTIONS.YES' | translate), loading: busyId() === card.id }"
+                    (onClick)="act.emit({ mission: card.mission, action: 'confirm-validate' })" />
+                </div>
+              </div>
+            }
+          </div>
         } @empty {
           <div class="col-span-full flex flex-col items-center gap-2 rounded-xl
                       border border-dashed border-outline-variant/50 px-6 py-14
@@ -73,12 +98,18 @@ export type MissionCardAction = 'view' | 'cancel';
 export class MissionsCardsSectionComponent {
   private translate = inject(TranslateService);
 
-  readonly items        = input.required<Mission[]>();
-  readonly loading      = input(false);
-  readonly emptyMessage = input('');
+  readonly items         = input.required<Mission[]>();
+  readonly loading       = input(false);
+  readonly emptyMessage  = input('');
   readonly skeletonCount = input(6);
-  /** Off on the billeterie queue, where cancelling is not RH's action to take here. */
-  readonly allowCancel  = input(true);
+  /** Actions offered per mission; none by default (read-only history). */
+  readonly actionsFor    = input<(m: Mission) => MissionActions>(() => NO_MISSION_ACTIONS);
+  /** Mission whose « Valider » is waiting for its inline confirmation. */
+  readonly confirmingId  = input<number | null>(null);
+  /** Mission whose validation request is in flight. */
+  readonly busyId        = input<number | null>(null);
+  /** `history` shows who decided instead of who created. */
+  readonly variant       = input<'manage' | 'history'>('manage');
 
   readonly open = output<number>();
   readonly act  = output<{ mission: Mission; action: MissionCardAction }>();
@@ -86,17 +117,14 @@ export class MissionsCardsSectionComponent {
   protected readonly skeletonSlots = computed(() =>
     Array.from({ length: Math.max(1, this.skeletonCount()) }, (_, i) => i));
 
-  /**
-   * Dates and amounts follow the UI language. Without it the card printed "14 sept. 2026"
-   * next to an English label: the formatters default to fr-FR and nothing passed a locale.
-   */
   private readonly locale = computed(() => localeOf(this.translate.currentLang()));
 
   protected readonly cards = computed<MissionCard[]>(() => {
-    // Read inside the computed so the cards re-translate on a language switch (§6).
     this.translate.currentLang();
     const t = (k: string, p?: object) => this.translate.instant(k, p);
     const loc = this.locale();
+    const history = this.variant() === 'history';
+    const actionsFor = this.actionsFor();
 
     return this.items().map(m => ({
       id: m.id,
@@ -104,15 +132,9 @@ export class MissionsCardsSectionComponent {
       options: {
         variant: 'glass',
         clickable: true,
-        image: {
-          initials: initialsOf(m.employeeName),
-          // Complete literal classes only — a runtime-assembled one is never emitted (§3).
-          badgeBg: cardBadgeBg(m),
-        },
+        image: { initials: initialsOf(m.employeeName), badgeBg: cardBadgeBg(m) },
         metadata: {
           title: m.employeeName ?? t('MISSIONS.LIST.EMPLOYEE_UNKNOWN'),
-          // The subject leads the second line: two missions for the same person are told
-          // apart by what they are, not by where they go.
           subtitle: m.title,
           status: cardStatus(m.status),
           statusLabel: t(statusKey(m.status)),
@@ -120,39 +142,22 @@ export class MissionsCardsSectionComponent {
         metricsColumns: 2,
         metrics: [
           { label: t('MISSIONS.LIST.COL_DESTINATION'), value: destination(m) },
-          { label: t('MISSIONS.LIST.COL_CREATED_BY'), value: m.createdByName ?? '—' },
+          { label: t('MISSIONS.LIST.COL_SCOPE'), value: t(scopeKey(m.scope)) },
           { label: t('MISSIONS.CARD.PERIOD'),
             value: `${localeDate(m.startDate, loc)} → ${localeDate(m.endDate, loc)}` },
-          // A late mission trades its countdown for the delay, which is the only urgency
-          // the card can express beyond the red tile.
-          isLate(m)
-            ? { label: t('MISSIONS.CARD.LATE'),
-                value: t('MISSIONS.CARD.LATE_DAYS', { days: Math.abs(daysUntil(m.startDate)) }) }
-            : { label: t('MISSIONS.CARD.DURATION'),
-                value: t('MISSIONS.FORM.DURATION', { days: m.durationDays }) },
-          { label: t('MISSIONS.CARD.COST'),
-            value: m.expenses
-              ? formatAmount(m.expenses.totalEstimatedCost, m.expenses.currency, loc)
-              : t('BILLETERIE.NOT_PRICED') },
+          { label: t('MISSIONS.CARD.DURATION'), value: t('MISSIONS.FORM.DURATION', { days: m.durationDays }) },
+          history
+            ? { label: t('MISSIONS.LIST.COL_DECIDED_BY'), value: m.decidedByName ?? '—' }
+            : { label: t('MISSIONS.LIST.COL_CREATED_BY'), value: m.createdByName ?? '—' },
+          history
+            ? { label: t('MISSIONS.LIST.COL_CREATED_BY'), value: m.createdByName ?? '—' }
+            : { label: t('MISSIONS.LIST.COL_HOME_PAYS'), value: m.employeePaysName ?? '—' },
         ],
-        actions: this.actionsFor(m, t),
-        // The card appends its own arrow, so the label carries none (§6).
-        viewLabel: t('MISSIONS.LIST.VIEW'),
+        actions: actionButtons(actionsFor(m)).map(b => ({
+          id: b.id, icon: b.icon, tooltip: t(b.key), variant: b.danger ? 'danger' : 'default',
+        } satisfies EntityCardAction)),
+        viewLabel: t('MISSIONS.ACTIONS.VIEW'),
       } satisfies EntityCardOptions,
     }));
   });
-
-  /**
-   * Cancelling is offered on PENDING_HR only — past that point the money is committed and
-   * the route is RH, which is exactly what `MissionService#cancelByManager` enforces.
-   */
-  private actionsFor(m: Mission, t: (k: string) => string): EntityCardAction[] {
-    if (!this.allowCancel() || m.status !== 'PENDING_HR') return [];
-    return [{
-      id: 'cancel',
-      icon: 'cancel',
-      tooltip: t('MISSIONS.LIST.CANCEL'),
-      variant: 'danger',
-    }];
-  }
 }

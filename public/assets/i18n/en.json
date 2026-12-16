@@ -881,84 +881,6 @@
             "A": "In the request's detail: « Open the evaluation ». The file is also filed in the employee's folder. Older requests may have none."
           }
         },
-        "MISSIONS_LIST": {
-          "CREATE": {
-            "Q": "How do I plan a mission?",
-            "A": "« New mission », then pick the employee, subject, start and end dates, type (national or international), city (and country for an international mission), owner and details. Click « Submit to HR »."
-          },
-          "SUBMIT_DISABLED": {
-            "Q": "Why is « Submit to HR » greyed out?",
-            "A": "A required field is missing: employee, subject, dates (the end can't be before the start), type and city, the country for an international mission, and an owner (a colleague, or else an external owner)."
-          },
-          "COSTS": {
-            "Q": "Who enters the mission costs (plane ticket, hotel, allowance)?",
-            "A": "HR, in Ticketing. The manager's form has no costs: until HR enters them, the mission shows « Costs to enter »."
-          },
-          "STEPS": {
-            "Q": "What are a mission's validation steps?",
-            "A": "1. « Awaiting HR »: HR prices the mission then approves or rejects it. 2. « Awaiting finance »: finance approves or rejects it. 3. « Approved ». At each step, a rejection closes the mission."
-          },
-          "CANCEL": {
-            "Q": "How do I cancel a mission?",
-            "A": "While it is « Awaiting HR », click the red « Cancel mission » icon and confirm. Cancelling is final. After HR approval, it is the employee who asks for the cancellation."
-          },
-          "LATE": {
-            "Q": "What does « Late » mean on a mission?",
-            "A": "The departure date has passed while the mission is still waiting for HR or finance validation. The card shows the number of days late."
-          },
-          "TEAM": {
-            "Q": "Why can't I find an employee in the mission form?",
-            "A": "The list only offers your team members: you only plan missions for your own team."
-          },
-          "CHANGE": {
-            "Q": "The employee wants to change the dates or cancel their mission: how?",
-            "A": "They ask from their personal DAF360 space. The mission then shows « Pending request », and HR accepts or rejects it in Ticketing."
-          },
-          "DETAIL": {
-            "Q": "Where do I see a mission's costs and history?",
-            "A": "« View details »: the mission (period, destination, owner), the costs entered by HR with the total estimated cost, any employee request and the history of decisions."
-          }
-        },
-        "MISSIONS_HISTORY": {
-          "WHAT": {
-            "Q": "What does the mission history hold?",
-            "A": "Closed missions: « Approved », « Rejected by HR », « Rejected by finance » and « Cancelled ». Missions still being validated are in « Current missions »."
-          },
-          "REFUSED": {
-            "Q": "Why was a mission rejected?",
-            "A": "Open it: the « History » section of the detail shows who rejected it, when, and the reason entered."
-          }
-        },
-        "BILLETERIE": {
-          "PRICE": {
-            "Q": "How do I enter a mission's expenses?",
-            "A": "Ticketing, « To handle » tab: « Fill in the expenses » on the mission. Pick the currency, then fill in the allowance and amount, lodging, transport, additional costs and advance. « Save expenses »; you can come back to it before approving."
-          },
-          "ALLOWANCE": {
-            "Q": "How is the mission allowance computed?",
-            "A": "Enter the allowance per day: the « Apply » button offers allowance × number of mission days. It is never applied automatically; you can enter another amount."
-          },
-          "TOTAL": {
-            "Q": "What does a mission's « Total estimated cost » include?",
-            "A": "The allowance, lodging, ticket, visa, insurance and other costs. The advance paid to the employee is not added to the total."
-          },
-          "VALIDATE": {
-            "Q": "Why can't I approve a mission in Ticketing?",
-            "A": "Approval is only possible once the expenses are entered: save the expenses first. Then « Approve and send to finance » sends the mission to finance, which makes the final decision."
-          },
-          "REJECT": {
-            "Q": "How do I reject a mission?",
-            "A": "« Reject the mission », then enter the « Reason for rejection » (required) and confirm. The mission becomes « Rejected by HR »; it is final."
-          },
-          "REQUESTS": {
-            "Q": "How do I handle a mission change or cancellation request?",
-            "A": "« Requests » tab: « Accept the request » moves or cancels the mission straight away (without confirmation); « Refuse the request » asks for a reason. Check the requested period and the reason before accepting."
-          },
-          "LATE": {
-            "Q": "What does « Departures passed » mean?",
-            "A": "Missions whose departure date has passed are still waiting for you. The card shows the days late: handle them first."
-          }
-        },
         "ADMIN": {
           "ACCESS": {
             "Q": "Who can open Administration?",
@@ -1467,6 +1389,88 @@
           "WHAT": {
             "Q": "What is the « HR inbox » (/rh/requests/inbox)?",
             "A": "An older queue of HR requests, as a simple table, with no menu link. It lets you approve, or reject with a reason. The menu's inbox page shows the same requests with search, filters and urgency."
+          }
+        },
+        "MISSIONS_LIST": {
+          "CREATE": {
+            "Q": "How do I create a mission?",
+            "A": "« New mission » at the top right (« Add a mission » right). Fill in the employee, type, destination, dates, purpose and a comment. The mission is created awaiting HR validation."
+          },
+          "SUBMIT_DISABLED": {
+            "Q": "Why is « Create the mission » greyed out?",
+            "A": "A required field is missing: employee, type, destination country (international mission), city, dates (return after departure) or purpose."
+          },
+          "VALIDATE": {
+            "Q": "How do I validate a mission?",
+            "A": "« Validate » icon on the card or the row, then « Yes » in the confirmation. The mission becomes « Validated » and the employee is notified. You need the « Validate a mission » right."
+          },
+          "REFUSE": {
+            "Q": "How do I refuse a mission?",
+            "A": "« Refuse » icon, type the reason (required) and confirm. The mission becomes « Refused » and accepts no expenses."
+          },
+          "POSTPONE": {
+            "Q": "What does « Postpone » do?",
+            "A": "It changes the dates, with a reason. The mission goes back to awaiting HR validation, even if it was validated. Expenses awaiting finance validation go back to draft."
+          },
+          "EDIT": {
+            "Q": "What can be edited on a validated mission?",
+            "A": "Everything except the employee and the dates: for the dates, use « Postpone ». Every change is traced in the history (old and new value)."
+          },
+          "CALENDAR": {
+            "Q": "How do I see the missions on a calendar?",
+            "A": "Calendar icon on the right of the search bar. Browse month by month; each bar is a mission, coloured by type. Refused ones are struck through."
+          },
+          "SCOPE": {
+            "Q": "Which missions do I see?",
+            "A": "With « View the missions of the country scope », all those of your role's countries; otherwise, the ones you created."
+          },
+          "DETAIL": {
+            "Q": "Where do I see who did what?",
+            "A": "Click a mission: the details show the HR decision, the expenses and the full timeline (statuses and field-by-field changes)."
+          }
+        },
+        "MISSIONS_HISTORY": {
+          "WHAT": {
+            "Q": "What does the history contain?",
+            "A": "Every mission of your scope, whatever its status, with its creator and its decider. No action is possible there."
+          },
+          "TRAIL": {
+            "Q": "How do I see a mission's changes?",
+            "A": "Open the mission: the timeline lists every status change and every edited field, with the old and new value, the author and the date-time."
+          },
+          "LEGACY": {
+            "Q": "What does « (former workflow) » mean?",
+            "A": "Those steps come from the former missions process (pricing then finance approval). They are kept in the history of the missions concerned."
+          }
+        },
+        "MISSIONS_EXPENSES": {
+          "ENTER": {
+            "Q": "How do I enter a mission's expenses?",
+            "A": "« Enter the expenses » on the mission's row (validated or completed). Choose the currency, add one line per expense, then « Save as draft »."
+          },
+          "CURRENCY": {
+            "Q": "Can I change the currency?",
+            "A": "Yes while the expenses are editable, but the amounts already entered are not converted."
+          },
+          "RECEIPT": {
+            "Q": "How do I attach a receipt?",
+            "A": "Save the expense first, then « Attach » on its line: PDF, JPG or PNG, 10 MB maximum. Click the file name to open it."
+          },
+          "SUBMIT": {
+            "Q": "How do I send the expenses to finance?",
+            "A": "« Submit for validation » (at least one expense). The expenses become « Awaiting finance validation »."
+          },
+          "LOCKED": {
+            "Q": "Why can't I edit the expenses?",
+            "A": "They await finance's decision. They become editable again if finance refuses them, or after its validation."
+          },
+          "REFUSED": {
+            "Q": "Finance refused the expenses: what now?",
+            "A": "They went back to draft; the reason shows in the editor. Correct them and submit again."
+          },
+          "REOPEN": {
+            "Q": "Can expenses validated by finance be edited?",
+            "A": "Yes, but any change puts them back to draft: they must be submitted again."
           }
         }
       }
@@ -4009,89 +4013,81 @@
   "MISSIONS_GUIDE": {
     "LIST": {
       "WELCOME": {
-        "TITLE": "Your team's missions",
-        "TEXT": "Here you plan your team's missions and follow those still being validated (« Awaiting HR » or « Awaiting finance »). Handled missions move to « Mission history »."
+        "TITLE": "Mission management",
+        "TEXT": "The missions of your scope awaiting HR validation or validated. Depending on your rights, you create, validate, refuse, postpone or edit them right from the card or the row."
       },
       "NEW": {
         "TITLE": "New mission",
-        "TEXT": "« New mission », top right, opens the « Plan a mission » form: employee, subject, dates, type, destination and owner. It then goes to HR."
+        "TEXT": "« New mission » opens the form: employee, type, destination country and city, departure and return dates, purpose and comment. The mission is created awaiting HR validation."
       },
       "KPIS": {
         "TITLE": "The counters",
-        "TEXT": "« Awaiting HR », « Awaiting finance », « Upcoming » (approved missions not started yet) and « Late » (departure passed while the mission is still awaiting a validation)."
+        "TEXT": "« Awaiting validation », « Validated », « Upcoming » (validated, future departure) and « Departure passed » (still pending although the departure date has passed)."
       },
       "TOOLBAR": {
         "TITLE": "Search, filters and display",
-        "TEXT": "Search for an employee, a subject, a city or a country. « Filter » lets you pick a status, an employee, the scope (national or international) and a period. The icons on the right switch between « Card view » and « List view »."
+        "TEXT": "Search an employee, a purpose or a destination. « Filter » picks the statuses (default: pending and validated), an employee, the type and a period. The icons on the right switch between cards, list and calendar."
       },
       "ITEMS": {
-        "TITLE": "The missions",
-        "TEXT": "Each mission shows the employee, subject, destination, period and estimated cost (or « Costs to enter »). « View details » opens the mission; while it is « Awaiting HR », the red icon lets you cancel it."
+        "TITLE": "Validate, refuse, postpone",
+        "TEXT": "« Validate » asks for a confirmation in the card, then the employee is notified. « Refuse » and « Postpone » need a reason; a postponement puts the mission back to awaiting validation. « Edit » corrects the mission; once validated, its dates only change through « Postpone »."
+      },
+      "CALENDAR": {
+        "TITLE": "The calendar",
+        "TEXT": "The calendar view draws one bar per mission over its period, coloured by type (national / international). Refused missions are struck through; filter the statuses to hide them. A click opens the details."
       },
       "END": {
-        "TITLE": "You're all set!",
-        "TEXT": "You can replay this guide at any time from « Help & guides », « Missions » tab. You will also find this page's frequently asked questions there."
+        "TITLE": "All done!",
+        "TEXT": "You can restart this guide at any time from « Help & guides », « Mission management » tab."
       }
     },
     "HISTORY": {
       "WELCOME": {
         "TITLE": "Mission history",
-        "TEXT": "Missions already handled: approved, rejected by HR or by finance, or cancelled. This page is for viewing."
+        "TEXT": "Every mission of your scope, whatever its status, with who created and who decided it. Read only."
       },
       "KPIS": {
         "TITLE": "The counters",
-        "TEXT": "« Closed missions », « Approved », « Rejected » (by HR or finance) and « Cancelled »."
+        "TEXT": "Total number of missions, then the validated, completed and refused ones."
       },
       "TOOLBAR": {
         "TITLE": "Search, filters and display",
-        "TEXT": "Search for an employee, a subject, a city or a country. « Filter » lets you pick a status, an employee, the scope (national or international) and a period. The icons on the right switch between « Card view » and « List view ». The filter also offers the destination country."
+        "TEXT": "Search an employee, a purpose or a destination; filter by status, period, employee and type."
       },
       "ITEMS": {
-        "TITLE": "Closed missions",
-        "TEXT": "A click opens the detail: the mission, the costs entered by HR and the history of decisions, with their reasons."
+        "TITLE": "The timeline",
+        "TEXT": "A click opens the details: the mission, the HR decision, the expenses and the full timeline — every status change and every edited field (old → new value), with its author and date."
       },
       "END": {
-        "TITLE": "You're all set!",
-        "TEXT": "You can replay this guide at any time from « Help & guides », « Missions » tab. You will also find this page's frequently asked questions there."
+        "TITLE": "All done!",
+        "TEXT": "You can restart this guide at any time from « Help & guides »."
       }
-    }
-  },
-  "BILLETERIE_GUIDE": {
-    "WELCOME": {
-      "TITLE": "Mission expenses",
-      "TEXT": "HR's desk for missions: price the missions submitted by managers, approve or reject them, and answer employees' change or cancellation requests."
     },
-    "KPIS": {
-      "TITLE": "The counters",
-      "TEXT": "« Missions to handle », « Expenses missing », « Departures passed » (the departure has passed while the mission is still waiting) and « Employee requests »."
-    },
-    "TABS": {
-      "TITLE": "The two tabs",
-      "TEXT": "« To handle »: the missions submitted by managers, to price then approve. « Requests »: employees' period-change or cancellation requests."
-    },
-    "TOOLBAR": {
-      "TITLE": "Search and filters",
-      "TEXT": "Search for an employee, a subject or a city. « Filter » lets you pick missions whose expenses are missing or already entered, an employee, a country and a period. The icons on the right switch between cards and list."
-    },
-    "ITEMS": {
-      "TITLE": "Missions to handle",
-      "TEXT": "Each mission shows the employee, destination, period, departure (in N days or late) and estimated cost. The icons: « View details », « Fill in the expenses », « Approve and send to finance » (once the expenses are entered) and « Reject the mission »."
-    },
-    "PRICE": {
-      "TITLE": "Fill in the expenses",
-      "TEXT": "The « Mission expenses » window: the currency (required), the daily allowance and the total amount (« Apply » computes allowance × days), lodging, transport (ticket, times), additional costs (visa, insurance) and the advance handed to the employee. The « Total estimated cost » updates live. « Save expenses » does not approve the mission yet."
-    },
-    "DECIDE": {
-      "TITLE": "Approve or reject",
-      "TEXT": "« Approve and send to finance » (optional comment) sends the mission to finance for the final decision. « Reject the mission » asks for a reason and closes the mission. Both are final."
-    },
-    "REQUESTS": {
-      "TITLE": "Employees' requests",
-      "TEXT": "Each row gives the mission, the type (« Period change » or cancellation), the requested period and the reason. « Accept the request » applies straight away, without confirmation; « Refuse the request » asks for a reason."
-    },
-    "END": {
-      "TITLE": "You're all set!",
-      "TEXT": "You can replay this guide at any time from « Help & guides », « Ticketing » tab. You will also find this page's frequently asked questions there."
+    "EXPENSES": {
+      "WELCOME": {
+        "TITLE": "Mission expenses",
+        "TEXT": "The validated or completed missions of your scope, with the status of their expenses: not entered, draft, awaiting finance validation or validated by finance."
+      },
+      "KPIS": {
+        "TITLE": "The counters",
+        "TEXT": "One tile per expense status."
+      },
+      "TOOLBAR": {
+        "TITLE": "Search and filters",
+        "TEXT": "Search an employee, a purpose or a destination; filter by expense status, employee and type."
+      },
+      "ITEMS": {
+        "TITLE": "Enter the expenses",
+        "TEXT": "Choose the currency, add one line per expense (type, description, amount, date, comment) and save: the receipt (PDF, JPG or PNG, 10 MB max.) is then attached to each line."
+      },
+      "SUBMIT": {
+        "TITLE": "Submit",
+        "TEXT": "« Submit for validation » sends the expenses to finance; they cannot be edited until its decision. A refusal sends them back to draft with its reason."
+      },
+      "END": {
+        "TITLE": "All done!",
+        "TEXT": "You can restart this guide at any time from « Help & guides », « Mission expenses » tab."
+      }
     }
   },
   "ADMIN_GUIDE": {
@@ -9323,11 +9319,8 @@
     "REQUESTS": "Requests",
     "REQUESTS_INBOX": "Inbox",
     "ADMIN": "Admin",
-    "MISSIONS": "Missions",
     "MISSIONS_GROUP": "Missions",
-    "MISSIONS_CURRENT": "Missions",
     "MISSIONS_HISTORY": "Mission history",
-    "BILLETERIE": "Mission expenses",
     "CDI_CONVERSIONS": "Permanent contract requests",
     "REQUESTS_HISTORY": "Request history",
     "CONGES": "Leave",
@@ -9346,7 +9339,9 @@
     "TELETRAVAIL_QUEUE": "To handle",
     "TELETRAVAIL_MINE": "My requests",
     "TELETRAVAIL_TEAM": "My team",
-    "TELETRAVAIL_GLOBAL": "All"
+    "TELETRAVAIL_GLOBAL": "All",
+    "MISSIONS_MANAGE": "Mission management",
+    "MISSIONS_EXPENSES": "Mission expenses"
   },
   "MISSIONS": {
     "COMMON": {
@@ -9354,60 +9349,62 @@
       "CANCEL": "Cancel",
       "BACK": "Back",
       "CLOSE": "Close",
-      "ERROR": "Something went wrong. Please try again."
+      "ERROR": "Something went wrong. Please try again.",
+      "ERROR_404": "This mission does not exist or is outside your scope.",
+      "ERROR_403": "You are not allowed to perform this action."
     },
     "STATUS": {
-      "PENDING_HR": "To be priced",
-      "PENDING_VALIDATION": "Awaiting validation",
-      "PENDING_FINANCE": "Awaiting approval",
-      "APPROVED": "Mission in progress",
-      "REJECTED_HR": "Rejected by HR",
-      "REJECTED_FINANCE": "Rejected by finance",
-      "CANCELLED": "Cancelled"
+      "PENDING_VALIDATION": "Awaiting HR validation",
+      "VALIDATED": "Validated",
+      "REFUSED": "Refused",
+      "COMPLETED": "Completed",
+      "PENDING_HR": "To be priced (former workflow)",
+      "PENDING_FINANCE": "Awaiting finance (former workflow)",
+      "APPROVED": "Approved (former workflow)",
+      "REJECTED_HR": "Refused by HR (former workflow)",
+      "REJECTED_FINANCE": "Refused by finance (former workflow)",
+      "CANCELLED": "Cancelled (former workflow)"
+    },
+    "EXPENSE_STATUS": {
+      "NONE": "Not entered",
+      "DRAFT": "Draft",
+      "PENDING_FINANCE": "Awaiting finance validation",
+      "FINANCE_VALIDATED": "Validated by finance"
     },
     "SCOPE": {
       "NATIONAL": "National",
       "INTERNATIONAL": "International"
     },
-    "TRANSPORT": {
-      "AVION": "Plane",
-      "TRAIN": "Train",
-      "BUS": "Bus",
-      "VOITURE": "Car",
-      "BATEAU": "Boat",
-      "AUTRE": "Other"
-    },
-    "PAYMENT": {
-      "ESPECES": "Cash",
-      "VIREMENT": "Bank transfer",
-      "CARTE": "Card",
-      "AUTRE": "Other"
+    "CATEGORY": {
+      "TRANSPORT": "Transport",
+      "LODGING": "Lodging",
+      "MEALS": "Meals",
+      "PER_DIEM": "Per diem",
+      "OTHER": "Other expenses"
     },
     "LIST": {
-      "TITLE": "Missions",
-      "COL_CREATED_BY": "Created by",
-      "SUBTITLE": "Plan and follow missions",
+      "TITLE": "Mission management",
+      "SUBTITLE": "Create, validate, refuse or postpone the missions of your scope",
       "NEW_BTN": "New mission",
-      "TAB_ACTIVE": "Active ({{count}})",
-      "TAB_CLOSED": "Closed ({{count}})",
       "COL_EMPLOYEE": "Employee",
-      "COL_SUBJECT": "Subject",
+      "COL_HOME_PAYS": "Country",
+      "COL_SCOPE": "Type",
       "COL_DESTINATION": "Destination",
-      "COL_PERIOD": "Period",
+      "COL_START": "Departure",
+      "COL_END": "Return",
+      "COL_SUBJECT": "Purpose",
+      "COL_CREATED_BY": "Created by",
+      "COL_DECIDED_BY": "Decided by",
       "COL_STATUS": "Status",
-      "VIEW": "View details",
-      "CANCEL": "Cancel mission",
-      "CANCEL_CONFIRM_TITLE": "Cancel mission",
-      "CANCEL_CONFIRM": "Permanently cancel the mission \"{{title}}\"?",
-      "CANCELLED_BY_MANAGER": "Cancelled by the manager",
-      "CHANGE_REQUESTED": "Pending request",
-      "EMPTY_ACTIVE": "No active mission",
-      "EMPTY_CLOSED": "No closed mission",
+      "COL_PERIOD": "Period",
       "EMPLOYEE_UNKNOWN": "Unknown employee",
-      "SEARCH_PLACEHOLDER": "Search an employee, a subject, a city…",
+      "SEARCH_PLACEHOLDER": "Search an employee, a purpose, a destination…",
       "FILTER_ALL": "All statuses",
+      "FILTER_DEFAULT_STATUSES": "Pending and validated",
       "VIEW_GRID": "Card view",
       "VIEW_LIST": "List view",
+      "VIEW_CALENDAR": "Calendar view",
+      "EMPTY": "No pending or validated mission",
       "EMPTY_FILTERED": "No mission matches this search",
       "FILTERS": {
         "TITLE": "Filters",
@@ -9416,205 +9413,200 @@
         "RESET": "Reset",
         "TRIGGER": "Filter",
         "ALL_EMPLOYEES": "All employees",
-        "SCOPE": "Scope",
-        "ALL_SCOPES": "National and international",
-        "COUNTRY": "Destination country",
-        "ALL_COUNTRIES": "All countries"
-      },
-      "EMPTY": "No mission planned yet"
+        "ALL_SCOPES": "National and international"
+      }
     },
     "HISTORY": {
       "TITLE": "Mission history",
-      "SUBTITLE": "Missions already decided: approved, rejected or cancelled",
+      "SUBTITLE": "Every mission of your scope, whatever its status — read only",
+      "EMPTY": "No mission",
       "KPI": {
-        "TOTAL": "Closed missions",
-        "APPROVED_COUNT": "Approved",
-        "REJECTED_COUNT": "Rejected",
-        "CANCELLED_COUNT": "Cancelled"
+        "TOTAL": "Missions",
+        "VALIDATED": "Validated",
+        "COMPLETED": "Completed",
+        "REFUSED": "Refused"
       }
     },
+    "KPI": {
+      "PENDING": "Awaiting validation",
+      "VALIDATED": "Validated",
+      "UPCOMING": "Upcoming",
+      "LATE": "Departure passed"
+    },
+    "CARD": {
+      "PERIOD": "Period",
+      "DURATION": "Duration"
+    },
+    "ACTIONS": {
+      "VALIDATE": "Validate",
+      "REFUSE": "Refuse",
+      "POSTPONE": "Postpone",
+      "EDIT": "Edit",
+      "VIEW": "View",
+      "CONFIRM_VALIDATE": "Confirm validation?",
+      "YES": "Yes",
+      "NO": "No"
+    },
+    "TOAST": {
+      "VALIDATED": "Mission validated — the employee is notified",
+      "REFUSED": "Mission refused",
+      "POSTPONED": "Mission postponed — it awaits a new HR validation",
+      "CREATED": "Mission created — awaiting HR validation",
+      "UPDATED": "Mission updated",
+      "EXPENSES_SAVED": "Expenses saved as draft",
+      "EXPENSES_SUBMITTED": "Expenses submitted for finance validation"
+    },
     "FORM": {
-      "TITLE_NEW": "Plan a mission",
-      "TITLE_EDIT": "Adjust the mission",
+      "TITLE_NEW": "New mission",
+      "TITLE_EDIT": "Edit the mission",
       "EMPLOYEE": "Employee",
-      "EMPLOYEE_PLACEHOLDER": "Pick from your team",
-      "SUBJECT": "Mission subject",
-      "SUBJECT_PLACEHOLDER": "e.g. Client audit, Sfax",
-      "START_DATE": "Start date",
-      "END_DATE": "End date",
-      "DURATION": "{{days}} day(s)",
+      "EMPLOYEE_PLACEHOLDER": "Choose an employee",
+      "HOME_PAYS": "Home country",
       "SCOPE": "Mission type",
-      "CITY": "City",
-      "CITY_PLACEHOLDER": "e.g. Tunis",
-      "COUNTRY": "Country",
-      "COUNTRY_PLACEHOLDER": "e.g. Tunisia",
-      "ADDRESS": "Exact location",
-      "ADDRESS_PLACEHOLDER": "Address, site, office…",
-      "RESPONSABLE": "Owner (colleague)",
-      "RESPONSABLE_PLACEHOLDER": "Pick a colleague",
-      "RESPONSABLE_EXTERNAL": "External owner",
-      "RESPONSABLE_EXTERNAL_PLACEHOLDER": "Contact name",
-      "RESPONSABLE_HINT": "Fill this in if the owner is not a colleague",
-      "DETAILS": "Mission details",
-      "DETAILS_PLACEHOLDER": "Goals, deliverables, context…",
-      "SUBMIT": "Submit to HR",
-      "SAVE": "Save"
+      "COUNTRY": "Destination country",
+      "COUNTRY_NATIONAL_HINT": "National mission: the employee's country",
+      "COUNTRY_OTHER": "Other destination country",
+      "COUNTRY_OTHER_OPTION": "Other country (free text)",
+      "COUNTRY_PLACEHOLDER": "E.g. Canada",
+      "CITY": "Destination city",
+      "CITY_PLACEHOLDER": "E.g. Sfax",
+      "START_DATE": "Departure date",
+      "END_DATE": "Return date",
+      "END_BEFORE_START": "The return date must be on or after the departure date",
+      "DURATION": "{{days}} day(s)",
+      "SUBJECT": "Purpose of the mission",
+      "SUBJECT_PLACEHOLDER": "E.g. Client audit in Sfax",
+      "DETAILS": "Comment",
+      "DETAILS_PLACEHOLDER": "Goals, context…",
+      "SUBMIT": "Create the mission",
+      "SAVE": "Save",
+      "LOCKED_HINT": "Validated mission: the employee and the dates can no longer be edited. To change the dates, use « Postpone »."
+    },
+    "DECISION": {
+      "REFUSE_TITLE": "Refuse the mission",
+      "POSTPONE_TITLE": "Postpone the mission",
+      "POSTPONE_REVALIDATE": "The mission will go back to awaiting HR validation and must be validated again.",
+      "POSTPONE_EXPENSES_BACK": "The submitted expenses will go back to draft.",
+      "REFUSE_REASON": "Reason for refusal",
+      "POSTPONE_REASON": "Reason for postponement",
+      "REASON_PLACEHOLDER": "Required — shown in the mission's history"
+    },
+    "CALENDAR": {
+      "PREV": "Previous month",
+      "NEXT": "Next month",
+      "TODAY": "Today",
+      "EMPTY": "No mission this month"
     },
     "DETAIL": {
       "TITLE": "Mission details",
       "PLAN": "The mission",
-      "EXPENSES": "Expenses",
-      "NO_EXPENSES": "HR has not priced this mission yet",
-      "HISTORY": "History",
+      "DETAILS": "Comment",
       "EMPLOYEE": "Employee",
       "ROLE": "Role",
-      "PERIOD": "Period",
-      "DURATION": "Duration (days)",
+      "HOME_PAYS": "Home country",
       "SCOPE": "Type",
       "DESTINATION": "Destination",
-      "ADDRESS": "Location",
-      "RESPONSABLE": "Owner",
+      "START": "Departure",
+      "END": "Return",
+      "DURATION": "Duration",
       "CREATED_BY": "Created by",
-      "PLANNED_BY": "Planned by",
-      "DETAILS": "Details"
+      "CREATED_AT": "Created on",
+      "DECISION": "HR decision",
+      "DECIDED_BY": "Decided by",
+      "DECIDED_AT": "Decided on",
+      "DECISION_REASON": "Reason",
+      "EXPENSES": "Expenses",
+      "EXPENSES_PREFIX": "Expenses:",
+      "NO_EXPENSES": "No expense entered",
+      "OPEN_EXPENSES": "Open in Mission expenses",
+      "SUBMITTED_BY": "Submitted by",
+      "SUBMITTED_AT": "Submitted on",
+      "FINANCE_BY": "Finance decision by",
+      "FINANCE_AT": "Finance decision on",
+      "FINANCE_NOTES": "Finance comment"
     },
     "EXPENSES": {
-      "TITLE": "Mission expenses",
-      "SECTION_ALLOWANCE": "Mission allowance",
-      "SECTION_ALLOWANCE_HINT": "Daily allowance and total amount granted",
-      "SECTION_LODGING": "Lodging",
-      "SECTION_TRANSPORT": "Transport",
-      "SECTION_OTHER": "Additional costs",
-      "SECTION_HANDOVER": "Handover to the employee",
-      "SECTION_HANDOVER_HINT": "Advance paid, and when the cash and the documents are picked up",
+      "TITLE": "Enter the mission's expenses",
+      "TITLE_VIEW": "Mission's expenses",
+      "PAGE_TITLE": "Mission expenses",
+      "PAGE_SUBTITLE": "Enter the expenses of validated missions and submit them for finance validation",
+      "TOTAL": "Total",
       "CURRENCY": "Currency",
-      "DAILY_RATE": "Allowance / day",
-      "ALLOWANCE": "Mission allowance",
-      "APPLY_SUGGESTION": "Apply {{amount}}",
-      "LODGING": "Lodging cost",
-      "HOTEL": "Hotel",
-      "NIGHTS": "Nights",
-      "RESERVATION": "Reservation no.",
-      "TRANSPORT_MODE": "Transport mode",
-      "CARRIER": "Carrier",
-      "TICKET_REF": "Transport ticket",
-      "TICKET_COST": "Ticket cost",
-      "OUTBOUND": "Departure",
-      "OUTBOUND_TIME": "Departure time",
-      "RETURN": "Return",
-      "RETURN_TIME": "Return time",
-      "VISA": "Visa fees",
-      "INSURANCE": "Insurance",
-      "OTHER": "Other costs",
-      "OTHER_LABEL": "What the other costs are",
-      "ADVANCE": "Advance paid",
-      "PAYMENT_METHOD": "Payment method",
-      "CASH_PICKUP": "Cash pickup",
-      "DOC_PICKUP": "Document pickup",
-      "HR_NOTES": "HR notes",
-      "HR_NOTES_PLACEHOLDER": "Notes on the booking, the agency, the receipts…",
-      "TOTAL": "Total estimated cost",
-      "SAVE": "Save expenses"
-    },
-    "DECISION": {
-      "APPROVE_TITLE": "Approve the mission",
-      "REJECT_TITLE": "Reject the mission",
-      "NOTES": "Comment",
-      "NOTES_PLACEHOLDER": "Optional",
-      "REASON": "Reason for rejection",
-      "REASON_PLACEHOLDER": "Explain the rejection",
-      "CONFIRM_APPROVE": "Approve",
-      "CONFIRM_REJECT": "Reject"
-    },
-    "CHANGE": {
-      "TYPE": {
-        "PERIOD_CHANGE": "Period change",
-        "CANCELLATION": "Cancellation request"
-      },
-      "REQUESTED_PERIOD": "Requested period",
-      "REQUESTED_BY": "Requested by"
-    },
-    "KPI": {
-      "PENDING_HR": "Awaiting HR",
-      "PENDING_FINANCE": "Awaiting finance",
-      "UPCOMING": "Upcoming",
-      "LATE": "Late",
-      "DELTA_ASKS": "{{count}} employee request(s)",
-      "DELTA_APPROVED": "{{pct}}% approved",
-      "DELTA_LATE": "{{count}} departure(s) passed"
-    },
-    "CARD": {
-      "PERIOD": "Period",
-      "DURATION": "Duration",
-      "COST": "Estimated cost",
-      "DEPARTURE": "Departure",
-      "IN_DAYS": "in {{days}} d",
-      "LATE": "Late",
-      "LATE_DAYS": "{{days}} d late"
+      "CURRENCY_HINT": "Changing the currency does not convert the amounts already entered.",
+      "CURRENCY_FIRST": "Choose the currency first.",
+      "LINE": "Expense {{n}}",
+      "REMOVE_LINE": "Remove",
+      "ADD_LINE": "Add an expense",
+      "NO_LINES": "No expense entered",
+      "COL_CATEGORY": "Type",
+      "COL_DESCRIPTION": "Description",
+      "COL_AMOUNT": "Amount",
+      "COL_DATE": "Date",
+      "COL_COMMENT": "Comment",
+      "COL_RECEIPT": "Receipt",
+      "COL_DURATION": "Duration (d)",
+      "COL_STATUS": "Expense status",
+      "RECEIPT": "Receipt",
+      "ATTACH": "Attach",
+      "REPLACE_RECEIPT": "Replace",
+      "ATTACH_AFTER_SAVE": "Save the expense to attach a receipt",
+      "RECEIPT_TYPE": "Receipt refused: PDF, JPG or PNG only.",
+      "RECEIPT_SIZE": "Receipt refused: 10 MB maximum.",
+      "SAVE_DRAFT": "Save as draft",
+      "SUBMIT": "Submit for validation",
+      "PENDING_FINANCE_BANNER": "Awaiting finance validation: the expenses cannot be edited.",
+      "VALIDATED_BANNER": "These expenses are validated by finance. Any change puts them back to draft and they must be submitted again.",
+      "LAST_REFUSAL": "Refused by finance: {{reason}}",
+      "EMPTY": "No validated mission in your scope",
+      "ENTER": "Enter the expenses",
+      "MODIFY": "Edit the expenses",
+      "CONSULT": "View"
     },
     "ACTIVITY": {
       "BUTTON": "Activity",
       "SEARCH": "Search the activity…",
       "EMPTY": "No action recorded.",
-      "ERROR": "Couldn't load the activity.",
-      "TITLE": "Mission activity",
+      "ERROR": "Unable to load the activity.",
+      "TITLE": "Mission's history",
       "CATEGORIES": {
-        "DEMANDE": "Request",
-        "RH": "HR decision",
-        "FINANCE": "Finance decision"
+        "MISSION": "Mission",
+        "EXPENSES": "Expenses",
+        "CHANGES": "Change"
       },
       "EVENTS": {
         "CREATED": "Mission created",
-        "PENDING_HR": "Sent to HR",
-        "PENDING_FINANCE": "Approved by HR — sent to finance",
-        "REJECTED_HR": "Rejected by HR",
-        "APPROVED": "Approved by finance",
-        "REJECTED_FINANCE": "Rejected by finance",
-        "CANCELLED": "Mission cancelled"
+        "POSTPONED": "Mission postponed",
+        "VALIDATED": "Mission validated",
+        "REFUSED": "Mission refused",
+        "COMPLETED": "Mission completed",
+        "UPDATED": "Mission edited",
+        "PENDING_VALIDATION": "Awaiting HR validation",
+        "EXP_DRAFT": "Expenses saved as draft",
+        "EXP_PENDING_FINANCE": "Expenses submitted to finance",
+        "EXP_FINANCE_VALIDATED": "Expenses validated by finance",
+        "EXP_RETURNED": "Expenses sent back to draft",
+        "EXP_REOPENED": "Validated expenses edited — back to draft",
+        "PENDING_HR": "Sent for pricing (former workflow)",
+        "PENDING_FINANCE": "Sent to finance (former workflow)",
+        "APPROVED": "Approved by finance (former workflow)",
+        "REJECTED_HR": "Refused by HR (former workflow)",
+        "REJECTED_FINANCE": "Refused by finance (former workflow)",
+        "CANCELLED": "Cancelled (former workflow)"
       },
       "FIELDS": {
-        "status": "Status"
+        "status": "Status",
+        "expenseStatus": "Expense status",
+        "employeeUserId": "Employee",
+        "scope": "Type",
+        "destinationPaysId": "Destination country",
+        "countryLabel": "Destination country (free text)",
+        "city": "Destination city",
+        "startDate": "Departure date",
+        "endDate": "Return date",
+        "title": "Purpose",
+        "details": "Comment"
       }
     }
-  },
-  "BILLETERIE": {
-    "TITLE": "Mission expenses",
-    "NEW_REQUESTS_TITLE": "New missions to approve",
-    "CHANGE_REQUESTS_TITLE": "Employee requests",
-    "EMPTY_NEW_REQUESTS": "No new mission to approve",
-    "REQUEST_VALIDATE": "Approve the request",
-    "REQUEST_REJECT": "Reject the request",
-    "REQUEST_VALIDATE_TITLE": "Approve the new mission",
-    "REQUEST_REJECT_TITLE": "Reject the new mission",
-    "SUBMIT": "Submit",
-    "SUBMIT_TITLE": "Submit the costs for approval",
-    "SUBTITLE": "Approve new missions, enter their costs and submit them to finance",
-    "TAB_QUEUE": "To handle ({{count}})",
-    "TAB_REQUESTS": "Employee requests ({{count}})",
-    "COL_TOTAL": "Estimated cost",
-    "COL_ASK": "Request",
-    "COL_REASON": "Reason",
-    "NOT_PRICED": "Expenses missing",
-    "PRICE": "Fill in the expenses",
-    "VALIDATE": "Submit for approval",
-    "REJECT": "Reject the mission",
-    "ACCEPT_REQUEST": "Accept the request",
-    "REFUSE_REQUEST": "Refuse the request",
-    "EMPTY_QUEUE": "No mission to handle",
-    "EMPTY_REQUESTS": "No pending request",
-    "TAB_QUEUE_SHORT": "To handle",
-    "TAB_REQUESTS_SHORT": "Requests",
-    "KPI_QUEUE": "Missions to handle",
-    "KPI_UNPRICED": "Expenses missing",
-    "KPI_LATE": "Departures passed",
-    "KPI_ASKS": "Employee requests",
-    "DELTA_PRICED": "{{pct}}% priced",
-    "SEARCH_PLACEHOLDER": "Search an employee, a subject, a city…",
-    "PRICED": "Priced",
-    "COL_STATE": "Expenses",
-    "COL_SUBMITTED": "Submitted",
-    "REQUESTS_HISTORY": "Request history",
-    "ADMIN": "Admin"
   },
   "CONGES": {
     "ETAT": {

@@ -8,6 +8,7 @@ import { rhProfilesReducer } from './store/profiles.reducer';
 import { ProfilesEffects } from './store/profiles.effects';
 import { TranslateService, TranslateLoader, provideChildTranslateService } from '@ngx-translate/core';
 import { permissionGuard, provideDafAccess } from '@khalilrebhiitec/daf360';
+import { MISSIONS_EXPENSES_PAGE, MISSIONS_PAGE } from './modules/missions/mission-access';
 import { InlineTranslateLoader } from './core/inline-translate.loader';
 import { environment } from '../environments/environment';
 
@@ -145,26 +146,18 @@ export const routes: Routes = [
       // Old path — kept so bookmarks and the notification deep links still land.
       { path: 'lifecycle', redirectTo: 'offboarding' },
       { path: 'lifecycle/:id', redirectTo: 'offboarding/:id' },
-      // A planner plans missions for the active employees of their country scope and reads
-      // only the missions they planned (review RH-027). Both rules live in MissionService
-      // (eligibleEmployees / getById), not in the guard — this only gates the screen.
+      // « Missions » (v3): Gestion des missions, Historique des missions and Frais des missions.
+      // The parent lets in the union of the three pages; each child route keeps its own gate
+      // (missions.routes). Scope and action rights live in rh-service (MissionAccess).
       {
         path: 'missions',
         canActivate: [permissionGuard],
-        // V154: planners and viewers (own / all missions) — MissionService filters the rows.
-        data: { permissions: ['RH_CREATE_MISSION', 'RH_VIEW_MISSIONS', 'RH_VIEW_ALL_MISSIONS'] },
+        data: { permissions: [...MISSIONS_PAGE, ...MISSIONS_EXPENSES_PAGE] },
         loadChildren: () =>
           import('./modules/missions/missions.routes').then(m => m.MISSIONS_ROUTES),
       },
-      // RH's desk: price the submitted missions, validate or refuse them, and answer the
-      // employees' change / cancellation asks.
-      {
-        path: 'billeterie',
-        canActivate: [permissionGuard],
-        data: { permissions: ['RH_MANAGE_MISSION_BILLETERIE'] },
-        loadChildren: () =>
-          import('./modules/billeterie/billeterie.routes').then(m => m.BILLETERIE_ROUTES),
-      },
+      // Old « Billeterie / Frais des missions » desk — bookmarks and notification links land on the new page.
+      { path: 'billeterie', redirectTo: 'missions/frais', pathMatch: 'full' },
       {
         path: 'requests',
         canActivate: [permissionGuard],

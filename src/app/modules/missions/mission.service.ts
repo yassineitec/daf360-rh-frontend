@@ -1,94 +1,115 @@
 import { inject, Injectable } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { HttpClient, HttpParams } from '@angular/common/http';
+import { Observable, shareReplay } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import {
-  Mission, MissionChangeRequest, MissionEligibleEmployee,
-  MissionExpensePayload, MissionPayload,
+  Mission, MissionCalendarEvent, MissionEligibleEmployee, MissionFilter, MissionPayload,
+  MissionPaysOption, PostponeMissionPayload, SaveMissionExpensesPayload,
 } from './mission.model';
 
 /**
- * One service for both RH screens — Missions (manager) and Billeterie (RH). They act on
- * the same rows through the same controller, and splitting it would only duplicate the
- * base URL twice.
+ * One service for the three RH screens — Gestion des missions, Historique, Frais des
+ * missions. They act on the same rows through the same controller (`/api/hr/missions`).
+ * The server re-checks every permission and the perimeter: out of perimeter → 404,
+ * missing action right → 403, invalid transition → 422, locked expenses → 409.
  */
 @Injectable({ providedIn: 'root' })
 export class MissionService {
   private http = inject(HttpClient);
   private base = `${environment.hrApiUrl}/api/hr/missions`;
 
-  // ── Manager ─────────────────────────────────────────────────────────────
-  /** The caller's own team — the only people the backend will accept. */
+  private pays$?: Observable<MissionPaysOption[]>;
+
+  // ── Gestion des missions ───────────────────────────────────────────────────
+  /** Active employees of the caller's country scope (RH_CREATE_MISSION or RH_EDIT_MISSION). */
   eligibleEmployees(): Observable<MissionEligibleEmployee[]> {
     return this.http.get<MissionEligibleEmployee[]>(`${this.base}/eligible-employees`);
   }
 
-  /**
-   * Page « Missions » (V154): the server returns the caller's own missions, or every
-   * mission of the role's country scope with RH_VIEW_ALL_MISSIONS (× the navbar flags).
-   */
-  listMine(pays?: string): Observable<Mission[]> {
-    return this.http.get<Mission[]>(this.base, { params: pays ? { paysId: pays } : {} });
+  list(f: MissionFilter = {}): Observable<Mission[]> {
+    return this.http.get<Mission[]>(this.base, { params: toParams(f) });
+  }
+
+  calendar(f: MissionFilter & { from: string; to: string }): Observable<MissionCalendarEvent[]> {
+    return this.http.get<MissionCalendarEvent[]>(`${this.base}/calendar`, { params: toParams(f) });
+  }
+
+  get(id: number): Observable<Mission> {
+    return this.http.get<Mission>(`${this.base}/${id}`);
   }
 
   create(payload: MissionPayload): Observable<Mission> {
     return this.http.post<Mission>(this.base, payload);
   }
 
-  cancel(id: number, notes: string): Observable<Mission> {
-    return this.http.post<Mission>(`${this.base}/${id}/cancel`, { notes });
-  }
-
-  // ── RH — billeterie ─────────────────────────────────────────────────────
-  /** `pays` : drapeaux de la navbar (`179,64`) ; absent = tout le périmètre du rôle. */
-  pendingHr(pays?: string): Observable<Mission[]> {
-    return this.http.get<Mission[]>(`${this.base}/pending-hr`, { params: pays ? { paysId: pays } : {} });
-  }
-
-  /** « Frais des missions » › Demandes (V154): new missions waiting to be accepted. */
-  pendingValidation(pays?: string): Observable<Mission[]> {
-    return this.http.get<Mission[]>(`${this.base}/pending-validation`, { params: pays ? { paysId: pays } : {} });
-  }
-
-  requestValidate(id: number, notes: string | null): Observable<Mission> {
-    return this.http.post<Mission>(`${this.base}/${id}/request-validate`, { notes });
-  }
-
-  requestReject(id: number, notes: string): Observable<Mission> {
-    return this.http.post<Mission>(`${this.base}/${id}/request-reject`, { notes });
-  }
-
-  /** Creates the sheet on first call, updates it afterwards — one endpoint either way. */
-  saveExpenses(id: number, payload: MissionExpensePayload): Observable<Mission> {
-    return this.http.put<Mission>(`${this.base}/${id}/expenses`, payload);
-  }
-
-  adjust(id: number, payload: MissionPayload): Observable<Mission> {
+  update(id: number, payload: MissionPayload): Observable<Mission> {
     return this.http.put<Mission>(`${this.base}/${id}`, payload);
   }
 
-  hrValidate(id: number, notes: string | null): Observable<Mission> {
-    return this.http.post<Mission>(`${this.base}/${id}/hr-validate`, { notes });
+  validate(id: number): Observable<Mission> {
+    return this.http.post<Mission>(`${this.base}/${id}/validate`, {});
   }
 
-  hrReject(id: number, notes: string): Observable<Mission> {
-    return this.http.post<Mission>(`${this.base}/${id}/hr-reject`, { notes });
+  /** `MissionDecisionRequest` — the reason travels as `notes`. */
+  refuse(id: number, notes: string): Observable<Mission> {
+    return this.http.post<Mission>(`${this.base}/${id}/refuse`, { notes });
   }
 
-  // ── RH — the employees' asks ────────────────────────────────────────────
-  /** `pays` : drapeaux de la navbar — le pays de la MISSION concernée. */
-  pendingChangeRequests(pays?: string): Observable<MissionChangeRequest[]> {
-    return this.http.get<MissionChangeRequest[]>(`${this.base}/change-requests`, { params: pays ? { paysId: pays } : {} });
+  postpone(id: number, payload: PostponeMissionPayload): Observable<Mission> {
+    return this.http.post<Mission>(`${this.base}/${id}/postpone`, payload);
   }
 
-  resolveChangeRequest(requestId: number, accept: boolean, notes: string | null):
-      Observable<MissionChangeRequest> {
-    return this.http.post<MissionChangeRequest>(
-      `${this.base}/change-requests/${requestId}/resolve`, { accept, notes });
+  // ── Frais des missions ─────────────────────────────────────────────────────
+  /** VALIDATED / COMPLETED missions of the scope. `pays` = navbar flags (`179,64`). */
+  expenses(pays?: string): Observable<Mission[]> {
+    return this.http.get<Mission[]>(`${this.base}/expenses`, { params: toParams({ paysId: pays }) });
   }
 
-  // ── Shared ──────────────────────────────────────────────────────────────
-  get(id: number): Observable<Mission> {
-    return this.http.get<Mission>(`${this.base}/${id}`);
+  /** The whole set of lines, every time: a line without id is created, a missing one deleted. */
+  saveExpenses(id: number, payload: SaveMissionExpensesPayload): Observable<Mission> {
+    return this.http.put<Mission>(`${this.base}/${id}/expenses`, payload);
   }
+
+  submitExpenses(id: number): Observable<Mission> {
+    return this.http.post<Mission>(`${this.base}/${id}/expenses/submit`, {});
+  }
+
+  uploadAttachment(id: number, lineId: number, file: File): Observable<Mission> {
+    const body = new FormData();
+    body.append('file', file);
+    return this.http.post<Mission>(`${this.base}/${id}/expenses/lines/${lineId}/attachment`, body);
+  }
+
+  /**
+   * The receipt's bytes. Fetched through HttpClient (not a plain `<a href>`) so the
+   * interceptor adds the token; the caller opens it with `URL.createObjectURL`.
+   */
+  attachment(id: number, lineId: number): Observable<Blob> {
+    return this.http.get(`${this.base}/${id}/expenses/lines/${lineId}/attachment`, { responseType: 'blob' });
+  }
+
+  // ── Référentiel ────────────────────────────────────────────────────────────
+  /** The group's pays — destination picker and labels. Fetched once per session. */
+  paysOptions(): Observable<MissionPaysOption[]> {
+    this.pays$ ??= this.http.get<MissionPaysOption[]>(`${environment.hrApiUrl}/api/hr/ref/pays`)
+      .pipe(shareReplay({ bufferSize: 1, refCount: false }));
+    return this.pays$;
+  }
+}
+
+/**
+ * Empty values are dropped; `paysId` (`179,64`) and `status` are repeated params, which is
+ * what Spring binds to a `List`.
+ */
+export function toParams(f: MissionFilter): HttpParams {
+  let p = new HttpParams();
+  if (f.paysId) {
+    for (const id of f.paysId.split(',').map(s => s.trim()).filter(Boolean)) p = p.append('paysId', id);
+  }
+  if (f.employeeId) p = p.set('employeeId', String(f.employeeId));
+  if (f.scope) p = p.set('scope', f.scope);
+  if (f.from) p = p.set('from', f.from);
+  if (f.to) p = p.set('to', f.to);
+  for (const s of f.status ?? []) p = p.append('status', s);
+  return p;
 }

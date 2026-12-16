@@ -1,10 +1,6 @@
 import { Component, computed, effect, inject, OnInit, signal, untracked, viewChild } from '@angular/core';
-import { rememberPageState } from '../../core/page-state';
-import { inHeaderPays, injectHeaderPays } from '../../core/header-pays';
 import { catchError, of } from 'rxjs';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { PageGuideComponent } from '../../shared/guide/page-guide.component';
-import { GuideStep } from '../../shared/guide/page-guide.types';
 import {
   FilterField,
   FilterResult,
@@ -17,28 +13,23 @@ import {
   ToolbarToggleOption,
 } from '@khalilrebhiitec/daf360';
 
+import { rememberPageState } from '../../core/page-state';
+import { injectHeaderPays } from '../../core/header-pays';
+import { NotificationService } from '../../core/notification.service';
+import { PageGuideComponent } from '../../shared/guide/page-guide.component';
+import { GuideStep } from '../../shared/guide/page-guide.types';
 import { MissionService } from './mission.service';
-import { Mission, MissionScope, MissionStatus } from './mission.model';
+import { Mission, MissionPaysOption, MissionStatus, MISSION_SCOPES, MISSION_STATUSES } from './mission.model';
 import { MissionDetailDrawerComponent } from './mission-detail-drawer.component';
-import { isOpenMission, countryOptions, employeeOptions, errorMessage, matchesPeriod } from './mission-display';
+import { employeeOptions, errorMessage, matchesPeriod } from './mission-display';
 import { MissionsCardsSectionComponent } from './sections/missions-cards-section.component';
-import {
-  MissionSort, MissionsTableSectionComponent, sortMissions,
-} from './sections/missions-table-section.component';
+import { MissionSort, MissionsTableSectionComponent, sortMissions } from './sections/missions-table-section.component';
 
 const PAGE_SIZE = 10;
 const PAGE_SIZE_OPTIONS = [10, 20, 50, 100];
 
-/** No longer awaiting a decision — what "history" means on this page. */
-const CLOSED_STATUS_CODES: MissionStatus[] = [
-  'APPROVED', 'REJECTED_HR', 'REJECTED_FINANCE', 'CANCELLED',
-];
-
 type ViewMode = 'grid' | 'list';
 
-const SCOPES: MissionScope[] = ['NATIONAL', 'INTERNATIONAL'];
-
-/** Steps of the page guide, started from « Aide & guides »; `target` = a `data-guide` anchor. */
 const GUIDE_STEPS: GuideStep[] = [
   { icon: 'waving_hand', titleKey: 'MISSIONS_GUIDE.HISTORY.WELCOME.TITLE', textKey: 'MISSIONS_GUIDE.HISTORY.WELCOME.TEXT' },
   { icon: 'monitoring', titleKey: 'MISSIONS_GUIDE.HISTORY.KPIS.TITLE', textKey: 'MISSIONS_GUIDE.HISTORY.KPIS.TEXT', target: 'kpis' },
@@ -48,13 +39,10 @@ const GUIDE_STEPS: GuideStep[] = [
 ];
 
 /**
- * `/rh/missions/historique` — read-only record of the manager's own missions that are no
- * longer pending a decision. Same list shape as `/rh/missions` minus what only applies to
- * an open mission: no KPI row, no "new mission" button, no cancel action.
- *
- * Pulls from the same `listMine()` call and filters client-side to `CLOSED_STATUS_CODES` —
- * the endpoint has never distinguished open from closed, only the two screens' default
- * views do.
+ * `/rh/missions/historique` — « Historique des missions » (§4): every mission of the
+ * caller's perimeter, all statuses, with who created and who decided. Read-only: no
+ * action on the cards / rows, and the drawer shows the full timeline (statuses + field
+ * changes, old → new value).
  */
 @Component({
   selector: 'rh-missions-history',
@@ -68,77 +56,65 @@ const GUIDE_STEPS: GuideStep[] = [
 })
 export class MissionsHistoryComponent implements OnInit {
   readonly guideSteps = GUIDE_STEPS;
-
-  /** Table view only (undefined in cards view) — its `daf-data-table` goes to the toolbar's `[table]`. */
   readonly tableSection = viewChild(MissionsTableSectionComponent);
 
   private svc = inject(MissionService);
   private translate = inject(TranslateService);
+  private notify = inject(NotificationService);
 
-  // ── Data ─────────────────────────────────────────────────────────────────
-  /** Les missions closes de ce manager, tous pays — telles que le serveur les renvoie. */
-  private readonly allMissions = signal<Mission[]>([]);
+  readonly missions = signal<Mission[]>([]);
+  readonly pays = signal<MissionPaysOption[]>([]);
+  readonly headerPays = injectHeaderPays();
 
-  // ── Pays : les drapeaux cochés dans la navbar du shell ─────────────────────
-  /**
-   * `179,64` ; undefined = « Tous les pays ». L'historique, ses indicateurs et les options du panneau ne gardent que les pays cochés. Filtrage dans le navigateur : la
-   * liste arrive entière, et chaque mission porte le pays de son collaborateur.
-   */
-  readonly pays = injectHeaderPays();
-
-  /** Les missions des pays cochés — tout le reste de la page en dérive. */
-  readonly missions = computed(() => {
-    const pays = this.pays();
-    return this.allMissions().filter(m => inHeaderPays(pays, m.paysId));
-  });
-
-  /**
-   * Changement de drapeaux = retour à la page 1 (les projections suivent d'elles-mêmes).
-   * Seulement sur un VRAI changement : le premier passage ne doit pas écraser la page
-   * restaurée par `rememberPageState`.
-   */
-  private shownPays = this.pays();
+  private shownPays = this.headerPays();
   private readonly followHeaderPays = effect(() => {
-    const pays = this.pays();
+    const pays = this.headerPays();
     untracked(() => {
       if (pays === this.shownPays) return;
       this.shownPays = pays;
       this.currentPage.set(0);
+      this.load();
     });
   });
+
   readonly firstLoad = signal(true);
   readonly loading = signal(false);
   readonly error = signal<string | null>(null);
 
-  // ── View state ───────────────────────────────────────────────────────────
-  readonly viewMode = signal<ViewMode>('grid');
+  readonly viewMode = signal<ViewMode>('list');
   readonly search = signal('');
-  readonly statusFilter = signal('');
-  /** Picked period (one day or [from, to]) — keeps missions overlapping it. */
+  readonly statusFilter = signal<string[]>([]);
   readonly periodFilter = signal<Date[] | null>(null);
-  /** Employee user id as a string ('' = everyone) — the panel's select value. */
   readonly employeeFilter = signal('');
-  /** `NATIONAL` / `INTERNATIONAL`, or '' = both. */
   readonly scopeFilter = signal('');
-  /** Destination country label, or '' = any. */
-  readonly countryFilter = signal('');
   readonly currentPage = signal(0);
   readonly pageSize = signal(PAGE_SIZE);
   readonly pageSizeOptions = PAGE_SIZE_OPTIONS;
+  readonly sort = signal<MissionSort | null>(null);
+
+  private readonly memory = rememberPageState('missions.history', {
+    viewMode: this.viewMode, search: this.search, statusFilter: this.statusFilter,
+    employeeFilter: this.employeeFilter, scopeFilter: this.scopeFilter,
+    periodFilter: this.periodFilter, currentPage: this.currentPage, pageSize: this.pageSize,
+    sort: this.sort,
+  });
 
   readonly selected = signal<Mission | null>(null);
 
   ngOnInit(): void {
+    if (!Array.isArray(this.statusFilter())) this.statusFilter.set([]);
     this.load();
+    this.svc.paysOptions().pipe(catchError(() => of([] as MissionPaysOption[])))
+      .subscribe(list => this.pays.set(list));
   }
 
+  /** Every status (§4) — the status filter is a client-side projection. */
   load(): void {
     if (!this.firstLoad()) this.loading.set(true);
     this.error.set(null);
-    this.svc.listMine().subscribe({
+    this.svc.list({ paysId: this.headerPays() }).subscribe({
       next: list => {
-        // V154: an approved mission joins the history once its end date has passed.
-        this.allMissions.set(list.filter(m => !isOpenMission(m)));
+        this.missions.set(list);
         this.loading.set(false);
         this.firstLoad.set(false);
       },
@@ -150,44 +126,28 @@ export class MissionsHistoryComponent implements OnInit {
     });
   }
 
-  // ── Projections ──────────────────────────────────────────────────────────
   readonly filteredItems = computed(() => {
     const term = this.search().trim().toLowerCase();
-    const status = this.statusFilter();
+    const statuses = this.statusFilter();
     const period = this.periodFilter();
     const employee = this.employeeFilter();
     const scope = this.scopeFilter();
-    const country = this.countryFilter();
     return this.missions().filter(m => {
       const matchesTerm = !term
         || (m.employeeName ?? '').toLowerCase().includes(term)
         || m.title.toLowerCase().includes(term)
-        || m.city.toLowerCase().includes(term)
-        || (m.countryLabel ?? '').toLowerCase().includes(term);
+        || (m.destinationLabel ?? m.city).toLowerCase().includes(term);
       return matchesTerm
-        && (!status || m.status === status)
+        && (!statuses.length || statuses.includes(m.status))
         && matchesPeriod(m, period)
         && (!employee || String(m.employeeUserId) === employee)
-        && (!scope || m.scope === scope)
-        && (!country || m.countryLabel === country);
+        && (!scope || m.scope === scope);
     });
   });
 
-  /** Table header sort — applied to the whole filtered set, before paging. Kept across views. */
-  readonly sort = signal<MissionSort | null>(null);
-
-  /** Recherche, filtres, tri, page et vue gardés en changeant de page RH. */
-  private readonly memory = rememberPageState('missions.history', {
-    viewMode: this.viewMode, search: this.search, statusFilter: this.statusFilter,
-    employeeFilter: this.employeeFilter, scopeFilter: this.scopeFilter, countryFilter: this.countryFilter,
-    periodFilter: this.periodFilter, currentPage: this.currentPage, pageSize: this.pageSize,
-    sort: this.sort,
-  });
   readonly sortedItems = computed(() => sortMissions(this.filteredItems(), this.sort()));
-
   readonly totalElements = computed(() => this.filteredItems().length);
   readonly totalPages = computed(() => Math.ceil(this.totalElements() / this.pageSize()));
-
   readonly pagedItems = computed(() => {
     const start = this.currentPage() * this.pageSize();
     return this.sortedItems().slice(start, start + this.pageSize());
@@ -195,68 +155,36 @@ export class MissionsHistoryComponent implements OnInit {
 
   readonly emptyMessage = computed(() => {
     this.translate.currentLang();
-    const filtered = !!this.search().trim() || !!this.statusFilter() || !!this.periodFilter()
-      || !!this.employeeFilter() || !!this.scopeFilter() || !!this.countryFilter();
-    return this.translate.instant(filtered
-      ? 'MISSIONS.LIST.EMPTY_FILTERED'
-      : 'MISSIONS.LIST.EMPTY_CLOSED');
+    const filtered = !!this.search().trim() || this.statusFilter().length > 0 || !!this.periodFilter()
+      || !!this.employeeFilter() || !!this.scopeFilter();
+    return this.translate.instant(filtered ? 'MISSIONS.LIST.EMPTY_FILTERED' : 'MISSIONS.HISTORY.EMPTY');
   });
 
-  // ── KPIs ─────────────────────────────────────────────────────────────────
-  /** Counted on the whole closed set, never on the current page or search filter. */
   readonly stats = computed(() => {
     const all = this.missions();
-    return {
-      total:     all.length,
-      approved:  all.filter(m => m.status === 'APPROVED').length,
-      rejected:  all.filter(m => m.status === 'REJECTED_HR' || m.status === 'REJECTED_FINANCE').length,
-      cancelled: all.filter(m => m.status === 'CANCELLED').length,
-    };
+    const count = (s: MissionStatus) => all.filter(m => m.status === s).length;
+    return { total: all.length, validated: count('VALIDATED'), completed: count('COMPLETED'), refused: count('REFUSED') };
   });
 
-  // ── Toolbar ──────────────────────────────────────────────────────────────
   readonly filterFields = computed<FilterField[]>(() => {
     this.translate.currentLang();
+    const t = (k: string) => this.translate.instant(k);
     return [
       {
-        name: 'status',
-        label: this.translate.instant('MISSIONS.LIST.COL_STATUS'),
-        type: 'select',
-        placeholder: this.translate.instant('MISSIONS.LIST.FILTER_ALL'),
-        options: CLOSED_STATUS_CODES.map(code => ({
-          value: code,
-          label: this.translate.instant('MISSIONS.STATUS.' + code),
-        })),
+        name: 'status', label: t('MISSIONS.LIST.COL_STATUS'), type: 'multiselect',
+        placeholder: t('MISSIONS.LIST.FILTER_ALL'),
+        options: MISSION_STATUSES.map(code => ({ value: code, label: t('MISSIONS.STATUS.' + code) })),
       },
+      { name: 'period', label: t('MISSIONS.LIST.COL_PERIOD'), type: 'daterange' },
       {
-        // Renders as `daf-multi-date-picker` in range mode inside the filter panel —
-        // the library's own calendar, not a hand-built one.
-        name: 'period',
-        label: this.translate.instant('MISSIONS.LIST.COL_PERIOD'),
-        type: 'daterange',
-      },
-      {
-        name: 'employee',
-        label: this.translate.instant('MISSIONS.LIST.COL_EMPLOYEE'),
-        type: 'select',
-        searchable: true,
-        placeholder: this.translate.instant('MISSIONS.LIST.FILTERS.ALL_EMPLOYEES'),
+        name: 'employee', label: t('MISSIONS.LIST.COL_EMPLOYEE'), type: 'select', searchable: true,
+        placeholder: t('MISSIONS.LIST.FILTERS.ALL_EMPLOYEES'),
         options: employeeOptions(this.missions()),
       },
       {
-        name: 'scope',
-        label: this.translate.instant('MISSIONS.LIST.FILTERS.SCOPE'),
-        type: 'select',
-        placeholder: this.translate.instant('MISSIONS.LIST.FILTERS.ALL_SCOPES'),
-        options: SCOPES.map(s => ({ value: s, label: this.translate.instant('MISSIONS.SCOPE.' + s) })),
-      },
-      {
-        name: 'country',
-        label: this.translate.instant('MISSIONS.LIST.FILTERS.COUNTRY'),
-        type: 'select',
-        searchable: true,
-        placeholder: this.translate.instant('MISSIONS.LIST.FILTERS.ALL_COUNTRIES'),
-        options: countryOptions(this.missions()),
+        name: 'scope', label: t('MISSIONS.LIST.COL_SCOPE'), type: 'select',
+        placeholder: t('MISSIONS.LIST.FILTERS.ALL_SCOPES'),
+        options: MISSION_SCOPES.map(s => ({ value: s, label: t('MISSIONS.SCOPE.' + s) })),
       },
     ];
   });
@@ -272,11 +200,10 @@ export class MissionsHistoryComponent implements OnInit {
       triggerLabel: t('MISSIONS.LIST.FILTERS.TRIGGER'),
       align: 'right',
       initialValues: {
-        status: this.statusFilter() ? [this.statusFilter()] : [],
+        status: [...this.statusFilter()],
         period: this.periodFilter(),
         employee: this.employeeFilter() ? [this.employeeFilter()] : [],
         scope:    this.scopeFilter()    ? [this.scopeFilter()]    : [],
-        country:  this.countryFilter()  ? [this.countryFilter()]  : [],
       },
     };
   });
@@ -289,21 +216,21 @@ export class MissionsHistoryComponent implements OnInit {
     ];
   });
 
-  // ── Handlers ─────────────────────────────────────────────────────────────
   onSearch(value: string): void {
-    if (value === this.search()) return;   // daf-search-toolbar re-emits on blur
+    if (value === this.search()) return;
     this.search.set(value ?? '');
     this.currentPage.set(0);
   }
 
   applyFilters(result: FilterResult): void {
     const str = (key: string) => typeof result[key] === 'string' ? result[key] as string : '';
+    const rawStatus = result['status'];
     const period = result['period'];
-    this.statusFilter.set(str('status'));
+    this.statusFilter.set((Array.isArray(rawStatus) ? rawStatus : rawStatus ? [rawStatus] : [])
+      .filter((s): s is string => typeof s === 'string'));
     this.periodFilter.set(Array.isArray(period) && period.length ? period as Date[] : null);
     this.employeeFilter.set(str('employee'));
     this.scopeFilter.set(str('scope'));
-    this.countryFilter.set(str('country'));
     this.currentPage.set(0);
   }
 
@@ -311,7 +238,6 @@ export class MissionsHistoryComponent implements OnInit {
     this.viewMode.set(mode as ViewMode);
   }
 
-  /** A new order makes the current page meaningless — back to the first one. */
   onSortChange(sort: MissionSort | null): void {
     this.sort.set(sort);
     this.currentPage.set(0);
@@ -328,8 +254,12 @@ export class MissionsHistoryComponent implements OnInit {
 
   openDetail(id: number): void {
     const row = this.missions().find(m => m.id === id) ?? null;
-    this.svc.get(id)
-      .pipe(catchError(() => of(row)))
-      .subscribe(full => this.selected.set(full));
+    this.svc.get(id).subscribe({
+      next: full => this.selected.set(full),
+      error: err => {
+        if (row) this.selected.set(row);
+        else this.notify.error(errorMessage(err, this.translate));
+      },
+    });
   }
 }
