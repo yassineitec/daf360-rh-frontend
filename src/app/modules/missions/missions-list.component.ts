@@ -1,6 +1,6 @@
 import { Component, computed, effect, inject, OnInit, signal, untracked, viewChild } from '@angular/core';
 import { Router } from '@angular/router';
-import { catchError, of } from 'rxjs';
+import { catchError, of, Subscription } from 'rxjs';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
   ButtonComponent,
@@ -175,10 +175,15 @@ export class MissionsListComponent implements OnInit {
   private readonly listStatuses = computed(() =>
     this.statusFilter().length ? this.statusFilter() : DEFAULT_STATUSES);
 
+  /** In-flight requests: a newer load cancels the older one, so a stale answer never lands. */
+  private listSub?: Subscription;
+  private calendarSub?: Subscription;
+
   load(): void {
     if (!this.firstLoad()) this.loading.set(true);
     this.error.set(null);
-    this.svc.list({ paysId: this.headerPays(), status: this.listStatuses() }).subscribe({
+    this.listSub?.unsubscribe();
+    this.listSub = this.svc.list({ paysId: this.headerPays(), status: this.listStatuses() }).subscribe({
       next: list => {
         this.missions.set(list);
         this.loading.set(false);
@@ -195,7 +200,9 @@ export class MissionsListComponent implements OnInit {
   loadCalendar(): void {
     const { from, to } = calendarRange(this.calendarMonth());
     this.calendarLoading.set(true);
-    this.svc.calendar({
+    this.error.set(null);
+    this.calendarSub?.unsubscribe();
+    this.calendarSub = this.svc.calendar({
       paysId: this.headerPays(),
       status: this.statusFilter(),
       from: toIsoDay(from),
@@ -400,9 +407,10 @@ export class MissionsListComponent implements OnInit {
     });
   }
 
-  openExpenses(): void {
+  /** « Ouvrir dans Frais des missions »: the Frais page opens this mission's editor (`?mission=`). */
+  openExpenses(mission: Mission): void {
     this.selected.set(null);
-    void this.router.navigate(['/rh/missions/frais']);
+    void this.router.navigate(['/rh/missions/frais'], { queryParams: { mission: mission.id } });
   }
 
   onAction(event: { mission: Mission; action: MissionCardAction }): void {

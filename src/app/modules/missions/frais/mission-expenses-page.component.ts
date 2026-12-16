@@ -1,4 +1,6 @@
 import { Component, computed, effect, inject, OnInit, signal, untracked, viewChild } from '@angular/core';
+import { ActivatedRoute, Router } from '@angular/router';
+import { Subscription } from 'rxjs';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
   BadgeCell,
@@ -64,6 +66,8 @@ export class MissionExpensesPageComponent implements OnInit {
   private svc = inject(MissionService);
   private translate = inject(TranslateService);
   private notify = inject(NotificationService);
+  private route = inject(ActivatedRoute);
+  private router = inject(Router);
 
   readonly missions = signal<Mission[]>([]);
   readonly headerPays = injectHeaderPays();
@@ -101,12 +105,24 @@ export class MissionExpensesPageComponent implements OnInit {
 
   ngOnInit(): void {
     this.load();
+    // « Ouvrir dans Frais des missions » (mission detail): open that mission's editor once,
+    // then drop the parameter so a reload does not reopen it.
+    const id = Number(this.route.snapshot.queryParamMap.get('mission'));
+    if (Number.isInteger(id) && id > 0) {
+      this.openEditor({ id } as Mission);
+      void this.router.navigate([], {
+        relativeTo: this.route, queryParams: { mission: null }, queryParamsHandling: 'merge', replaceUrl: true,
+      });
+    }
   }
+
+  private listSub?: Subscription;
 
   load(): void {
     if (!this.firstLoad()) this.loading.set(true);
     this.error.set(null);
-    this.svc.expenses(this.headerPays()).subscribe({
+    this.listSub?.unsubscribe();
+    this.listSub = this.svc.expenses(this.headerPays()).subscribe({
       next: list => {
         this.missions.set(list);
         this.loading.set(false);

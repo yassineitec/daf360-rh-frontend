@@ -281,6 +281,9 @@ export class MissionDetailDrawerComponent {
           ?? (m && m.employeeUserId === id ? m.employeeName : null)
           ?? `#${value}`;
       }
+      case 'startDate':
+      case 'endDate':
+        return localeDate(value, this.locale());
       case 'destinationPaysId':
         return this.pays().find(p => p.id === Number(value))?.frenchLabel ?? `#${value}`;
       default:

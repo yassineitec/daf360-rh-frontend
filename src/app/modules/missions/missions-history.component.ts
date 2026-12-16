@@ -1,5 +1,5 @@
 import { Component, computed, effect, inject, OnInit, signal, untracked, viewChild } from '@angular/core';
-import { catchError, of } from 'rxjs';
+import { catchError, of, Subscription } from 'rxjs';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
   FilterField,
@@ -16,10 +16,14 @@ import {
 import { rememberPageState } from '../../core/page-state';
 import { injectHeaderPays } from '../../core/header-pays';
 import { NotificationService } from '../../core/notification.service';
+import { UserStore } from '../../core/user.store';
 import { PageGuideComponent } from '../../shared/guide/page-guide.component';
 import { GuideStep } from '../../shared/guide/page-guide.types';
 import { MissionService } from './mission.service';
-import { Mission, MissionPaysOption, MissionStatus, MISSION_SCOPES, MISSION_STATUSES } from './mission.model';
+import {
+  Mission, MissionEligibleEmployee, MissionPaysOption, MissionStatus, MISSION_SCOPES, MISSION_STATUSES,
+} from './mission.model';
+import { MISSION_PERMS } from './mission-access';
 import { MissionDetailDrawerComponent } from './mission-detail-drawer.component';
 import { employeeOptions, errorMessage, matchesPeriod } from './mission-display';
 import { MissionsCardsSectionComponent } from './sections/missions-cards-section.component';
@@ -61,9 +65,12 @@ export class MissionsHistoryComponent implements OnInit {
   private svc = inject(MissionService);
   private translate = inject(TranslateService);
   private notify = inject(NotificationService);
+  private userStore = inject(UserStore);
 
   readonly missions = signal<Mission[]>([]);
   readonly pays = signal<MissionPaysOption[]>([]);
+  /** Names for the « Collaborateur » changes of the timeline (when the caller may read the list). */
+  readonly employees = signal<MissionEligibleEmployee[]>([]);
   readonly headerPays = injectHeaderPays();
 
   private shownPays = this.headerPays();
@@ -106,13 +113,20 @@ export class MissionsHistoryComponent implements OnInit {
     this.load();
     this.svc.paysOptions().pipe(catchError(() => of([] as MissionPaysOption[])))
       .subscribe(list => this.pays.set(list));
+    if (this.userStore.hasPermission(MISSION_PERMS.CREATE) || this.userStore.hasPermission(MISSION_PERMS.EDIT)) {
+      this.svc.eligibleEmployees().pipe(catchError(() => of([] as MissionEligibleEmployee[])))
+        .subscribe(list => this.employees.set(list));
+    }
   }
+
+  private listSub?: Subscription;
 
   /** Every status (§4) — the status filter is a client-side projection. */
   load(): void {
     if (!this.firstLoad()) this.loading.set(true);
     this.error.set(null);
-    this.svc.list({ paysId: this.headerPays() }).subscribe({
+    this.listSub?.unsubscribe();
+    this.listSub = this.svc.list({ paysId: this.headerPays() }).subscribe({
       next: list => {
         this.missions.set(list);
         this.loading.set(false);

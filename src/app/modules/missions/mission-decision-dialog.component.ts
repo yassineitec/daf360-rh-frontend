@@ -5,10 +5,13 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonComponent, FormFieldComponent, MultiDatePickerComponent } from '@khalilrebhiitec/daf360';
 
 import { DafModalComponent } from '../../shared/daf-modal.component';
-import { dateToIso, isoToDate } from '../../shared/date-picker.utils';
+import { dateToIso } from '../../shared/date-picker.utils';
 import { Mission } from './mission.model';
 import { MissionService } from './mission.service';
-import { destination, durationDays, errorMessage, localeDate, localeOf } from './mission-display';
+import { destination, durationDays, errorMessage, localeDate, localeOf, parseIsoDate } from './mission-display';
+
+/** rh-service's limit on a refusal / postponement reason. */
+const REASON_MAX = 900;
 
 export type MissionDecisionMode = 'refuse' | 'postpone';
 
@@ -94,7 +97,7 @@ export type MissionDecisionMode = 'refuse' | 'postpone';
         <daf-form-field
           [value]="reason()"
           [options]="{
-            type: 'textarea', rows: 3, fullWidth: true, maxLength: 1000, required: true,
+            type: 'textarea', rows: 3, fullWidth: true, maxLength: reasonMax, required: true,
             label: ((mode() === 'refuse' ? 'MISSIONS.DECISION.REFUSE_REASON' : 'MISSIONS.DECISION.POSTPONE_REASON') | translate),
             placeholder: ('MISSIONS.DECISION.REASON_PLACEHOLDER' | translate)
           }"
@@ -151,14 +154,16 @@ export class MissionDecisionDialogComponent {
   protected readonly dateToIso = dateToIso;
   protected readonly localeDate = (iso: string | null) => localeDate(iso, this.locale());
 
-  protected readonly startDate = computed(() => isoToDate(this.start()));
-  protected readonly endDate = computed(() => isoToDate(this.end()));
+  protected readonly reasonMax = REASON_MAX;
+  protected readonly startDate = computed(() => parseIsoDate(this.start()) ?? null);
+  protected readonly endDate = computed(() => parseIsoDate(this.end()) ?? null);
   protected readonly datesInvalid = computed(() => !!this.start() && !!this.end() && this.end() < this.start());
   protected readonly duration = computed(() =>
     this.start() && this.end() ? durationDays(this.start(), this.end()) : 0);
 
   protected readonly canSubmit = computed(() => {
-    if (!this.reason()?.trim()) return false;
+    const reason = this.reason()?.trim();
+    if (!reason || reason.length > REASON_MAX) return false;
     if (this.mode() === 'refuse') return true;
     return !!this.start() && !!this.end() && !this.datesInvalid();
   });

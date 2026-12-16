@@ -8,11 +8,11 @@ import {
 import type { SelectOption } from '@khalilrebhiitec/daf360';
 
 import { DafModalComponent } from '../../shared/daf-modal.component';
-import { dateToIso, isoToDate } from '../../shared/date-picker.utils';
+import { dateToIso } from '../../shared/date-picker.utils';
 import {
   Mission, MissionEligibleEmployee, MissionPayload, MissionPaysOption, MissionScope, MISSION_SCOPES,
 } from './mission.model';
-import { durationDays } from './mission-display';
+import { durationDays, parseIsoDate } from './mission-display';
 
 /** Select value of the « other country » choice (free text `countryLabel`). */
 const OTHER_COUNTRY = '__OTHER__';
@@ -59,6 +59,11 @@ const OTHER_COUNTRY = '__OTHER__';
             <span class="material-symbols-outlined text-[18px] text-primary">info</span>
             {{ 'MISSIONS.FORM.LOCKED_HINT' | translate }}
           </div>
+        } @else if (employeeLocked()) {
+          <div class="flex items-start gap-2 rounded-xl bg-primary/5 px-4 py-3 text-sm text-on-surface-variant">
+            <span class="material-symbols-outlined text-[18px] text-primary">info</span>
+            {{ 'MISSIONS.FORM.EMPLOYEE_LOCKED_EXPENSES' | translate }}
+          </div>
         }
 
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -67,7 +72,7 @@ const OTHER_COUNTRY = '__OTHER__';
             [config]="{
               label: ('MISSIONS.FORM.EMPLOYEE' | translate),
               placeholder: ('MISSIONS.FORM.EMPLOYEE_PLACEHOLDER' | translate),
-              searchable: true, required: true, disabled: locked()
+              searchable: true, required: true, disabled: employeeLocked()
             }"
             [selected]="selectedEmployee()"
             (selectedChange)="onEmployeeChange($event)" />
@@ -226,9 +231,14 @@ export class MissionFormModalComponent {
 
   /** A validated mission keeps its employee and dates (« Reporter » changes the dates). */
   protected readonly locked = computed(() => this.mission()?.status === 'VALIDATED');
+  /** The employee is also locked once expenses exist (the server refuses the change). */
+  protected readonly employeeLocked = computed(() => {
+    const m = this.mission();
+    return !!m && (m.status === 'VALIDATED' || m.expenseStatus != null);
+  });
 
-  protected readonly startDate = computed(() => isoToDate(this.form().startDate));
-  protected readonly endDate   = computed(() => isoToDate(this.form().endDate));
+  protected readonly startDate = computed(() => parseIsoDate(this.form().startDate) ?? null);
+  protected readonly endDate   = computed(() => parseIsoDate(this.form().endDate) ?? null);
   protected readonly datesInvalid = computed(() => {
     const { startDate, endDate } = this.form();
     return !!startDate && !!endDate && endDate < startDate;

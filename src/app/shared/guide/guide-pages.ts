@@ -135,8 +135,9 @@ export const GUIDE_PAGES: GuidePageDef[] = [
     permissions: [...OFFBOARDING_ACCESS.PAGE] },
   { guideKey: 'cdi-conversions', labelKey: 'NAV.CDI_CONVERSIONS', icon: 'workspace_premium', route: 'cdi-conversions',
     permissions: [...CDI_CONVERSION_ACCESS.PAGE] },   // review RH-025
-  { guideKey: 'missions', labelKey: 'NAV.MISSIONS_MANAGE', icon: 'flight_takeoff', route: 'missions', permissions: [...MISSIONS_PAGE] },
+  // « Frais des missions » before « missions »: its route is a sub-path and must match first.
   { guideKey: 'missions-expenses', labelKey: 'NAV.MISSIONS_EXPENSES', icon: 'receipt_long', route: 'missions/frais', permissions: [...MISSIONS_EXPENSES_PAGE] },
+  { guideKey: 'missions', labelKey: 'NAV.MISSIONS_MANAGE', icon: 'flight_takeoff', route: 'missions', permissions: [...MISSIONS_PAGE] },
   { guideKey: 'conges-inbox', labelKey: 'NAV.CONGES', icon: 'beach_access', route: 'conges/inbox', permissions: ['GET_LEAVES', 'RESPONSE_LEAVE'] },
   { guideKey: 'requests', labelKey: 'NAV.REQUESTS', icon: 'inbox', route: 'requests', permissions: [...REQUESTS_ACCESS.PAGE] },
   // Same list as the /rh/admin route (app.routes.ts), « Journal d'audit » codes included (RH-031).

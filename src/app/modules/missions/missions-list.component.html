@@ -122,7 +122,7 @@
   [employees]="employees()"
   [pays]="pays()"
   [showExpensesLink]="canSeeExpenses()"
-  (openExpenses)="openExpenses()"
+  (openExpenses)="openExpenses($event)"
   (closed)="selected.set(null)" />
 
 <rh-page-guide storageKey="missions" [steps]="guideSteps" />

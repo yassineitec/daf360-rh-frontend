@@ -9480,7 +9480,8 @@
       "DETAILS_PLACEHOLDER": "Goals, context…",
       "SUBMIT": "Create the mission",
       "SAVE": "Save",
-      "LOCKED_HINT": "Validated mission: the employee and the dates can no longer be edited. To change the dates, use « Postpone »."
+      "LOCKED_HINT": "Validated mission: the employee and the dates can no longer be edited. To change the dates, use « Postpone ».",
+      "EMPLOYEE_LOCKED_EXPENSES": "Expenses have been entered: the employee can no longer change."
     },
     "DECISION": {
       "REFUSE_TITLE": "Refuse the mission",

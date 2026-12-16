@@ -28,12 +28,16 @@ export interface MissionActions {
 export const NO_MISSION_ACTIONS: MissionActions = { validate: false, refuse: false, postpone: false, edit: false };
 
 /** Actions offered on a mission, from the rights AND the status (the server re-checks everything). */
-export function missionActions(m: Pick<Mission, 'status'>, has: (code: string) => boolean): MissionActions {
+export function missionActions(
+  m: Pick<Mission, 'status'> & Partial<Pick<Mission, 'expenseStatus'>>,
+  has: (code: string) => boolean,
+): MissionActions {
   const pending = m.status === 'PENDING_VALIDATION';
   const validated = m.status === 'VALIDATED';
   return {
     validate: pending && has(MISSION_PERMS.VALIDATE),
-    refuse:   pending && has(MISSION_PERMS.REFUSE),
+    // Expenses already validated by finance: the server always rejects the refusal.
+    refuse:   pending && m.expenseStatus !== 'FINANCE_VALIDATED' && has(MISSION_PERMS.REFUSE),
     postpone: (pending || validated) && has(MISSION_PERMS.POSTPONE),
     edit:     (pending || validated) && has(MISSION_PERMS.EDIT),
   };

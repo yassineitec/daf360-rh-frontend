@@ -5,6 +5,9 @@ import { ButtonComponent, SkeletonComponent } from '@khalilrebhiitec/daf360';
 import { MissionCalendarEvent } from './mission.model';
 import { localeDate, localeOf, parseIsoDate, statusKey, toIsoDay } from './mission-display';
 
+/** Tooltip line separator. */
+const NEWLINE = String.fromCharCode(10);
+
 /** One bar of one week: a mission cut to the week's edges. */
 interface WeekBar {
   event: MissionCalendarEvent;
@@ -196,8 +199,7 @@ export class MissionsCalendarComponent {
     const { from, to } = calendarRange(month);
     const today = toIsoDay(new Date());
     const loc = this.locale();
-    const events = [...this.events()].sort((a, b) =>
-      a.startDate.localeCompare(b.startDate) || b.endDate.localeCompare(a.endDate));
+    const events = this.events();
 
     const weeks: CalendarWeek[] = [];
     for (let start = from; start <= to; start = addDays(start, 7)) {
@@ -205,35 +207,23 @@ export class MissionsCalendarComponent {
         const d = addDays(start, i);
         return { iso: toIsoDay(d), day: d.getDate(), inMonth: d.getMonth() === month.getMonth(), today: toIsoDay(d) === today };
       });
-      const weekStart = days[0].iso;
-      const weekEnd = days[6].iso;
-      const laneEnds: number[] = []; // last column used per lane
-      const bars: WeekBar[] = [];
-      for (const ev of events) {
-        if (ev.endDate < weekStart || ev.startDate > weekEnd) continue;
-        const s = ev.startDate < weekStart ? weekStart : ev.startDate;
-        const e = ev.endDate > weekEnd ? weekEnd : ev.endDate;
-        const colStart = dayIndex(start, s) + 1;
-        const colEnd = dayIndex(start, e) + 2;
-        let lane = laneEnds.findIndex(last => last < colStart);
-        if (lane === -1) { lane = laneEnds.length; laneEnds.push(colEnd - 1); }
-        else laneEnds[lane] = colEnd - 1;
+      const layout = layoutWeek(start, events);
+      const bars: WeekBar[] = layout.bars.map(b => {
+        const ev = b.event;
         const who = ev.employeeName ?? '—';
         const where = ev.destinationLabel ?? ev.city ?? '';
-        bars.push({
-          event: ev, colStart, colEnd, lane,
-          startsHere: ev.startDate >= weekStart,
-          endsHere: ev.endDate <= weekEnd,
+        return {
+          ...b,
           label: where ? `${who} — ${where}` : who,
           tooltip: [
             `${who} — ${where}`,
             ev.title,
             `${localeDate(ev.startDate, loc)} → ${localeDate(ev.endDate, loc)}`,
             `${this.translate.instant('MISSIONS.SCOPE.' + ev.scope)} · ${this.translate.instant(statusKey(ev.status))}`,
-          ].join('\n'),
-        });
-      }
-      weeks.push({ days, bars, lanes: laneEnds.length });
+          ].join(NEWLINE),
+        };
+      });
+      weeks.push({ days, bars, lanes: layout.lanes });
     }
     return weeks;
   });
@@ -247,6 +237,42 @@ export class MissionsCalendarComponent {
     const now = new Date();
     this.monthChange.emit(new Date(now.getFullYear(), now.getMonth(), 1));
   }
+}
+
+/** One bar of one week, before labels: grid columns, lane and rounded ends. */
+export interface WeekBarLayout {
+  event: MissionCalendarEvent;
+  colStart: number;
+  colEnd: number;
+  lane: number;
+  startsHere: boolean;
+  endsHere: boolean;
+}
+
+/**
+ * Lays out the missions overlapping the week starting on `weekStart` (a Monday): each is
+ * cut to the week's edges (1-based columns, end exclusive) and put in the first lane free
+ * from its first column on — greedy by start date, longest first — so bars never overlap.
+ */
+export function layoutWeek(weekStart: Date, events: MissionCalendarEvent[]): { bars: WeekBarLayout[]; lanes: number } {
+  const first = toIsoDay(weekStart);
+  const last = toIsoDay(addDays(weekStart, 6));
+  const sorted = [...events].sort((a, b) =>
+    a.startDate.localeCompare(b.startDate) || b.endDate.localeCompare(a.endDate));
+  const laneEnds: number[] = []; // last column used per lane
+  const bars: WeekBarLayout[] = [];
+  for (const ev of sorted) {
+    if (ev.endDate < first || ev.startDate > last) continue;
+    const s = ev.startDate < first ? first : ev.startDate;
+    const e = ev.endDate > last ? last : ev.endDate;
+    const colStart = dayIndex(weekStart, s) + 1;
+    const colEnd = dayIndex(weekStart, e) + 2;
+    let lane = laneEnds.findIndex(end => end < colStart);
+    if (lane === -1) { lane = laneEnds.length; laneEnds.push(colEnd - 1); }
+    else laneEnds[lane] = colEnd - 1;
+    bars.push({ event: ev, colStart, colEnd, lane, startsHere: ev.startDate >= first, endsHere: ev.endDate <= last });
+  }
+  return { bars, lanes: laneEnds.length };
 }
 
 /** 0-based column of an ISO day within the week starting at `weekStart`. */

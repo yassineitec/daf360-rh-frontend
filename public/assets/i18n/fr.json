@@ -9480,7 +9480,8 @@
       "DETAILS_PLACEHOLDER": "Objectifs, contexte…",
       "SUBMIT": "Créer la mission",
       "SAVE": "Enregistrer",
-      "LOCKED_HINT": "Mission validée : le collaborateur et les dates ne se modifient plus. Pour changer les dates, utilisez « Reporter »."
+      "LOCKED_HINT": "Mission validée : le collaborateur et les dates ne se modifient plus. Pour changer les dates, utilisez « Reporter ».",
+      "EMPLOYEE_LOCKED_EXPENSES": "Des frais sont saisis : le collaborateur ne peut plus changer."
     },
     "DECISION": {
       "REFUSE_TITLE": "Refuser la mission",

@@ -35,11 +35,6 @@ const STATUS_VARIANTS: Record<string, BadgeVariant> = {
   CANCELLED:          'neutral',
 };
 
-/** The v1/v2 mission statuses (history of old missions). */
-export const LEGACY_MISSION_STATUSES = [
-  'PENDING_HR', 'PENDING_FINANCE', 'APPROVED', 'REJECTED_HR', 'REJECTED_FINANCE', 'CANCELLED',
-] as const;
-
 export function statusVariant(status: string): BadgeVariant {
   return STATUS_VARIANTS[status] ?? 'neutral';
 }
@@ -70,11 +65,6 @@ export function categoryKey(category: MissionExpenseCategory | string): string {
 
 export function scopeKey(scope: string): string {
   return `MISSIONS.SCOPE.${scope}`;
-}
-
-/** i18n key of a `MissionChange.field` (« Ville de destination », « Date de départ »…). */
-export function changeFieldKey(field: string): string {
-  return `MISSIONS.ACTIVITY.FIELDS.${field}`;
 }
 
 /**
@@ -211,11 +201,31 @@ export function formatAmount(
  * clash, why a transition is refused). Status-specific fallbacks otherwise.
  */
 export function errorMessage(err: unknown, translate: TranslateService): string {
-  const e = err as { status?: number; error?: { message?: string } } | null;
-  if (e?.error?.message) return e.error.message;
+  const e = err as { status?: number; error?: { detail?: string; message?: string } | null } | null;
+  // rh-service answers with a Spring ProblemDetail: the readable text is `detail`.
+  const body = e?.error && typeof e.error === 'object' ? e.error : null;
+  const text = body?.detail ?? body?.message;
+  if (text) return text;
   if (e?.status === 404) return translate.instant('MISSIONS.COMMON.ERROR_404');
   if (e?.status === 403) return translate.instant('MISSIONS.COMMON.ERROR_403');
   return translate.instant('MISSIONS.COMMON.ERROR');
+}
+
+/**
+ * Same as {@link errorMessage} for a `responseType: 'blob'` request, whose error body is a
+ * Blob: its text is read and parsed as the ProblemDetail JSON.
+ */
+export async function blobErrorMessage(err: unknown, translate: TranslateService): Promise<string> {
+  const e = err as { status?: number; error?: unknown } | null;
+  if (e?.error instanceof Blob) {
+    try {
+      const body = JSON.parse(await e.error.text()) as { detail?: string; message?: string };
+      return errorMessage({ status: e.status, error: body }, translate);
+    } catch {
+      return errorMessage({ status: e.status }, translate);
+    }
+  }
+  return errorMessage(err, translate);
 }
 
 export function initialsOf(fullName: string | null): string {

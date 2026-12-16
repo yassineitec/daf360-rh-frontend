@@ -8,14 +8,15 @@ import {
 import type { SelectOption } from '@khalilrebhiitec/daf360';
 
 import { DafModalComponent } from '../../../shared/daf-modal.component';
-import { dateToIso, isoToDate } from '../../../shared/date-picker.utils';
+import { dateToIso } from '../../../shared/date-picker.utils';
 import { NotificationService } from '../../../core/notification.service';
 import {
   Mission, MissionExpenseCategory, MissionExpenseLinePayload, MISSION_CURRENCIES, MISSION_EXPENSE_CATEGORIES,
 } from '../mission.model';
 import { MissionService } from '../mission.service';
 import {
-  categoryKey, destination, errorMessage, expensesEditable, formatAmount, localeDate, localeOf, sumLines,
+  blobErrorMessage, categoryKey, destination, errorMessage, expensesEditable, formatAmount, localeDate, localeOf,
+  parseIsoDate, sumLines,
 } from '../mission-display';
 
 /** One editable line; `key` tracks it before the server gives it an id. */
@@ -268,7 +269,7 @@ export class MissionExpenseEditorComponent {
   protected readonly dateToIso = dateToIso;
   protected readonly localeDate = (iso: string | null) => localeDate(iso, this.locale());
   protected readonly formatAmount = (v: number | null | undefined, c: string | null) => formatAmount(v, c, this.locale());
-  protected readonly toDate = (iso: string) => isoToDate(iso);
+  protected readonly toDate = (iso: string) => parseIsoDate(iso) ?? null;
 
   protected readonly currencyOptions: SelectOption[] = MISSION_CURRENCIES.map(c => ({ value: c, label: c }));
 
@@ -422,7 +423,7 @@ export class MissionExpenseEditorComponent {
       },
       error: err => {
         tab?.close();
-        this.error.set(errorMessage(err, this.translate));
+        void blobErrorMessage(err, this.translate).then(msg => this.error.set(msg));
       },
     });
   }
