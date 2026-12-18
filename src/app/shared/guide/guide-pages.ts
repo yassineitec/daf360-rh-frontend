@@ -88,7 +88,7 @@ export const GUIDE_PAGES: GuidePageDef[] = [
     permissions: [...REQUESTS_ACCESS.HISTORY], helpTab: 'requests' },
   { guideKey: 'missions-history', labelKey: 'NAV.MISSIONS_HISTORY', icon: 'history', route: 'missions/historique', permissions: [...MISSIONS_PAGE],
     helpTab: 'missions' },
-  // « Stages » sub-pages, listed under the « Stages » tab (the dashboard). The dossier first: its
+  // « Stages » sub-pages, listed under the « Stages » tab. The dossier first: its
   // pattern (`stages/stagiaires/12`) must win over the list's route.
   { guideKey: 'internships-new', labelKey: 'NAV.INTERNSHIPS_NEW', icon: 'person_add', route: 'stages/stagiaires/nouveau',
     permissions: [...INTERNS_MANAGE], helpTab: 'internships' },
@@ -97,8 +97,6 @@ export const GUIDE_PAGES: GuidePageDef[] = [
   { guideKey: 'internships-list', labelKey: 'NAV.INTERNSHIPS_LIST', icon: 'groups', route: 'stages/stagiaires',
     permissions: [...INTERNS_PAGE], helpTab: 'internships', pattern: /(^|\/)stages\/stagiaires\/?$/ },
   { guideKey: 'internships-documents', labelKey: 'NAV.INTERNSHIPS_DOCUMENTS', icon: 'folder_open', route: 'stages/documents',
-    permissions: [...INTERNS_PAGE], helpTab: 'internships' },
-  { guideKey: 'internships-planning', labelKey: 'NAV.INTERNSHIPS_PLANNING', icon: 'view_timeline', route: 'stages/planning',
     permissions: [...INTERNS_PAGE], helpTab: 'internships' },
   // An /rh/admin card, before 'admin' whose route also matches it.
   { guideKey: 'admin-roles', labelKey: 'ADMIN.shell.tabs.roles', icon: 'admin_panel_settings', route: 'admin',
@@ -151,7 +149,8 @@ export const GUIDE_PAGES: GuidePageDef[] = [
   // « Frais des missions » before « missions »: its route is a sub-path and must match first.
   { guideKey: 'missions-expenses', labelKey: 'NAV.MISSIONS_EXPENSES', icon: 'receipt_long', route: 'missions/frais', permissions: [...MISSIONS_EXPENSES_PAGE] },
   { guideKey: 'missions', labelKey: 'NAV.MISSIONS_MANAGE', icon: 'flight_takeoff', route: 'missions', permissions: [...MISSIONS_PAGE] },
-  // « Stages » — the dashboard is the tab; its sub-pages sit above (helpTab 'internships').
+  // « Stages » — the group is the tab (`stages` redirects to the list: the dashboard is no longer
+  // routed, V1.1); its sub-pages sit above (helpTab 'internships').
   { guideKey: 'internships', labelKey: 'NAV.INTERNSHIPS_GROUP', icon: 'school', route: 'stages', permissions: [...INTERNS_PAGE] },
   { guideKey: 'conges-inbox', labelKey: 'NAV.CONGES', icon: 'beach_access', route: 'conges/inbox', permissions: ['GET_LEAVES', 'RESPONSE_LEAVE'] },
   { guideKey: 'requests', labelKey: 'NAV.REQUESTS', icon: 'inbox', route: 'requests', permissions: [...REQUESTS_ACCESS.PAGE] },

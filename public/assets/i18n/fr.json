@@ -1477,7 +1477,7 @@
         "INTERNSHIPS": {
           "CREATE": {
             "Q": "Comment créer un dossier stagiaire ?",
-            "A": "Menu Stages › Nouveau dossier stagiaire : saisissez les blocs A (personnel), B (académique) et C (stage), puis « Créer le dossier ». Le matricule et l'identifiant du stage sont générés."
+            "A": "Menu Stages › Liste des stagiaires › « Ajouter un stagiaire » : saisissez les blocs A (personnel), B (académique), C (stage) et, si besoin, D (documents), puis « Créer le dossier ». Les fichiers sont envoyés juste après la création ; un échec d'envoi n'annule pas le dossier, qui s'ouvre avec la liste des fichiers à reprendre."
           },
           "NEW_INTERNSHIP": {
             "Q": "Un ancien stagiaire revient : faut-il recréer un dossier ?",
@@ -1489,7 +1489,7 @@
           },
           "CLOSE": {
             "Q": "Comment clôturer un stage ?",
-            "A": "Dans le dossier, « Clôturer » passe le stage à Terminé (impossible avec un statut manuel). « Rouvrir » annule la clôture."
+            "A": "Dans le dossier, « Clôturer » ouvre un dialogue avec le questionnaire RH applicable (réponses obligatoires selon la configuration) ; le stage passe à Terminé et ses réunions de suivi futures sont annulées. Impossible avec un statut manuel. « Rouvrir » annule la clôture (le questionnaire sera redemandé)."
           },
           "END_DATE": {
             "Q": "À quoi sert la date effective de fin ?",
@@ -1513,7 +1513,27 @@
           },
           "RIGHTS": {
             "Q": "Quels droits pour le module Stages ?",
-            "A": "Consulter les stagiaires, Gérer les stagiaires et les stages, Supprimer un document stagiaire, Saisir la date effective de fin — dans le périmètre pays du rôle."
+            "A": "Consulter les stagiaires, Gérer les stagiaires et les stages, Gérer les réunions de suivi des stagiaires, Supprimer un document stagiaire, Saisir la date effective de fin — dans le périmètre pays du rôle."
+          },
+          "NUMBERING": {
+            "Q": "Comment le matricule et la référence du stage sont-ils formés ?",
+            "A": "Stagiaire STG-TN-2026-001, stage ST-TN-2026-001 : code ISO du pays du stagiaire, année, numéro sur 3 chiffres repartant à 001 par pays et par année."
+          },
+          "MEETINGS": {
+            "Q": "Comment planifier les réunions de suivi avec l'encadrant ?",
+            "A": "Après avoir convenu du rythme avec l'encadrant, le RH (droit « Gérer les réunions de suivi des stagiaires ») ouvre le dossier › Réunions de suivi › « Planifier » : chaque semaine, toutes les deux semaines, chaque mois ou dates libres, jusqu'à la fin du stage ; la dernière est la réunion de clôture. Chaque réunion est un événement Teams dans l'agenda du RH, l'encadrant est invité ; elle apparaît aussi dans le calendrier d'accueil. Les réunions sont figées : le RH peut en ajouter, en annuler une à venir ou replanifier les réunions futures."
+          },
+          "MEETINGS_SUPERVISOR": {
+            "Q": "Que fait l'encadrant des réunions ?",
+            "A": "Dans Self-Service › Mes stagiaires, il peut reporter une réunion (motif obligatoire, nouvelle date avant la réunion suivante) et doit donner son retour après chaque réunion : relance 1 h après la fin puis chaque jour à 9 h (heure du pays), dans l'application et par e-mail, jusqu'au retour. Pour la réunion de clôture, il remplit aussi le questionnaire encadrant."
+          },
+          "QUESTIONNAIRES": {
+            "Q": "Où configurer les questionnaires ?",
+            "A": "Administration › Stages (droit des listes configurables) : questionnaires encadrant (réunion de clôture) et RH (clôture), par type de stage et département ; questions ordonnées (texte, note de 1 à 5, oui / non, choix), obligatoires ou non. Le plus précis s'applique ; supprimer une question garde les réponses déjà données."
+          },
+          "PROFILES": {
+            "Q": "Les stagiaires apparaissent-ils dans « Profils des employés » ?",
+            "A": "Oui, ceux dont le stage est En cours : section « Stagiaires en cours » avec un badge Stagiaire (clic → dossier stagiaire), visible avec un droit de consultation des stagiaires. Aucun compte ni dossier collaborateur n'est créé ; la section se masque quand un filtre propre aux employés (statut, grade, contrat, embauche) est posé."
           }
         }
       }
@@ -5902,6 +5922,13 @@
     "ACTIVITY": {
       "BUTTON": "Activité",
       "TITLE": "Activité du collaborateur"
+    },
+    "INTERNS": {
+      "TITLE": "Stagiaires en cours ({{n}})",
+      "BADGE": "Stagiaire",
+      "SUPERVISOR": "Encadrant : {{name}}",
+      "PERIOD": "Du {{from}} au {{to}}",
+      "OPEN": "Ouvrir le dossier stagiaire"
     }
   },
   "OFFBOARDING": {
@@ -10436,7 +10463,13 @@
       "ARCHIVED": "Dossier archivé",
       "UNARCHIVED": "Dossier désarchivé",
       "DOCUMENT_ADDED": "Document ajouté",
-      "DOCUMENT_DELETED": "Document supprimé"
+      "DOCUMENT_DELETED": "Document supprimé",
+      "MEETINGS_PLANNED": "Réunions de suivi planifiées",
+      "MEETING_ADDED": "Réunion de suivi ajoutée",
+      "MEETING_CANCELLED": "Réunion de suivi annulée",
+      "MEETING_POSTPONED": "Réunion de suivi reportée",
+      "MEETING_FEEDBACK": "Retour de l'encadrant",
+      "HR_QUESTIONNAIRE": "Questionnaire RH de clôture"
     },
     "COMMON": {
       "CLOSE": "Fermer",
@@ -10500,13 +10533,21 @@
         "PERIOD_REQUIRED": "La période du stage est obligatoire",
         "END_AFTER_START": "La date de fin doit être postérieure à la date de début",
         "STIPEND_NEGATIVE": "La gratification ne peut pas être négative"
-      }
+      },
+      "BLOCK_D": "D. Documents"
     },
     "NEW": {
       "TITLE": "Nouveau dossier stagiaire",
-      "SUBTITLE": "Trois blocs : informations personnelles, académiques et du stage. Le matricule et l'identifiant du stage sont générés automatiquement.",
+      "SUBTITLE": "Quatre blocs : informations personnelles, académiques, du stage et documents. Le matricule et l'identifiant du stage sont générés automatiquement.",
       "SUBMIT": "Créer le dossier",
-      "NO_PAYS": "Aucun pays de votre périmètre n'a de département actif : la création est impossible."
+      "NO_PAYS": "Aucun pays de votre périmètre n'a de département actif : la création est impossible.",
+      "DOCS_ADD": "Ajouter des fichiers",
+      "DOCS_HINT": "PDF, JPG, PNG, DOC, DOCX — 10 Mo au plus ; un type par fichier ; envoyés après la création du dossier.",
+      "DOCS_EMPTY": "Aucun fichier — vous pourrez en ajouter depuis le dossier.",
+      "DOCS_REMOVE": "Retirer le fichier",
+      "DOC_TYPE_REQUIRED": "{{file}} : type de document obligatoire",
+      "DOC_FORMAT": "{{file}} : format non accepté (PDF, JPG, PNG, DOC, DOCX)",
+      "DOC_TOO_BIG": "{{file}} : 10 Mo au plus"
     },
     "EDIT": {
       "TITLE": "Modifier le dossier"
@@ -10605,7 +10646,8 @@
       "HISTORY": "Historique des actions",
       "NO_INTERNSHIP": "Aucun stage.",
       "CREATED": "Créé par {{by}} le {{date}}",
-      "UPDATED": "modifié par {{by}} le {{date}}"
+      "UPDATED": "modifié par {{by}} le {{date}}",
+      "UPLOAD_FAILED": "Dossier créé, mais ces fichiers n'ont pas été envoyés : {{files}}. Ajoutez-les depuis le bloc Documents."
     },
     "CARD": {
       "DEPARTMENT": "Département",
@@ -10714,10 +10756,60 @@
       "SUBTITLE": "Paramètres du module « Gestion des stages ».",
       "HORIZON": "Horizon « prochainement »",
       "DAYS": "jours",
-      "HORIZON_HINT": "Nombre de jours utilisé par les listes « commencent / se terminent prochainement » du tableau de bord (1 à 365).",
+      "HORIZON_HINT": "Nombre de jours utilisé par les listes « commencent / se terminent prochainement » du tableau de bord des stages, actuellement masqué (1 à 365).",
       "RANGE": "Entre 1 et 365 jours",
       "LISTS_INFO": "Les listes Type de stage, Niveau d'études, Établissement et Type de document stagiaire se gèrent dans les listes configurables.",
-      "LISTS_LINK": "Ouvrir les listes configurables"
+      "LISTS_LINK": "Ouvrir les listes configurables",
+      "QUESTION_SETS": {
+        "TITLE": "Questionnaires",
+        "HINT": "Le questionnaire appliqué est le plus précis : type + département, puis type, puis département, puis « tous ». Un seul questionnaire actif par combinaison.",
+        "SUPERVISOR_SECTION": "Questionnaires encadrant (réunion de clôture)",
+        "HR_SECTION": "Questionnaires RH (clôture du stage)",
+        "NEW": "Nouveau questionnaire",
+        "EDIT": "Modifier le questionnaire",
+        "DELETE": "Supprimer le questionnaire",
+        "EMPTY": "Aucun questionnaire.",
+        "AUDIENCE": "Public",
+        "LABEL": "Libellé",
+        "TYPE": "Type de stage",
+        "ALL_TYPES": "Tous les types",
+        "DEPARTMENT": "Département",
+        "ALL_DEPARTMENTS": "Tous les départements",
+        "ACTIVE": "Actif",
+        "ACTIVE_YES": "Actif",
+        "ACTIVE_NO": "Inactif",
+        "QUESTIONS": "Questions",
+        "QUESTION_N": "Question {{n}}",
+        "QUESTION_LABEL": "Libellé de la question",
+        "KIND_LABEL": "Type de réponse",
+        "KIND": {
+          "TEXT": "Texte libre",
+          "RATING_1_5": "Note de 1 à 5",
+          "YES_NO": "Oui / Non",
+          "CHOICE": "Choix dans une liste"
+        },
+        "REQUIRED": "Obligatoire",
+        "CHOICES": "Choix",
+        "CHOICES_HINT": "Un choix par ligne, de 2 à {{max}}.",
+        "ADD_QUESTION": "Ajouter une question",
+        "UP": "Monter",
+        "DOWN": "Descendre",
+        "REMOVE": "Retirer la question",
+        "DELETE_CONFIRM": "Supprimer ? Les réponses déjà données sont conservées.",
+        "SAVED": "Questionnaire enregistré",
+        "DELETED": "Questionnaire supprimé",
+        "ERRORS": {
+          "LABEL_REQUIRED": "Libellé du questionnaire obligatoire",
+          "LABEL_TOO_LONG": "Libellé du questionnaire : {{max}} caractères au plus",
+          "NO_QUESTION": "Au moins une question",
+          "TOO_MANY": "{{max}} questions au plus",
+          "Q_LABEL_REQUIRED": "Question {{n}} : libellé obligatoire",
+          "Q_LABEL_TOO_LONG": "Question {{n}} : {{max}} caractères au plus",
+          "CHOICES_COUNT": "Question {{n}} : de 2 à {{max}} choix",
+          "CHOICE_TOO_LONG": "Question {{n}} : choix de {{max}} caractères au plus",
+          "CHOICE_DUPLICATE": "Question {{n}} : choix en double"
+        }
+      }
     },
     "ACTIVITY": {
       "SEARCH": "Rechercher dans l'historique",
@@ -10742,8 +10834,95 @@
         "ARCHIVED": "Dossier archivé",
         "UNARCHIVED": "Dossier désarchivé",
         "DOCUMENT_ADDED": "Document ajouté",
-        "DOCUMENT_DELETED": "Document supprimé"
+        "DOCUMENT_DELETED": "Document supprimé",
+        "MEETINGS_PLANNED": "Réunions de suivi planifiées",
+        "MEETING_ADDED": "Réunion de suivi ajoutée",
+        "MEETING_CANCELLED": "Réunion de suivi annulée",
+        "MEETING_POSTPONED": "Réunion de suivi reportée",
+        "MEETING_FEEDBACK": "Retour de l'encadrant",
+        "HR_QUESTIONNAIRE": "Questionnaire RH de clôture"
       }
+    },
+    "MEETINGS": {
+      "TITLE": "Réunions de suivi",
+      "EMPTY": "Aucune réunion de suivi planifiée.",
+      "PLAN": "Planifier",
+      "REPLAN": "Replanifier",
+      "ADD": "Ajouter une réunion",
+      "PLAN_TITLE": "Planifier les réunions de suivi",
+      "ADD_TITLE": "Ajouter une réunion de suivi",
+      "PLAN_SUBMIT": "Planifier",
+      "FREQUENCY": "Fréquence",
+      "FREQ": {
+        "WEEKLY": "Chaque semaine",
+        "BIWEEKLY": "Toutes les deux semaines",
+        "MONTHLY": "Chaque mois",
+        "CUSTOM": "Dates libres"
+      },
+      "FIRST_DATE": "Date de la première réunion",
+      "DATE": "Date",
+      "TIME": "Heure",
+      "DURATION": "Durée",
+      "MINUTES": "min",
+      "CUSTOM_ADD": "Ajouter une date",
+      "CUSTOM_REMOVE": "Retirer cette date",
+      "PREVIEW": "{{n}} réunion(s) du {{from}} au {{to}} ; la dernière est la réunion de clôture.",
+      "PREVIEW_LIST": "Voir les dates",
+      "TOO_MANY": "{{max}} réunions au plus : choisissez une fréquence plus espacée.",
+      "IN_PAST": "Une réunion est dans le passé.",
+      "BEFORE_START": "Une réunion précède le début du stage.",
+      "AFTER_END": "Une réunion dépasse la fin du stage.",
+      "NO_DATE": "Choisissez au moins une date et une heure.",
+      "INCOMPLETE": "Chaque ligne doit avoir une date et une heure.",
+      "REPLACE_WARNING": "Les {{n}} réunion(s) à venir seront annulées et remplacées (invitations Teams annulées). Les réunions passées sont conservées.",
+      "ORGANIZER_HINT": "Contactez l'encadrant avant de planifier : les réunions sont figées une fois planifiées (il peut seulement reporter une réunion avant la suivante). Vous êtes l'organisateur Teams ; l'encadrant est invité.",
+      "NUMBER": "Réunion n° {{n}}",
+      "FINAL": "Réunion de clôture",
+      "FINAL_BADGE": "Clôture",
+      "JOIN": "Rejoindre",
+      "STATUS": {
+        "PLANNED": "Planifiée",
+        "POSTPONED": "Reportée",
+        "DONE": "Terminée",
+        "CANCELLED": "Annulée"
+      },
+      "SYNC": {
+        "OK": "Synchronisée Teams",
+        "PENDING": "Synchronisation en cours",
+        "FAILED": "Échec de synchronisation",
+        "DISABLED": "Teams non configuré"
+      },
+      "RESYNC": "Réessayer la synchronisation",
+      "POSTPONED_FROM": "Reportée du {{from}} — {{reason}} (par {{by}})",
+      "FEEDBACK": "Retour de {{by}}, le {{date}}",
+      "FEEDBACK_DUE": "Retour attendu",
+      "REMINDERS": "{{n}} relance(s)",
+      "CANCELLED_BY": "Annulée le {{date}} par {{by}}",
+      "CANCEL": "Annuler",
+      "CANCEL_REASON": "Motif (facultatif)",
+      "CANCEL_CONFIRM": "Annuler cette réunion (invitation Teams annulée) ?",
+      "PLANNED": "Réunions de suivi planifiées",
+      "ADDED": "Réunion de suivi ajoutée",
+      "CANCELLED_TOAST": "Réunion de suivi annulée",
+      "RESYNCED": "Synchronisation relancée",
+      "QUESTIONNAIRE_DUE": "Questionnaire de clôture manquant",
+      "REFRESH": "Actualiser"
+    },
+    "CLOSE_DIALOG": {
+      "TITLE": "Clôturer le stage",
+      "TEXT": "Le stage passera au statut Terminé ; les réunions de suivi futures seront annulées (Teams compris).",
+      "NO_QUESTIONNAIRE": "Aucun questionnaire RH pour ce type de stage et ce département.",
+      "SUBMIT": "Clôturer"
+    },
+    "QUESTIONNAIRES": {
+      "TITLE": "Questionnaires",
+      "SUPERVISOR": "Questionnaire de clôture de l'encadrant",
+      "HR": "Questionnaire RH",
+      "YES": "Oui",
+      "NO": "Non",
+      "RATING": "{{n}} / 5",
+      "MISSING": "Réponse obligatoire",
+      "BY": "par {{by}}, le {{date}}"
     }
   },
   "INTERNSHIPS_GUIDE": {
@@ -10789,12 +10968,12 @@
         "TEXT": "Créez le stagiaire et son premier stage en une fois."
       },
       "BLOCKS": {
-        "TITLE": "Trois blocs",
-        "TEXT": "A : informations personnelles ; B : informations académiques (établissement de la liste ou saisie libre) ; C : le stage (type, sujet, département, encadrant actif, dates, gratification, commentaire)."
+        "TITLE": "Quatre blocs",
+        "TEXT": "A : informations personnelles ; B : informations académiques (établissement de la liste ou saisie libre) ; C : le stage (type, sujet, département, encadrant actif, dates, gratification, commentaire) ; D : documents (plusieurs fichiers, un type par fichier, envoyés juste après la création)."
       },
       "CHECKS": {
         "TITLE": "Contrôles",
-        "TEXT": "Champs obligatoires, email valide, date de fin postérieure au début, encadrant actif du pays. Le matricule STG-… et l'identifiant ST-… sont générés."
+        "TEXT": "Champs obligatoires, email valide, date de fin postérieure au début, encadrant actif du pays, type et format de chaque document. Le matricule (STG-TN-2026-001) et l'identifiant du stage (ST-TN-2026-001) sont générés."
       }
     },
     "DOSSIER": {

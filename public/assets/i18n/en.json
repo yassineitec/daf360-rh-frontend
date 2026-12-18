@@ -1477,7 +1477,7 @@
         "INTERNSHIPS": {
           "CREATE": {
             "Q": "How do I create an intern file?",
-            "A": "Internships › New intern file: fill blocks A (personal), B (academic) and C (internship), then « Create the file ». The intern number and internship id are generated."
+            "A": "Menu Internships › Intern list › « Add an intern »: fill in blocks A (personal), B (academic), C (internship) and, if needed, D (documents), then « Create the file ». Files are uploaded right after the creation; a failed upload never undoes the file, which opens with the list of documents to add again."
           },
           "NEW_INTERNSHIP": {
             "Q": "A former intern comes back: do I create a new file?",
@@ -1489,7 +1489,7 @@
           },
           "CLOSE": {
             "Q": "How do I close an internship?",
-            "A": "In the file, « Close » sets the internship to Completed (not with a manual status). « Reopen » undoes it."
+            "A": "« Close » in the file opens a dialog with the applicable HR questionnaire (required answers as configured); the internship becomes Completed and its future follow-up meetings are cancelled. Not possible with a manual status. « Reopen » undoes the closing (the questionnaire will be asked again)."
           },
           "END_DATE": {
             "Q": "What is the actual end date for?",
@@ -1513,7 +1513,27 @@
           },
           "RIGHTS": {
             "Q": "Which rights for the Internships module?",
-            "A": "View interns, Manage interns and internships, Delete an intern document, Set the actual end date — within the role's country scope."
+            "A": "View interns, Manage interns and internships, Manage interns' follow-up meetings, Delete an intern document, Set the actual end date — within the role's country scope."
+          },
+          "NUMBERING": {
+            "Q": "How are the registration number and the internship id built?",
+            "A": "Intern STG-TN-2026-001, internship ST-TN-2026-001: ISO code of the intern's country, year, 3-digit number restarting at 001 per country and per year."
+          },
+          "MEETINGS": {
+            "Q": "How do I plan the follow-up meetings with the supervisor?",
+            "A": "Once the rhythm is agreed with the supervisor, HR (right « Manage interns' follow-up meetings ») opens the file › Follow-up meetings › « Plan »: every week, every two weeks, every month or free dates, up to the end of the internship; the last one is the closing meeting. Each meeting is a Teams event in the HR officer's calendar with the supervisor invited; it also shows in the home calendar. Meetings are fixed: HR can add one, cancel an upcoming one or plan the future ones again."
+          },
+          "MEETINGS_SUPERVISOR": {
+            "Q": "What does the supervisor do with the meetings?",
+            "A": "In Self-Service › My interns, they can postpone a meeting (reason required, new date before the next meeting) and must give feedback after each meeting: reminder 1 h after the end then every day at 9 am (country time), in-app and by email, until the feedback is given. For the closing meeting they also fill in the supervisor questionnaire."
+          },
+          "QUESTIONNAIRES": {
+            "Q": "Where are the questionnaires configured?",
+            "A": "Administration › Internships (configurable lists right): supervisor (closing meeting) and HR (closing) questionnaires, by internship type and department; ordered questions (text, rating 1 to 5, yes / no, choice), required or not. The most specific applies; deleting a question keeps the answers already given."
+          },
+          "PROFILES": {
+            "Q": "Do interns appear in « Employee profiles »?",
+            "A": "Yes, those whose internship is In progress: « Current interns » section with an Intern badge (click → intern file), visible with an intern read right. No account nor employee file is created; the section hides when an employee-only filter (status, grade, contract, hiring) is set."
           }
         }
       }
@@ -5902,6 +5922,13 @@
     "ACTIVITY": {
       "BUTTON": "Activity",
       "TITLE": "Employee activity"
+    },
+    "INTERNS": {
+      "TITLE": "Current interns ({{n}})",
+      "BADGE": "Intern",
+      "SUPERVISOR": "Supervisor: {{name}}",
+      "PERIOD": "From {{from}} to {{to}}",
+      "OPEN": "Open the intern file"
     }
   },
   "OFFBOARDING": {
@@ -10436,7 +10463,13 @@
       "ARCHIVED": "File archived",
       "UNARCHIVED": "File unarchived",
       "DOCUMENT_ADDED": "Document added",
-      "DOCUMENT_DELETED": "Document deleted"
+      "DOCUMENT_DELETED": "Document deleted",
+      "MEETINGS_PLANNED": "Follow-up meetings planned",
+      "MEETING_ADDED": "Follow-up meeting added",
+      "MEETING_CANCELLED": "Follow-up meeting cancelled",
+      "MEETING_POSTPONED": "Follow-up meeting postponed",
+      "MEETING_FEEDBACK": "Supervisor feedback",
+      "HR_QUESTIONNAIRE": "HR closing questionnaire"
     },
     "COMMON": {
       "CLOSE": "Close",
@@ -10500,13 +10533,21 @@
         "PERIOD_REQUIRED": "The internship period is required",
         "END_AFTER_START": "The end date must be after the start date",
         "STIPEND_NEGATIVE": "The stipend cannot be negative"
-      }
+      },
+      "BLOCK_D": "D. Documents"
     },
     "NEW": {
       "TITLE": "New intern file",
-      "SUBTITLE": "Three blocks: personal, academic and internship information. The intern number and the internship id are generated.",
+      "SUBTITLE": "Four blocks: personal, academic, internship information and documents. The registration number and the internship id are generated automatically.",
       "SUBMIT": "Create the file",
-      "NO_PAYS": "No country of your scope has an active department: creation is not possible."
+      "NO_PAYS": "No country of your scope has an active department: creation is not possible.",
+      "DOCS_ADD": "Add files",
+      "DOCS_HINT": "PDF, JPG, PNG, DOC, DOCX — 10 MB at most; one type per file; uploaded once the file is created.",
+      "DOCS_EMPTY": "No file — you can add some from the intern file.",
+      "DOCS_REMOVE": "Remove the file",
+      "DOC_TYPE_REQUIRED": "{{file}}: document type required",
+      "DOC_FORMAT": "{{file}}: format not accepted (PDF, JPG, PNG, DOC, DOCX)",
+      "DOC_TOO_BIG": "{{file}}: 10 MB at most"
     },
     "EDIT": {
       "TITLE": "Edit the file"
@@ -10605,7 +10646,8 @@
       "HISTORY": "Action history",
       "NO_INTERNSHIP": "No internship.",
       "CREATED": "Created by {{by}} on {{date}}",
-      "UPDATED": "updated by {{by}} on {{date}}"
+      "UPDATED": "updated by {{by}} on {{date}}",
+      "UPLOAD_FAILED": "File created, but these documents were not uploaded: {{files}}. Add them from the Documents block."
     },
     "CARD": {
       "DEPARTMENT": "Department",
@@ -10714,10 +10756,60 @@
       "SUBTITLE": "Settings of the internship management module.",
       "HORIZON": "« Soon » horizon",
       "DAYS": "days",
-      "HORIZON_HINT": "Number of days used by the « starting / ending soon » lists of the dashboard (1 to 365).",
+      "HORIZON_HINT": "Number of days used by the « starting / ending soon » lists of the internships dashboard, currently hidden (1 to 365).",
       "RANGE": "Between 1 and 365 days",
       "LISTS_INFO": "The Internship type, Study level, School and Intern document type lists are managed in the configurable lists.",
-      "LISTS_LINK": "Open the configurable lists"
+      "LISTS_LINK": "Open the configurable lists",
+      "QUESTION_SETS": {
+        "TITLE": "Questionnaires",
+        "HINT": "The applied questionnaire is the most specific one: type + department, then type, then department, then « all ». One active questionnaire per combination.",
+        "SUPERVISOR_SECTION": "Supervisor questionnaires (closing meeting)",
+        "HR_SECTION": "HR questionnaires (internship closing)",
+        "NEW": "New questionnaire",
+        "EDIT": "Edit the questionnaire",
+        "DELETE": "Delete the questionnaire",
+        "EMPTY": "No questionnaire.",
+        "AUDIENCE": "Audience",
+        "LABEL": "Label",
+        "TYPE": "Internship type",
+        "ALL_TYPES": "All types",
+        "DEPARTMENT": "Department",
+        "ALL_DEPARTMENTS": "All departments",
+        "ACTIVE": "Active",
+        "ACTIVE_YES": "Active",
+        "ACTIVE_NO": "Inactive",
+        "QUESTIONS": "Questions",
+        "QUESTION_N": "Question {{n}}",
+        "QUESTION_LABEL": "Question label",
+        "KIND_LABEL": "Answer type",
+        "KIND": {
+          "TEXT": "Free text",
+          "RATING_1_5": "Rating from 1 to 5",
+          "YES_NO": "Yes / No",
+          "CHOICE": "Choice from a list"
+        },
+        "REQUIRED": "Required",
+        "CHOICES": "Choices",
+        "CHOICES_HINT": "One choice per line, 2 to {{max}}.",
+        "ADD_QUESTION": "Add a question",
+        "UP": "Move up",
+        "DOWN": "Move down",
+        "REMOVE": "Remove the question",
+        "DELETE_CONFIRM": "Delete? Answers already given are kept.",
+        "SAVED": "Questionnaire saved",
+        "DELETED": "Questionnaire deleted",
+        "ERRORS": {
+          "LABEL_REQUIRED": "Questionnaire label required",
+          "LABEL_TOO_LONG": "Questionnaire label: {{max}} characters at most",
+          "NO_QUESTION": "At least one question",
+          "TOO_MANY": "{{max}} questions at most",
+          "Q_LABEL_REQUIRED": "Question {{n}}: label required",
+          "Q_LABEL_TOO_LONG": "Question {{n}}: {{max}} characters at most",
+          "CHOICES_COUNT": "Question {{n}}: 2 to {{max}} choices",
+          "CHOICE_TOO_LONG": "Question {{n}}: choices of {{max}} characters at most",
+          "CHOICE_DUPLICATE": "Question {{n}}: duplicate choice"
+        }
+      }
     },
     "ACTIVITY": {
       "SEARCH": "Search the history",
@@ -10742,8 +10834,95 @@
         "ARCHIVED": "File archived",
         "UNARCHIVED": "File unarchived",
         "DOCUMENT_ADDED": "Document added",
-        "DOCUMENT_DELETED": "Document deleted"
+        "DOCUMENT_DELETED": "Document deleted",
+        "MEETINGS_PLANNED": "Follow-up meetings planned",
+        "MEETING_ADDED": "Follow-up meeting added",
+        "MEETING_CANCELLED": "Follow-up meeting cancelled",
+        "MEETING_POSTPONED": "Follow-up meeting postponed",
+        "MEETING_FEEDBACK": "Supervisor feedback",
+        "HR_QUESTIONNAIRE": "HR closing questionnaire"
       }
+    },
+    "MEETINGS": {
+      "TITLE": "Follow-up meetings",
+      "EMPTY": "No follow-up meeting planned.",
+      "PLAN": "Plan",
+      "REPLAN": "Plan again",
+      "ADD": "Add a meeting",
+      "PLAN_TITLE": "Plan the follow-up meetings",
+      "ADD_TITLE": "Add a follow-up meeting",
+      "PLAN_SUBMIT": "Plan",
+      "FREQUENCY": "Frequency",
+      "FREQ": {
+        "WEEKLY": "Every week",
+        "BIWEEKLY": "Every two weeks",
+        "MONTHLY": "Every month",
+        "CUSTOM": "Free dates"
+      },
+      "FIRST_DATE": "Date of the first meeting",
+      "DATE": "Date",
+      "TIME": "Time",
+      "DURATION": "Duration",
+      "MINUTES": "min",
+      "CUSTOM_ADD": "Add a date",
+      "CUSTOM_REMOVE": "Remove this date",
+      "PREVIEW": "{{n}} meeting(s) from {{from}} to {{to}}; the last one is the closing meeting.",
+      "PREVIEW_LIST": "Show the dates",
+      "TOO_MANY": "{{max}} meetings at most: choose a less frequent rhythm.",
+      "IN_PAST": "A meeting is in the past.",
+      "BEFORE_START": "A meeting is before the start of the internship.",
+      "AFTER_END": "A meeting is after the end of the internship.",
+      "NO_DATE": "Pick at least one date and time.",
+      "INCOMPLETE": "Every row needs a date and a time.",
+      "REPLACE_WARNING": "The {{n}} upcoming meeting(s) will be cancelled and replaced (Teams invitations cancelled). Past meetings are kept.",
+      "ORGANIZER_HINT": "Contact the supervisor before planning: meetings are fixed once planned (they can only postpone a meeting before the next one). You are the Teams organiser; the supervisor is invited.",
+      "NUMBER": "Meeting #{{n}}",
+      "FINAL": "Closing meeting",
+      "FINAL_BADGE": "Closing",
+      "JOIN": "Join",
+      "STATUS": {
+        "PLANNED": "Planned",
+        "POSTPONED": "Postponed",
+        "DONE": "Done",
+        "CANCELLED": "Cancelled"
+      },
+      "SYNC": {
+        "OK": "Synced with Teams",
+        "PENDING": "Sync in progress",
+        "FAILED": "Sync failed",
+        "DISABLED": "Teams not configured"
+      },
+      "RESYNC": "Retry the sync",
+      "POSTPONED_FROM": "Postponed from {{from}} — {{reason}} (by {{by}})",
+      "FEEDBACK": "Feedback from {{by}}, on {{date}}",
+      "FEEDBACK_DUE": "Feedback expected",
+      "REMINDERS": "{{n}} reminder(s)",
+      "CANCELLED_BY": "Cancelled on {{date}} by {{by}}",
+      "CANCEL": "Cancel",
+      "CANCEL_REASON": "Reason (optional)",
+      "CANCEL_CONFIRM": "Cancel this meeting (Teams invitation cancelled)?",
+      "PLANNED": "Follow-up meetings planned",
+      "ADDED": "Follow-up meeting added",
+      "CANCELLED_TOAST": "Follow-up meeting cancelled",
+      "RESYNCED": "Sync retried",
+      "QUESTIONNAIRE_DUE": "Closing questionnaire missing",
+      "REFRESH": "Refresh"
+    },
+    "CLOSE_DIALOG": {
+      "TITLE": "Close the internship",
+      "TEXT": "The internship will be Completed; its future follow-up meetings will be cancelled (Teams included).",
+      "NO_QUESTIONNAIRE": "No HR questionnaire for this internship type and department.",
+      "SUBMIT": "Close"
+    },
+    "QUESTIONNAIRES": {
+      "TITLE": "Questionnaires",
+      "SUPERVISOR": "Supervisor's closing questionnaire",
+      "HR": "HR questionnaire",
+      "YES": "Yes",
+      "NO": "No",
+      "RATING": "{{n}} / 5",
+      "MISSING": "Answer required",
+      "BY": "by {{by}}, on {{date}}"
     }
   },
   "INTERNSHIPS_GUIDE": {
@@ -10789,12 +10968,12 @@
         "TEXT": "Create the intern and their first internship at once."
       },
       "BLOCKS": {
-        "TITLE": "Three blocks",
-        "TEXT": "A: personal information; B: academic information (school from the list or free text); C: the internship (type, subject, department, active supervisor, dates, stipend, comment)."
+        "TITLE": "Four blocks",
+        "TEXT": "A: personal information; B: academic information (school from the list or free entry); C: the internship (type, subject, department, active supervisor, dates, stipend, comment); D: documents (several files, one type per file, uploaded right after the creation)."
       },
       "CHECKS": {
         "TITLE": "Checks",
-        "TEXT": "Required fields, valid email, end after start, active supervisor of the country. The STG-… number and ST-… id are generated."
+        "TEXT": "Required fields, valid email, end date after the start, active supervisor of the country, type and format of each document. The registration number (STG-TN-2026-001) and the internship id (ST-TN-2026-001) are generated."
       }
     },
     "DOSSIER": {

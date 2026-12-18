@@ -537,27 +537,29 @@ export const HELP_CONTENT: Record<string, HelpPageContent> = {
     ],
     videos: [],
   },
-  // /rh/stages — « Stages » (tableau de bord, liste, nouveau dossier, dossier, documents, planning).
+  // /rh/stages — « Stages » (liste, nouveau dossier, dossier, documents). V1.1 : tableau de bord et planning masqués.
   'internships': {
     faq: [
       { id: 'internships-create', questionKey: 'GUIDE.CENTER.FAQ.INTERNSHIPS.CREATE.Q', answerKey: 'GUIDE.CENTER.FAQ.INTERNSHIPS.CREATE.A' },
+      { id: 'internships-numbering', questionKey: 'GUIDE.CENTER.FAQ.INTERNSHIPS.NUMBERING.Q', answerKey: 'GUIDE.CENTER.FAQ.INTERNSHIPS.NUMBERING.A' },
       { id: 'internships-new-internship', questionKey: 'GUIDE.CENTER.FAQ.INTERNSHIPS.NEW_INTERNSHIP.Q', answerKey: 'GUIDE.CENTER.FAQ.INTERNSHIPS.NEW_INTERNSHIP.A' },
       { id: 'internships-statuses', questionKey: 'GUIDE.CENTER.FAQ.INTERNSHIPS.STATUSES.Q', answerKey: 'GUIDE.CENTER.FAQ.INTERNSHIPS.STATUSES.A' },
+      { id: 'internships-meetings', questionKey: 'GUIDE.CENTER.FAQ.INTERNSHIPS.MEETINGS.Q', answerKey: 'GUIDE.CENTER.FAQ.INTERNSHIPS.MEETINGS.A' },
+      { id: 'internships-meetings-supervisor', questionKey: 'GUIDE.CENTER.FAQ.INTERNSHIPS.MEETINGS_SUPERVISOR.Q', answerKey: 'GUIDE.CENTER.FAQ.INTERNSHIPS.MEETINGS_SUPERVISOR.A' },
       { id: 'internships-close', questionKey: 'GUIDE.CENTER.FAQ.INTERNSHIPS.CLOSE.Q', answerKey: 'GUIDE.CENTER.FAQ.INTERNSHIPS.CLOSE.A' },
+      { id: 'internships-questionnaires', questionKey: 'GUIDE.CENTER.FAQ.INTERNSHIPS.QUESTIONNAIRES.Q', answerKey: 'GUIDE.CENTER.FAQ.INTERNSHIPS.QUESTIONNAIRES.A' },
       { id: 'internships-end-date', questionKey: 'GUIDE.CENTER.FAQ.INTERNSHIPS.END_DATE.Q', answerKey: 'GUIDE.CENTER.FAQ.INTERNSHIPS.END_DATE.A' },
       { id: 'internships-appraisals', questionKey: 'GUIDE.CENTER.FAQ.INTERNSHIPS.APPRAISALS.Q', answerKey: 'GUIDE.CENTER.FAQ.INTERNSHIPS.APPRAISALS.A' },
       { id: 'internships-documents', questionKey: 'GUIDE.CENTER.FAQ.INTERNSHIPS.DOCUMENTS.Q', answerKey: 'GUIDE.CENTER.FAQ.INTERNSHIPS.DOCUMENTS.A' },
       { id: 'internships-archive', questionKey: 'GUIDE.CENTER.FAQ.INTERNSHIPS.ARCHIVE.Q', answerKey: 'GUIDE.CENTER.FAQ.INTERNSHIPS.ARCHIVE.A' },
-      { id: 'internships-horizon', questionKey: 'GUIDE.CENTER.FAQ.INTERNSHIPS.HORIZON.Q', answerKey: 'GUIDE.CENTER.FAQ.INTERNSHIPS.HORIZON.A' },
+      { id: 'internships-profiles', questionKey: 'GUIDE.CENTER.FAQ.INTERNSHIPS.PROFILES.Q', answerKey: 'GUIDE.CENTER.FAQ.INTERNSHIPS.PROFILES.A' },
       { id: 'internships-rights', questionKey: 'GUIDE.CENTER.FAQ.INTERNSHIPS.RIGHTS.Q', answerKey: 'GUIDE.CENTER.FAQ.INTERNSHIPS.RIGHTS.A' },
     ],
     docs: [
-      { titleKey: 'INTERNSHIPS_GUIDE.DASHBOARD.KPIS.TITLE', textKey: 'INTERNSHIPS_GUIDE.DASHBOARD.KPIS.TEXT' },
       { titleKey: 'INTERNSHIPS_GUIDE.LIST.TOOLBAR.TITLE', textKey: 'INTERNSHIPS_GUIDE.LIST.TOOLBAR.TEXT' },
       { titleKey: 'INTERNSHIPS_GUIDE.NEW.BLOCKS.TITLE', textKey: 'INTERNSHIPS_GUIDE.NEW.BLOCKS.TEXT' },
       { titleKey: 'INTERNSHIPS_GUIDE.DOSSIER.INTERNSHIPS.TITLE', textKey: 'INTERNSHIPS_GUIDE.DOSSIER.INTERNSHIPS.TEXT' },
       { titleKey: 'INTERNSHIPS_GUIDE.DOCUMENTS.WELCOME.TITLE', textKey: 'INTERNSHIPS_GUIDE.DOCUMENTS.WELCOME.TEXT' },
-      { titleKey: 'INTERNSHIPS_GUIDE.PLANNING.VIEWS.TITLE', textKey: 'INTERNSHIPS_GUIDE.PLANNING.VIEWS.TEXT' },
     ],
     videos: [],
   },

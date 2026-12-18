@@ -4,7 +4,7 @@ import {
   academicYearOptions, currentAcademicYear, formatSize, fullName, statusKey, statusVariant,
   validAcademicYear, EMAIL_PATTERN,
 } from './internship-display';
-import { archiveNeedsWarning, INTERN_PERMS, internshipActions } from './internship-access';
+import { archiveNeedsWarning, canManageMeetings, INTERN_PERMS, INTERNS_PAGE, internshipActions } from './internship-access';
 import { toParams } from './internship.service';
 import { InternshipStatus } from './internship.model';
 
@@ -109,5 +109,16 @@ describe('internships query params', () => {
     expect(p.has('to')).toBe(false);
     expect(p.has('archived')).toBe(false);
     expect(toParams({ archived: true }).get('archived')).toBe('true');
+  });
+
+  it('opens the meetings management with the dedicated right only, never archived / cancelled / closed (V1.1)', () => {
+    const meetings = only(INTERN_PERMS.MEETINGS);
+    expect(INTERNS_PAGE).toContain('RH_MANAGE_INTERN_MEETINGS');
+    expect(canManageMeetings(s('IN_PROGRESS'), false, meetings)).toBe(true);
+    expect(canManageMeetings(s('SUSPENDED', 'SUSPENDED'), false, meetings)).toBe(true);
+    expect(canManageMeetings(s('IN_PROGRESS'), false, only(INTERN_PERMS.MANAGE))).toBe(false);
+    expect(canManageMeetings(s('IN_PROGRESS'), true, meetings)).toBe(false);
+    expect(canManageMeetings(s('CANCELLED', 'CANCELLED'), false, meetings)).toBe(false);
+    expect(canManageMeetings(s('COMPLETED', null, true), false, meetings)).toBe(false);
   });
 });

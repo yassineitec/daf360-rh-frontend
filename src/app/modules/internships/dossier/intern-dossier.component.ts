@@ -26,6 +26,7 @@ import { InternshipCardAction, InternshipCardComponent } from './internship-card
 import { InternshipActionDialogComponent, InternshipDialogMode } from './internship-action-dialog.component';
 import { InternDocumentsPanelComponent } from './intern-documents-panel.component';
 import { DocumentUploadModalComponent } from '../documents/document-upload-modal.component';
+import { CloseInternshipDialogComponent } from './close-internship-dialog.component';
 
 const GUIDE_STEPS: GuideStep[] = [
   { icon: 'badge', titleKey: 'INTERNSHIPS_GUIDE.DOSSIER.WELCOME.TITLE', textKey: 'INTERNSHIPS_GUIDE.DOSSIER.WELCOME.TEXT' },
@@ -43,6 +44,9 @@ const AREA_BADGE: Record<string, BadgeVariant> = { INTERN: 'primary', INTERNSHIP
  *
  * Every write answers with the whole dossier, which replaces the shown one. An archived
  * dossier is read-only — only « Désarchiver » remains (design decision 8).
+ *
+ * V1.1: « Clôturer » opens the closing dialog (HR questionnaire); coming from the creation
+ * form, a banner lists the files whose upload failed (navigation state `uploadFailures`).
  */
 @Component({
   selector: 'rh-intern-dossier',
@@ -50,7 +54,8 @@ const AREA_BADGE: Record<string, BadgeVariant> = { INTERN: 'primary', INTERNSHIP
   imports: [
     PageComponent, PageHeaderComponent, ButtonComponent, SectionCardComponent, ProfileFieldComponent,
     HistoryTableComponent, InternshipCardComponent, InternshipActionDialogComponent, InternDocumentsPanelComponent,
-    InternEditModalComponent, InternshipModalComponent, DocumentUploadModalComponent, TranslatePipe, PageGuideComponent,
+    InternEditModalComponent, InternshipModalComponent, DocumentUploadModalComponent, CloseInternshipDialogComponent,
+    TranslatePipe, PageGuideComponent,
   ],
   templateUrl: './intern-dossier.component.html',
 })
@@ -65,6 +70,9 @@ export class InternDossierComponent implements OnInit {
   private router = inject(Router);
 
   readonly dossier = signal<InternDossier | null>(null);
+  /** Files of the creation form not uploaded (V1.1 §2) — read once from the navigation state. */
+  readonly uploadFailures = signal<string[]>(
+    (inject(Router).getCurrentNavigation()?.extras.state?.['uploadFailures'] as string[] | undefined) ?? []);
   readonly loading = signal(true);
   readonly error = signal<string | null>(null);
 
@@ -78,7 +86,9 @@ export class InternDossierComponent implements OnInit {
   readonly dialog = signal<{ mode: InternshipDialogMode; internship: Internship } | null>(null);
   readonly uploading = signal(false);
   /** Inline confirmations: on an internship card, or on the archive button. */
-  readonly cardConfirm = signal<{ id: number; kind: 'close' | 'resume' | 'reopen' } | null>(null);
+  readonly cardConfirm = signal<{ id: number; kind: 'resume' | 'reopen' } | null>(null);
+  /** « Clôturer »: the closing dialog (HR questionnaire). */
+  readonly closing = signal<Internship | null>(null);
   readonly archiveConfirm = signal(false);
   readonly busy = signal(false);
   readonly showPast = signal(false);
@@ -208,7 +218,8 @@ export class InternDossierComponent implements OnInit {
       case 'edit': this.cardConfirm.set(null); this.internshipModal.set({ mode: 'edit', internship: s }); break;
       case 'suspend': case 'cancel': case 'endDate': case 'hrAppraisal':
         this.cardConfirm.set(null); this.dialog.set({ mode: action, internship: s }); break;
-      case 'close': case 'resume': case 'reopen': this.cardConfirm.set({ id: s.id, kind: action }); break;
+      case 'close': this.cardConfirm.set(null); this.closing.set(s); break;
+      case 'resume': case 'reopen': this.cardConfirm.set({ id: s.id, kind: action }); break;
       case 'cancel-confirm': this.cardConfirm.set(null); break;
       case 'confirm': this.runConfirmed(s); break;
     }
@@ -217,14 +228,20 @@ export class InternDossierComponent implements OnInit {
   private runConfirmed(s: Internship): void {
     const c = this.cardConfirm();
     if (!c || c.id !== s.id || this.busy()) return;
-    const call = c.kind === 'close' ? this.svc.close(s.id) : c.kind === 'resume' ? this.svc.resume(s.id) : this.svc.reopen(s.id);
-    const toast = { close: 'INTERNSHIPS.TOAST.CLOSED', resume: 'INTERNSHIPS.TOAST.RESUMED', reopen: 'INTERNSHIPS.TOAST.REOPENED' }[c.kind];
+    const call = c.kind === 'resume' ? this.svc.resume(s.id) : this.svc.reopen(s.id);
+    const toast = { resume: 'INTERNSHIPS.TOAST.RESUMED', reopen: 'INTERNSHIPS.TOAST.REOPENED' }[c.kind];
     this.busy.set(true);
     call.subscribe({
       next: d => { this.busy.set(false); this.cardConfirm.set(null); this.apply(d, toast); },
       // 409 (overlap when reopening / resuming a cancelled one), 422 (transition): server detail.
       error: err => { this.busy.set(false); this.cardConfirm.set(null); this.notify.error(errorMessage(err, this.translate)); },
     });
+  }
+
+  /** The closing dialog already toasted. */
+  onClosed(d: InternDossier): void {
+    this.closing.set(null);
+    this.dossier.set(d);
   }
 
   onDialogDone(d: InternDossier): void {

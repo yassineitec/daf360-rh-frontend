@@ -4,9 +4,10 @@ import { catchError, Observable, of, shareReplay } from 'rxjs';
 
 import { environment } from '../../../environments/environment';
 import {
-  CreateInternPayload, DocumentFilter, InternDocument, InternDossier, InternFilter, InternIdentityPayload,
-  InternListRow, InternshipDashboard, InternshipPayload, InternshipSettings, PaysOption, PlanningFilter,
-  PlanningItem, SupervisorOption,
+  AddMeetingPayload, AnswerPayload, CreateInternPayload, DocumentFilter, InternDocument, InternDossier, InternFilter,
+  InternIdentityPayload, InternListRow, InternProfileRow, InternshipDashboard, InternshipMeeting, InternshipPayload,
+  InternshipQuestionnaires, InternshipSettings, PaysOption, PlanMeetingsPayload, PlanningFilter, PlanningItem,
+  Questionnaire, QuestionSet, QuestionSetPayload, SupervisorOption,
 } from './internship.model';
 
 /**
@@ -66,8 +67,9 @@ export class InternshipService {
     return this.http.post<InternDossier>(`${this.base}/internships/${id}/resume`, {});
   }
 
-  close(id: number): Observable<InternDossier> {
-    return this.http.post<InternDossier>(`${this.base}/internships/${id}/close`, {});
+  /** V1.1: the answers of the applicable HR questionnaire (required ones checked by the server). */
+  close(id: number, answers: AnswerPayload[] = []): Observable<InternDossier> {
+    return this.http.post<InternDossier>(`${this.base}/internships/${id}/close`, { answers });
   }
 
   reopen(id: number): Observable<InternDossier> {
@@ -113,6 +115,66 @@ export class InternshipService {
 
   deleteDocument(docId: number): Observable<void> {
     return this.http.delete<void>(`${this.base}/documents/${docId}`);
+  }
+
+  // ── Réunions de suivi (V1.1) — every write answers with the internship's whole list ──
+  meetings(internshipId: number): Observable<InternshipMeeting[]> {
+    return this.http.get<InternshipMeeting[]>(`${this.base}/internships/${internshipId}/meetings`);
+  }
+
+  planMeetings(internshipId: number, p: PlanMeetingsPayload): Observable<InternshipMeeting[]> {
+    return this.http.post<InternshipMeeting[]>(`${this.base}/internships/${internshipId}/meetings/plan`, p);
+  }
+
+  addMeeting(internshipId: number, p: AddMeetingPayload): Observable<InternshipMeeting[]> {
+    return this.http.post<InternshipMeeting[]>(`${this.base}/internships/${internshipId}/meetings`, p);
+  }
+
+  cancelMeeting(meetingId: number, reason: string | null): Observable<InternshipMeeting[]> {
+    return this.http.post<InternshipMeeting[]>(`${this.base}/meetings/${meetingId}/cancel`, { reason });
+  }
+
+  resyncMeeting(meetingId: number): Observable<InternshipMeeting[]> {
+    return this.http.post<InternshipMeeting[]>(`${this.base}/meetings/${meetingId}/resync`, {});
+  }
+
+  // ── Questionnaires (V1.1) ──
+  questionnaires(internshipId: number): Observable<InternshipQuestionnaires> {
+    return this.http.get<InternshipQuestionnaires>(`${this.base}/internships/${internshipId}/questionnaires`);
+  }
+
+  /** The HR questionnaire applicable to the internship (RH_MANAGE_INTERNS). */
+  hrQuestionnaire(internshipId: number): Observable<Questionnaire> {
+    return this.http.get<Questionnaire>(`${this.base}/internships/${internshipId}/hr-questionnaire`);
+  }
+
+  questionSets(): Observable<QuestionSet[]> {
+    return this.http.get<QuestionSet[]>(`${this.base}/question-sets`);
+  }
+
+  createQuestionSet(p: QuestionSetPayload): Observable<QuestionSet> {
+    return this.http.post<QuestionSet>(`${this.base}/question-sets`, p);
+  }
+
+  updateQuestionSet(id: number, p: QuestionSetPayload): Observable<QuestionSet> {
+    return this.http.put<QuestionSet>(`${this.base}/question-sets/${id}`, p);
+  }
+
+  deleteQuestionSet(id: number): Observable<void> {
+    return this.http.delete<void>(`${this.base}/question-sets/${id}`);
+  }
+
+  // ── Page Profils (V1.1) ──
+  /**
+   * Interns whose internship is En cours. `department` = the label (same filter as the Profils
+   * page); `pays` = navbar flags (`179,64`), sent as repeated `pays` params.
+   */
+  activeProfiles(f: { search?: string; department?: string; pays?: string }): Observable<InternProfileRow[]> {
+    let p = new HttpParams();
+    if (f.search?.trim()) p = p.set('search', f.search.trim());
+    if (f.department?.trim()) p = p.set('department', f.department.trim());
+    for (const id of (f.pays ?? '').split(',').map(s => s.trim()).filter(Boolean)) p = p.append('pays', id);
+    return this.http.get<InternProfileRow[]>(`${this.base}/active-profiles`, { params: p });
   }
 
   // ── Planning, tableau de bord ──────────────────────────────────────────────

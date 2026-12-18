@@ -6,12 +6,16 @@ export const INTERN_PERMS = {
   MANAGE: 'RH_MANAGE_INTERNS',
   DELETE_DOCS: 'RH_DELETE_INTERN_DOCUMENTS',
   END_DATE: 'RH_SET_INTERNSHIP_END_DATE',
+  /** V1.1 — plan / add / cancel / resync follow-up meetings; also opens the read access. */
+  MEETINGS: 'RH_MANAGE_INTERN_MEETINGS',
 } as const;
 
-/** Every « Stages » page opens with any of the four codes (read access, design decision 4). */
+/** Every « Stages » page opens with any of the five codes (read access, design decision 4 + V1.1 decision 16). */
 export const INTERNS_PAGE: string[] = Object.values(INTERN_PERMS);
 /** « Nouveau dossier stagiaire » and every write. */
 export const INTERNS_MANAGE: string[] = [INTERN_PERMS.MANAGE];
+/** Follow-up meetings (V1.1). */
+export const INTERNS_MEETINGS: string[] = [INTERN_PERMS.MEETINGS];
 /** Admin card « Stages » (horizon) — same right as the configurable lists (PUT /settings). */
 export const INTERNS_ADMIN: string[] = ['ADMIN_LISTS'];
 
@@ -48,6 +52,12 @@ export function internshipActions(s: Pick<Internship, 'status' | 'manualStatus' 
     endDate: !archived && has(INTERN_PERMS.END_DATE),
     hrAppraisal: manage,
   };
+}
+
+/** Plan / add / cancel meetings: dedicated right, dossier not archived, internship neither cancelled nor closed. */
+export function canManageMeetings(s: Pick<Internship, 'manualStatus' | 'closed'>, archived: boolean,
+                                  has: (code: string) => boolean): boolean {
+  return !archived && has(INTERN_PERMS.MEETINGS) && s.manualStatus !== 'CANCELLED' && !s.closed;
 }
 
 /** Archiving warns when the current internship is still alive (design decision 8). */

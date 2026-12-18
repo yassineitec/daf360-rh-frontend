@@ -66,6 +66,7 @@ export const PERMISSION_LABELS: Record<string, string> = {
   RH_MANAGE_INTERNS:          'Gérer les stagiaires et les stages',
   RH_DELETE_INTERN_DOCUMENTS: 'Supprimer un document stagiaire',
   RH_SET_INTERNSHIP_END_DATE: 'Saisir la date effective de fin de stage',
+  RH_MANAGE_INTERN_MEETINGS:  'Gérer les réunions de suivi des stagiaires',
   // Module IT
   IT_PROVISIONING:            'Provisioning IT',
   // Administration

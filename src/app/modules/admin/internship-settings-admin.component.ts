@@ -6,20 +6,22 @@ import { ButtonComponent, FormFieldComponent } from '@khalilrebhiitec/daf360';
 import { NotificationService } from '../../core/notification.service';
 import { InternshipService } from '../internships/internship.service';
 import { errorMessage } from '../internships/internship-display';
+import { InternQuestionSetsAdminComponent } from './intern-question-sets-admin.component';
 
 /**
  * Admin › Stages — the « prochainement » horizon of the internships dashboard (§6, decision
  * 4), global (`hr_settings.INTERNSHIP_UPCOMING_DAYS`, 1..365, default 15). Gated on
  * ADMIN_LISTS (InternshipController PUT /settings). The four lists (type de stage, niveau
  * d'études, établissement, type de document stagiaire) are managed in « Listes
- * configurables ».
+ * configurables ». V1.1: the horizon only feeds the dashboard, currently hidden; below it,
+ * the configurable questionnaires (supervisor closing meeting, HR closing).
  */
 @Component({
   selector: 'app-internship-settings-admin',
   standalone: true,
-  imports: [ButtonComponent, FormFieldComponent, RouterLink, TranslatePipe],
+  imports: [ButtonComponent, FormFieldComponent, RouterLink, TranslatePipe, InternQuestionSetsAdminComponent],
   template: `
-    <div class="flex max-w-2xl flex-col gap-6">
+    <div class="flex max-w-5xl flex-col gap-6">
       <div>
         <h2 class="text-title-md font-bold text-on-surface">{{ 'INTERNSHIPS.ADMIN.TITLE' | translate }}</h2>
         <p class="text-body-md text-on-surface-variant">{{ 'INTERNSHIPS.ADMIN.SUBTITLE' | translate }}</p>
@@ -31,7 +33,7 @@ import { errorMessage } from '../internships/internship-display';
         </div>
       }
 
-      <section class="flex flex-col gap-4 rounded-xl border border-outline-variant/40 bg-surface p-5">
+      <section class="flex max-w-2xl flex-col gap-4 rounded-xl border border-outline-variant/40 bg-surface p-5">
         <daf-form-field
           [value]="days()"
           [options]="{ label: ('INTERNSHIPS.ADMIN.HORIZON' | translate), type: 'number', suffixText: ('INTERNSHIPS.ADMIN.DAYS' | translate),
@@ -46,7 +48,7 @@ import { errorMessage } from '../internships/internship-display';
         </div>
       </section>
 
-      <div class="flex items-start gap-2 rounded-xl bg-primary/5 px-4 py-3 text-sm text-on-surface-variant">
+      <div class="flex max-w-2xl items-start gap-2 rounded-xl bg-primary/5 px-4 py-3 text-sm text-on-surface-variant">
         <span class="material-symbols-outlined text-[18px] text-primary">list_alt</span>
         <span>
           {{ 'INTERNSHIPS.ADMIN.LISTS_INFO' | translate }}
@@ -55,6 +57,8 @@ import { errorMessage } from '../internships/internship-display';
           </a>
         </span>
       </div>
+
+      <app-intern-question-sets-admin />
     </div>
   `,
 })

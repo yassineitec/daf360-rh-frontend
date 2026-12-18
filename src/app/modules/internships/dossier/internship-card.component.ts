@@ -3,6 +3,8 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonComponent, StatusBadgeComponent } from '@khalilrebhiitec/daf360';
 
 import { ProfileFieldComponent } from '../../../shared/detail/profile-field.component';
+import { InternshipMeetingsComponent } from '../meetings/internship-meetings.component';
+import { QuestionnaireAnswersComponent } from '../questionnaires/questionnaire-answers.component';
 import { Internship } from '../internship.model';
 import { InternshipActions, NO_INTERNSHIP_ACTIONS } from '../internship-access';
 import {
@@ -20,14 +22,19 @@ export type InternshipCardAction =
  * status (reason, by, on), closing, and the two distinct appraisals — RH (editable here)
  * and supervisor (read-only: entered in the supervisor's Self-Service).
  *
- * Buttons follow `actions` (rights × status). Clôturer / Reprendre / Rouvrir ask an inline
- * « Confirmer ? Oui / Non » (`confirming`), never a browser `confirm()`.
+ * Buttons follow `actions` (rights × status). Reprendre / Rouvrir ask an inline
+ * « Confirmer ? Oui / Non » (`confirming`), never a browser `confirm()`; Clôturer opens the
+ * closing dialog (HR questionnaire, V1.1). Below the appraisals (V1.1): the follow-up
+ * meetings and the questionnaires' answers.
  */
 @Component({
   selector: 'rh-internship-card',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ButtonComponent, StatusBadgeComponent, ProfileFieldComponent, TranslatePipe],
+  imports: [
+    ButtonComponent, StatusBadgeComponent, ProfileFieldComponent, InternshipMeetingsComponent, QuestionnaireAnswersComponent,
+    TranslatePipe,
+  ],
   template: `
     @let s = internship();
     <article class="flex flex-col gap-5 rounded-xl border border-outline-variant/40 bg-surface p-5">
@@ -139,6 +146,9 @@ export type InternshipCardAction =
           <span class="text-body-sm text-on-surface-variant">{{ 'INTERNSHIPS.CARD.SUPERVISOR_APPRAISAL_HINT' | translate }}</span>
         </section>
       </div>
+
+      <rh-internship-meetings [internship]="s" [archived]="archived()" />
+      <rh-questionnaire-answers [internshipId]="s.id" [refreshKey]="s.closedAt" />
     </article>
   `,
 })
@@ -147,8 +157,10 @@ export class InternshipCardComponent {
 
   readonly internship = input.required<Internship>();
   readonly actions = input<InternshipActions>(NO_INTERNSHIP_ACTIONS);
-  /** Action waiting for the inline confirmation (close / resume / reopen), if any. */
-  readonly confirming = input<'close' | 'resume' | 'reopen' | null>(null);
+  /** Action waiting for the inline confirmation (resume / reopen), if any. */
+  readonly confirming = input<'resume' | 'reopen' | null>(null);
+  /** The dossier is archived (read-only meetings). */
+  readonly archived = input(false);
   readonly busy = input(false);
 
   readonly act = output<InternshipCardAction>();
@@ -158,7 +170,7 @@ export class InternshipCardComponent {
   private readonly locale = computed(() => localeOf(this.translate.currentLang()));
 
   protected readonly anyAction = computed(() => Object.values(this.actions()).some(Boolean));
-  protected readonly confirmKey = computed(() => `INTERNSHIPS.ACTIONS.CONFIRM_${(this.confirming() ?? 'close').toUpperCase()}`);
+  protected readonly confirmKey = computed(() => `INTERNSHIPS.ACTIONS.CONFIRM_${(this.confirming() ?? 'resume').toUpperCase()}`);
   protected readonly amount = computed(() => {
     const s = this.internship();
     return s.stipendAmount === null ? '—' : formatAmount(s.stipendAmount, s.stipendCurrency, this.locale());

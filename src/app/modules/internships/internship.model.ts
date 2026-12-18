@@ -10,7 +10,8 @@ export type InternshipManualStatus = 'SUSPENDED' | 'CANCELLED';
 export type InternshipEvent =
   | 'CREATED' | 'INTERN_UPDATED' | 'INTERNSHIP_CREATED' | 'UPDATED' | 'STATUS_MANUAL' | 'STATUS_MANUAL_REMOVED'
   | 'CLOSED' | 'REOPENED' | 'END_DATE_SET' | 'HR_APPRAISAL' | 'SUPERVISOR_APPRAISAL' | 'ARCHIVED' | 'UNARCHIVED'
-  | 'DOCUMENT_ADDED' | 'DOCUMENT_DELETED';
+  | 'DOCUMENT_ADDED' | 'DOCUMENT_DELETED'
+  | 'MEETINGS_PLANNED' | 'MEETING_ADDED' | 'MEETING_CANCELLED' | 'MEETING_POSTPONED' | 'MEETING_FEEDBACK' | 'HR_QUESTIONNAIRE';
 
 /** `InternIdentityRequest` — blocks A + B. `paysId` is read at creation only (immutable afterwards). */
 export interface InternIdentityPayload {
@@ -116,3 +117,70 @@ export interface PaysOption { id: number; label: string; currency: string | null
 
 /** `InternshipSettingsDto`. */
 export interface InternshipSettings { upcomingDays: number; }
+
+// ── Réunions de suivi (V1.1) ────────────────────────────────────────────────
+export type MeetingStatus = 'PLANNED' | 'POSTPONED' | 'DONE' | 'CANCELLED';
+export type MeetingSyncStatus = 'PENDING' | 'OK' | 'FAILED' | 'DISABLED';
+export type MeetingFrequency = 'WEEKLY' | 'BIWEEKLY' | 'MONTHLY' | 'CUSTOM';
+export const MEETING_FREQUENCIES: MeetingFrequency[] = ['WEEKLY', 'BIWEEKLY', 'MONTHLY', 'CUSTOM'];
+
+/**
+ * `MeetingDto` — instants ISO with offset; `postponeAfter` / `postponeLimit` = bounds (exclusive) of a
+ * postponement (when `upcoming`); `questionnaireDue` = closing meeting whose supervisor questionnaire is
+ * still missing. `syncStatus` PENDING = the Teams synchronisation runs asynchronously after the write.
+ */
+export interface InternshipMeeting {
+  id: number; internshipId: number; seq: number; startAt: string; endAt: string; durationMinutes: number;
+  isFinal: boolean; status: MeetingStatus; organizerUserId: number; organizerName: string | null; joinUrl: string | null;
+  syncStatus: MeetingSyncStatus; syncError: string | null;
+  postponedFrom: string | null; postponeReason: string | null; postponedByName: string | null; postponedAt: string | null;
+  cancelReason: string | null; cancelledByName: string | null; cancelledAt: string | null;
+  feedbackText: string | null; feedbackByName: string | null; feedbackAt: string | null;
+  reminderCount: number; lastReminderAt: string | null;
+  upcoming: boolean; feedbackDue: boolean; postponeLimit: string | null; timeZone: string;
+  postponeAfter: string | null; questionnaireDue: boolean;
+}
+/** `PlanMeetingsRequest` — `firstStartAt` for WEEKLY / BIWEEKLY / MONTHLY, `customStarts` for CUSTOM. */
+export interface PlanMeetingsPayload {
+  frequency: MeetingFrequency; firstStartAt: string | null; durationMinutes: number; customStarts: string[] | null;
+}
+/** `AddMeetingRequest`. */
+export interface AddMeetingPayload { startAt: string; durationMinutes: number; }
+
+// ── Questionnaires (V1.1) ───────────────────────────────────────────────────
+export type QuestionAudience = 'SUPERVISOR' | 'HR';
+export type QuestionKind = 'TEXT' | 'RATING_1_5' | 'YES_NO' | 'CHOICE';
+export const QUESTION_KINDS: QuestionKind[] = ['TEXT', 'RATING_1_5', 'YES_NO', 'CHOICE'];
+/** `QuestionDto`. */
+export interface Question { id: number; order: number; label: string; kind: QuestionKind; choices: string[]; required: boolean; }
+/** `QuestionnaireDto` — `setId` null = no applicable questionnaire (nothing to fill). */
+export interface Questionnaire { setId: number | null; label: string | null; audience: QuestionAudience; questions: Question[]; }
+/** `AnswerRequest` — TEXT / CHOICE → `text`; RATING_1_5 → `number` 1..5; YES_NO → `number` 1 / 0. */
+export interface AnswerPayload { questionId: number; text: string | null; number: number | null; }
+/** `AnswerDto` — label, kind and order copied at answer time (`questionId` null once the question is deleted). */
+export interface Answer {
+  questionId: number | null; questionLabel: string; kind: QuestionKind; order: number; text: string | null;
+  number: number | null; meetingId: number | null; answeredByName: string | null; answeredAt: string;
+}
+/** `InternshipQuestionnairesDto`. */
+export interface InternshipQuestionnaires { supervisor: Answer[]; hr: Answer[]; }
+/** `QuestionRequest`. */
+export interface QuestionPayload { label: string; kind: QuestionKind; choices: string[] | null; required: boolean; }
+/** `QuestionSetRequest` — `typeId` / `departmentId` null = every type / department. */
+export interface QuestionSetPayload {
+  audience: QuestionAudience; typeId: number | null; departmentId: number | null; label: string; active: boolean;
+  questions: QuestionPayload[];
+}
+/** `QuestionSetDto`. */
+export interface QuestionSet extends Omit<QuestionSetPayload, 'questions'> {
+  id: number; typeLabel: string | null; departmentLabel: string | null; questions: Question[];
+  updatedByName: string | null; updatedAt: string | null;
+}
+
+// ── Page Profils (V1.1) ─────────────────────────────────────────────────────
+/** `InternProfileRowDto` — an intern whose internship is En cours (`GET /active-profiles`). */
+export interface InternProfileRow {
+  internId: number; matricule: string; firstName: string; lastName: string; paysId: number | null; paysLabel: string | null;
+  departmentLabel: string | null; supervisorName: string | null; internshipId: number; reference: string;
+  startDate: string; endDate: string; effectiveEndDate: string;
+}
