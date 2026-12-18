@@ -1,0 +1,190 @@
+import { inject, Injectable } from '@angular/core';
+import { HttpClient, HttpParams } from '@angular/common/http';
+import { Observable } from 'rxjs';
+
+import { environment } from '../../../environments/environment';
+import {
+  CreateInternPayload, DocumentFilter, InternDocument, InternDossier, InternFilter, InternIdentityPayload,
+  InternListRow, InternshipDashboard, InternshipPayload, InternshipSettings, PaysOption, PlanningFilter,
+  PlanningItem, SupervisorOption,
+} from './internship.model';
+
+/**
+ * One service for the « Stages » screens (`/api/hr/internships`, InternshipController).
+ * The server re-checks every right and the country scope: out of scope → 404, missing
+ * right → 403, invalid transition → 422, archived dossier / overlapping period → 409.
+ * Every write on a dossier answers with the whole `InternDossier`.
+ */
+@Injectable({ providedIn: 'root' })
+export class InternshipService {
+  private http = inject(HttpClient);
+  private base = `${environment.hrApiUrl}/api/hr/internships`;
+
+  // ── Stagiaires ─────────────────────────────────────────────────────────────
+  list(f: InternFilter = {}): Observable<InternListRow[]> {
+    return this.http.get<InternListRow[]>(`${this.base}/interns`, { params: toParams(f) });
+  }
+
+  get(id: number): Observable<InternDossier> {
+    return this.http.get<InternDossier>(`${this.base}/interns/${id}`);
+  }
+
+  create(p: CreateInternPayload): Observable<InternDossier> {
+    return this.http.post<InternDossier>(`${this.base}/interns`, p);
+  }
+
+  updateIntern(id: number, p: InternIdentityPayload): Observable<InternDossier> {
+    return this.http.put<InternDossier>(`${this.base}/interns/${id}`, p);
+  }
+
+  addInternship(internId: number, p: InternshipPayload): Observable<InternDossier> {
+    return this.http.post<InternDossier>(`${this.base}/interns/${internId}/internships`, p);
+  }
+
+  archive(id: number): Observable<InternDossier> {
+    return this.http.post<InternDossier>(`${this.base}/interns/${id}/archive`, {});
+  }
+
+  unarchive(id: number): Observable<InternDossier> {
+    return this.http.post<InternDossier>(`${this.base}/interns/${id}/unarchive`, {});
+  }
+
+  // ── Stages ─────────────────────────────────────────────────────────────────
+  updateInternship(id: number, p: InternshipPayload): Observable<InternDossier> {
+    return this.http.put<InternDossier>(`${this.base}/internships/${id}`, p);
+  }
+
+  suspend(id: number, reason: string): Observable<InternDossier> {
+    return this.http.post<InternDossier>(`${this.base}/internships/${id}/suspend`, { reason });
+  }
+
+  cancel(id: number, reason: string): Observable<InternDossier> {
+    return this.http.post<InternDossier>(`${this.base}/internships/${id}/cancel`, { reason });
+  }
+
+  resume(id: number): Observable<InternDossier> {
+    return this.http.post<InternDossier>(`${this.base}/internships/${id}/resume`, {});
+  }
+
+  close(id: number): Observable<InternDossier> {
+    return this.http.post<InternDossier>(`${this.base}/internships/${id}/close`, {});
+  }
+
+  reopen(id: number): Observable<InternDossier> {
+    return this.http.post<InternDossier>(`${this.base}/internships/${id}/reopen`, {});
+  }
+
+  /** `null` clears the actual end date (the planned one applies again). */
+  setActualEndDate(id: number, date: string | null): Observable<InternDossier> {
+    return this.http.put<InternDossier>(`${this.base}/internships/${id}/actual-end-date`, { date });
+  }
+
+  setHrAppraisal(id: number, text: string | null): Observable<InternDossier> {
+    return this.http.put<InternDossier>(`${this.base}/internships/${id}/hr-appraisal`, { text });
+  }
+
+  // ── Documents ──────────────────────────────────────────────────────────────
+  documents(f: DocumentFilter = {}): Observable<InternDocument[]> {
+    let p = paysParams(f.paysId);
+    if (f.typeId) p = p.set('typeId', String(f.typeId));
+    if (f.internId) p = p.set('internId', String(f.internId));
+    if (f.internshipId) p = p.set('internshipId', String(f.internshipId));
+    if (f.q?.trim()) p = p.set('q', f.q.trim());
+    return this.http.get<InternDocument[]>(`${this.base}/documents`, { params: p });
+  }
+
+  upload(internId: number, file: File, typeId: number, internshipId?: number | null): Observable<InternDocument> {
+    const body = new FormData();
+    body.append('file', file);
+    body.append('typeId', String(typeId));
+    if (internshipId) body.append('internshipId', String(internshipId));
+    return this.http.post<InternDocument>(`${this.base}/interns/${internId}/documents`, body);
+  }
+
+  /**
+   * The file's bytes, through HttpClient so the interceptor adds the token; the caller opens
+   * it with `URL.createObjectURL` (see `openBlob`).
+   */
+  documentBlob(docId: number, download: boolean): Observable<Blob> {
+    return this.http.get(`${this.base}/documents/${docId}`, {
+      params: download ? { download: 'true' } : {}, responseType: 'blob',
+    });
+  }
+
+  deleteDocument(docId: number): Observable<void> {
+    return this.http.delete<void>(`${this.base}/documents/${docId}`);
+  }
+
+  // ── Planning, tableau de bord ──────────────────────────────────────────────
+  planning(f: PlanningFilter = {}): Observable<PlanningItem[]> {
+    return this.http.get<PlanningItem[]>(`${this.base}/planning`, { params: toParams(f) });
+  }
+
+  dashboard(pays?: string): Observable<InternshipDashboard> {
+    return this.http.get<InternshipDashboard>(`${this.base}/dashboard`, { params: paysParams(pays) });
+  }
+
+  // ── Référentiel, paramètres ────────────────────────────────────────────────
+  /**
+   * Active employees eligible as supervisor. `paysId` = the intern's country (forms: the
+   * supervisor must be an employee OF that country); omitted = the caller's whole scope
+   * (list filter only).
+   */
+  supervisors(paysId?: number | null): Observable<SupervisorOption[]> {
+    return this.http.get<SupervisorOption[]>(`${this.base}/supervisors`, { params: paysId ? { paysId: String(paysId) } : {} });
+  }
+
+  /** Countries proposable at creation, with their stipend currency (RH_MANAGE_INTERNS). */
+  paysOptions(): Observable<PaysOption[]> {
+    return this.http.get<PaysOption[]>(`${this.base}/pays-options`);
+  }
+
+  settings(): Observable<InternshipSettings> {
+    return this.http.get<InternshipSettings>(`${this.base}/settings`);
+  }
+
+  saveSettings(s: InternshipSettings): Observable<InternshipSettings> {
+    return this.http.put<InternshipSettings>(`${this.base}/settings`, s);
+  }
+}
+
+function paysParams(pays: string | undefined): HttpParams {
+  let p = new HttpParams();
+  for (const id of (pays ?? '').split(',').map(s => s.trim()).filter(Boolean)) p = p.append('paysId', id);
+  return p;
+}
+
+/**
+ * Empty values are dropped; `paysId` (`179,64`) and `status` are repeated params (Spring
+ * binds them to a `List`); `archived` is sent only when true.
+ */
+export function toParams(f: InternFilter): HttpParams {
+  let p = paysParams(f.paysId);
+  if (f.q?.trim()) p = p.set('q', f.q.trim());
+  if (f.typeId) p = p.set('typeId', String(f.typeId));
+  if (f.departmentId) p = p.set('departmentId', String(f.departmentId));
+  if (f.supervisorId) p = p.set('supervisorId', String(f.supervisorId));
+  for (const s of f.status ?? []) p = p.append('status', s);
+  if (f.from) p = p.set('from', f.from);
+  if (f.to) p = p.set('to', f.to);
+  if (f.archived) p = p.set('archived', 'true');
+  return p;
+}
+
+/**
+ * Opens a blob in a tab opened beforehand (popup blockers allow `window.open` only inside
+ * the click), or saves it under `fileName`. The object URL is revoked after 60 s.
+ */
+export function openBlob(blob: Blob, fileName: string, tab: Window | null, download: boolean): void {
+  const url = URL.createObjectURL(blob);
+  if (!download && tab) {
+    tab.location.href = url;
+  } else {
+    tab?.close();
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = fileName;
+    a.click();
+  }
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}

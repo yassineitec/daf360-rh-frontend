@@ -9,6 +9,7 @@ import { ProfilesEffects } from './store/profiles.effects';
 import { TranslateService, TranslateLoader, provideChildTranslateService } from '@ngx-translate/core';
 import { permissionGuard, provideDafAccess } from '@khalilrebhiitec/daf360';
 import { MISSIONS_EXPENSES_PAGE, MISSIONS_PAGE } from './modules/missions/mission-access';
+import { INTERNS_PAGE } from './modules/internships/internship-access';
 import { InlineTranslateLoader } from './core/inline-translate.loader';
 import { environment } from '../environments/environment';
 
@@ -155,6 +156,14 @@ export const routes: Routes = [
         data: { permissions: [...MISSIONS_PAGE, ...MISSIONS_EXPENSES_PAGE] },
         loadChildren: () =>
           import('./modules/missions/missions.routes').then(m => m.MISSIONS_ROUTES),
+      },
+      // « Stages » (V1) : tableau de bord, liste, nouveau dossier, dossier, documents, planning. Droits et
+      // périmètre pays dans rh-service (InternAccess).
+      {
+        path: 'stages',
+        canActivate: [permissionGuard],
+        data: { permissions: [...INTERNS_PAGE] },
+        loadChildren: () => import('./modules/internships/internships.routes').then(m => m.INTERNSHIPS_ROUTES),
       },
       // Old « Billeterie / Frais des missions » desk — bookmarks and notification links land on the new page.
       { path: 'billeterie', redirectTo: 'missions/frais', pathMatch: 'full' },

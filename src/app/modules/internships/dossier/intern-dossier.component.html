@@ -1,0 +1,165 @@
+<!-- /rh/stages/stagiaires/:id — dossier stagiaire. -->
+<daf-page [loading]="loading()" [kpis]="0" [breadcrumbs]="true">
+
+  @if (error() && !dossier()) {
+    <div class="flex flex-col items-start gap-3">
+      <div class="flex items-center gap-2 rounded-xl bg-danger/10 px-4 py-3 text-sm text-danger">
+        <span class="material-symbols-outlined text-[18px]">error</span>{{ error() }}
+      </div>
+      <daf-button [options]="{ variant: 'secondary', iconStart: 'arrow_back', label: ('INTERNSHIPS.COMMON.BACK' | translate) }" (onClick)="back()" />
+    </div>
+  }
+
+  @if (dossier(); as d) {
+    <daf-page-header data-guide="header"
+      [title]="name()"
+      [subtitle]="subtitle()"
+      [badges]="badges()"
+      [breadcrumbs]="breadcrumbs()">
+      @if (manageable()) {
+        <div pageActions class="flex flex-wrap items-center gap-2">
+          <daf-button [options]="{ variant: 'secondary', iconStart: 'edit', label: ('INTERNSHIPS.ACTIONS.EDIT_DOSSIER' | translate) }"
+            (onClick)="editingIntern.set(d)" />
+          <daf-button [options]="{ variant: 'secondary', iconStart: 'inventory_2', label: ('INTERNSHIPS.ACTIONS.ARCHIVE' | translate) }"
+            (onClick)="archiveConfirm.set(true)" />
+          <daf-button [options]="{ variant: 'teal', iconStart: 'add', label: ('INTERNSHIPS.ACTIONS.NEW_INTERNSHIP' | translate) }"
+            (onClick)="internshipModal.set({ mode: 'new', internship: null })" />
+        </div>
+      }
+    </daf-page-header>
+
+    @if (archiveConfirm() && !d.archived) {
+      <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-danger/30 bg-danger/5 px-4 py-3">
+        <div class="flex items-start gap-2 text-body-md text-on-surface">
+          <span class="material-symbols-outlined text-[18px] text-danger">inventory_2</span>
+          <div class="flex flex-col">
+            <span class="font-semibold">{{ 'INTERNSHIPS.ACTIONS.CONFIRM_ARCHIVE' | translate }}</span>
+            @if (archiveWarning()) {
+              <span class="text-body-sm text-warning">{{ 'INTERNSHIPS.ACTIONS.ARCHIVE_WARNING' | translate:{ status: (current()?.status ? (('INTERNSHIPS.STATUS.' + current()!.status) | translate) : '') } }}</span>
+            }
+            <span class="text-body-sm text-on-surface-variant">{{ 'INTERNSHIPS.ACTIONS.ARCHIVE_HINT' | translate }}</span>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <daf-button [options]="{ variant: 'secondary', size: 'sm', label: ('INTERNSHIPS.COMMON.NO' | translate), disabled: busy() }" (onClick)="archiveConfirm.set(false)" />
+          <daf-button [options]="{ variant: 'danger', size: 'sm', iconStart: 'inventory_2', label: ('INTERNSHIPS.COMMON.YES' | translate), loading: busy() }" (onClick)="toggleArchive()" />
+        </div>
+      </div>
+    }
+
+    @if (d.archived) {
+      <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-surface-container-low px-4 py-3">
+        <span class="flex items-center gap-2 text-body-md text-on-surface">
+          <span class="material-symbols-outlined text-[18px] text-outline">inventory_2</span>
+          {{ 'INTERNSHIPS.DOSSIER.ARCHIVED_BANNER' | translate:{ date: dateTime(d.archivedAt), by: d.archivedByName ?? '—' } }}
+        </span>
+        @if (canManage()) {
+          @if (archiveConfirm()) {
+            <div class="flex items-center gap-2">
+              <span class="text-body-sm font-semibold">{{ 'INTERNSHIPS.ACTIONS.CONFIRM_UNARCHIVE' | translate }}</span>
+              <daf-button [options]="{ variant: 'secondary', size: 'sm', label: ('INTERNSHIPS.COMMON.NO' | translate), disabled: busy() }" (onClick)="archiveConfirm.set(false)" />
+              <daf-button [options]="{ variant: 'teal', size: 'sm', label: ('INTERNSHIPS.COMMON.YES' | translate), loading: busy() }" (onClick)="toggleArchive()" />
+            </div>
+          } @else {
+            <daf-button [options]="{ variant: 'teal', size: 'sm', iconStart: 'unarchive', label: ('INTERNSHIPS.ACTIONS.UNARCHIVE' | translate) }"
+              (onClick)="archiveConfirm.set(true)" />
+          }
+        }
+      </div>
+    }
+
+    <div class="grid grid-cols-1 gap-6 xl:grid-cols-2">
+      <rh-section-card [title]="'INTERNSHIPS.FORM.BLOCK_A' | translate" icon="person">
+        <div class="grid grid-cols-1 gap-x-8 gap-y-5 min-[420px]:grid-cols-2">
+          @for (row of personalRows(); track row.label) {
+            <rh-profile-field [label]="row.label" [value]="row.value" variant="stacked" />
+          }
+        </div>
+      </rh-section-card>
+      <rh-section-card [title]="'INTERNSHIPS.FORM.BLOCK_B' | translate" icon="school">
+        <div class="grid grid-cols-1 gap-x-8 gap-y-5 min-[420px]:grid-cols-2">
+          @for (row of academicRows(); track row.label) {
+            <rh-profile-field [label]="row.label" [value]="row.value" variant="stacked" />
+          }
+        </div>
+        <p class="mt-5 text-body-sm text-outline">
+          {{ 'INTERNSHIPS.DOSSIER.CREATED' | translate:{ by: d.createdByName ?? '—', date: dateTime(d.createdAt) } }}
+          @if (d.updatedAt) { · {{ 'INTERNSHIPS.DOSSIER.UPDATED' | translate:{ by: d.updatedByName ?? '—', date: dateTime(d.updatedAt) } }} }
+        </p>
+      </rh-section-card>
+    </div>
+
+    <rh-section-card data-guide="internships" [title]="'INTERNSHIPS.DOSSIER.INTERNSHIPS' | translate" icon="work">
+      <div class="flex flex-col gap-4">
+        @if (current(); as s) {
+          <rh-internship-card
+            [internship]="s" [actions]="actionsOf(s)"
+            [confirming]="cardConfirm()?.id === s.id ? cardConfirm()!.kind : null" [busy]="busy()"
+            (act)="onCard(s, $event)" />
+        } @else {
+          <p class="text-body-md text-on-surface-variant">{{ 'INTERNSHIPS.DOSSIER.NO_INTERNSHIP' | translate }}</p>
+        }
+        @if (past().length) {
+          <daf-button
+            [options]="{ variant: 'ghost', size: 'sm', iconStart: showPast() ? 'expand_less' : 'expand_more',
+                         label: ('INTERNSHIPS.DOSSIER.PAST' | translate:{ count: past().length }) }"
+            (onClick)="showPast.set(!showPast())" />
+          @if (showPast()) {
+            @for (s of past(); track s.id) {
+              <rh-internship-card
+                [internship]="s" [actions]="actionsOf(s)"
+                [confirming]="cardConfirm()?.id === s.id ? cardConfirm()!.kind : null" [busy]="busy()"
+                (act)="onCard(s, $event)" />
+            }
+          }
+        }
+      </div>
+    </rh-section-card>
+
+    <rh-section-card data-guide="documents" [title]="'INTERNSHIPS.DOSSIER.DOCUMENTS' | translate" icon="folder_open">
+      @if (manageable()) {
+        <div class="mb-4 flex justify-end">
+          <daf-button [options]="{ variant: 'teal', size: 'sm', iconStart: 'upload_file', label: ('INTERNSHIPS.DOCUMENTS.ADD' | translate) }"
+            (onClick)="uploading.set(true)" />
+        </div>
+      }
+      <rh-intern-documents-panel
+        [documents]="d.documents"
+        [archivedInternIds]="archivedSet()"
+        (changed)="reload()" />
+    </rh-section-card>
+
+    <rh-section-card data-guide="history" [title]="'INTERNSHIPS.DOSSIER.HISTORY' | translate" icon="history">
+      <rh-history-table mode="feed" [showExport]="false"
+        [i18n]="'INTERNSHIPS.ACTIVITY'"
+        [entries]="feed()"
+        [categoryBadges]="areaBadges" [categoryOrder]="areaOrder"
+        [exporter]="noExport" exportFileName="" />
+    </rh-section-card>
+  }
+</daf-page>
+
+<rh-intern-edit-modal [dossier]="editingIntern()" (closed)="editingIntern.set(null)" (saved)="onInternSaved($event)" />
+
+<rh-internship-modal
+  [open]="!!internshipModal()"
+  [mode]="internshipModal()?.mode ?? 'new'"
+  [dossier]="dossier()"
+  [internship]="internshipModal()?.internship ?? null"
+  (closed)="internshipModal.set(null)"
+  (saved)="onInternshipSaved($event)" />
+
+<rh-internship-action-dialog
+  [mode]="dialog()?.mode ?? 'suspend'"
+  [internship]="dialog()?.internship ?? null"
+  (closed)="dialog.set(null)"
+  (done)="onDialogDone($event)" />
+
+<rh-document-upload-modal
+  [open]="uploading()"
+  [intern]="dossier() ? { id: dossier()!.id, label: dossier()!.matricule + ' — ' + name() } : null"
+  [internships]="dossier()?.internships ?? []"
+  (closed)="uploading.set(false)"
+  (done)="onUploaded($event)" />
+
+<rh-page-guide storageKey="internship-dossier" [steps]="guideSteps" />

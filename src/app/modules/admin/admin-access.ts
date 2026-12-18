@@ -45,6 +45,8 @@ export const ADMIN_TAB_ACCESS = {
   'help-faq':            ['RH_ADMIN_HELP_FAQ'],
   /** AuditController (new code, RH-050). */
   'audit':               ['RH_VIEW_AUDIT_LOG'],
+  /** InternshipController PUT /settings (horizon « prochainement » des stages). */
+  'internships':         ['ADMIN_LISTS'],
 } as const satisfies Record<AdminTab, readonly string[]>;
 
 /**

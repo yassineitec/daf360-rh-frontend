@@ -1,0 +1,461 @@
+import { Component, computed, effect, inject, OnInit, signal, untracked, viewChild } from '@angular/core';
+import { Router } from '@angular/router';
+import { catchError, of, Subscription } from 'rxjs';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import {
+  BadgeCell, ButtonComponent, DafCellDirective, DataTableComponent, EntityCardComponent, EntityCardOptions,
+  FilterField, FilterResult, MetricCardComponent, PageComponent, PageHeaderComponent, PaginationComponent,
+  SearchToolbarComponent, SearchToolbarFilterConfig, SkeletonComponent, StatusBadgeComponent, TableAction,
+  TableColumn, TableConfig, TableRow, ToolbarToggleOption,
+} from '@khalilrebhiitec/daf360';
+
+import { rememberPageState } from '../../../core/page-state';
+import { injectHeaderPays } from '../../../core/header-pays';
+import { UserStore } from '../../../core/user.store';
+import { NotificationService } from '../../../core/notification.service';
+import { ConfigurableListService } from '../../../core/lists/configurable-list.service';
+import { ListValue } from '../../../core/lists/configurable-list.model';
+import { RefDataService } from '../../../core/ref/ref-data.service';
+import { RefDataItem } from '../../../core/ref/ref-data.model';
+import { dateToIso } from '../../../shared/date-picker.utils';
+import { PageGuideComponent } from '../../../shared/guide/page-guide.component';
+import { GuideStep } from '../../../shared/guide/page-guide.types';
+import { InternshipService } from '../internship.service';
+import { InternDossier, InternListRow, InternshipStatus, INTERNSHIP_STATUSES, SupervisorOption } from '../internship.model';
+import { archiveNeedsWarning, INTERN_PERMS } from '../internship-access';
+import {
+  dossierLink, errorMessage, fullName, initialsOf, localeDate, localeOf, statusKey, statusVariant,
+} from '../internship-display';
+import { InternEditModalComponent } from '../form/intern-edit-modal.component';
+
+const PAGE_SIZE_OPTIONS = [10, 20, 50, 100];
+type ViewMode = 'grid' | 'list';
+type RowAction = 'view' | 'edit' | 'archive' | 'unarchive' | 'confirm' | 'cancel-confirm';
+
+const GUIDE_STEPS: GuideStep[] = [
+  { icon: 'waving_hand', titleKey: 'INTERNSHIPS_GUIDE.LIST.WELCOME.TITLE', textKey: 'INTERNSHIPS_GUIDE.LIST.WELCOME.TEXT' },
+  { icon: 'search', titleKey: 'INTERNSHIPS_GUIDE.LIST.TOOLBAR.TITLE', textKey: 'INTERNSHIPS_GUIDE.LIST.TOOLBAR.TEXT', target: 'toolbar' },
+  { icon: 'table_rows', titleKey: 'INTERNSHIPS_GUIDE.LIST.ITEMS.TITLE', textKey: 'INTERNSHIPS_GUIDE.LIST.ITEMS.TEXT', target: 'items' },
+  { icon: 'inventory_2', titleKey: 'INTERNSHIPS_GUIDE.LIST.ARCHIVE.TITLE', textKey: 'INTERNSHIPS_GUIDE.LIST.ARCHIVE.TEXT' },
+];
+
+/**
+ * `/rh/stages/stagiaires` — « Liste des stagiaires » (§4.1). One row per intern showing their
+ * most recent internship (decision 1); every filter (name, type, department, supervisor,
+ * status, period, archived) goes to the server and applies to that internship.
+ *
+ * Row actions: Consulter (dossier), Modifier (blocks A + B), Archiver / Désarchiver with an
+ * inline confirmation (warning when the current internship is still alive) — Modifier and
+ * Archiver need RH_MANAGE_INTERNS. Archived dossiers are hidden unless « Afficher les
+ * archivés » is ticked.
+ */
+@Component({
+  selector: 'rh-interns-list',
+  standalone: true,
+  imports: [
+    ButtonComponent, DafCellDirective, DataTableComponent, EntityCardComponent, MetricCardComponent, PageComponent,
+    PageHeaderComponent, PaginationComponent, SearchToolbarComponent, SkeletonComponent, StatusBadgeComponent,
+    InternEditModalComponent, TranslatePipe, PageGuideComponent,
+  ],
+  templateUrl: './interns-list.component.html',
+})
+export class InternsListComponent implements OnInit {
+  readonly guideSteps = GUIDE_STEPS;
+  readonly table = viewChild(DataTableComponent);
+
+  private svc = inject(InternshipService);
+  private lists = inject(ConfigurableListService);
+  private ref = inject(RefDataService);
+  private userStore = inject(UserStore);
+  private translate = inject(TranslateService);
+  private notify = inject(NotificationService);
+  private router = inject(Router);
+
+  readonly canManage = computed(() => this.userStore.permissions().includes(INTERN_PERMS.MANAGE));
+
+  // ── Data ─────────────────────────────────────────────────────────────────
+  readonly rows = signal<InternListRow[]>([]);
+  readonly types = signal<ListValue[]>([]);
+  readonly departments = signal<RefDataItem[]>([]);
+  readonly supervisors = signal<SupervisorOption[]>([]);
+  readonly headerPays = injectHeaderPays();
+
+  readonly firstLoad = signal(true);
+  readonly loading = signal(false);
+  readonly error = signal<string | null>(null);
+
+  // ── View state ───────────────────────────────────────────────────────────
+  readonly viewMode = signal<ViewMode>('list');
+  readonly search = signal('');
+  readonly typeFilter = signal('');
+  readonly departmentFilter = signal('');
+  readonly supervisorFilter = signal('');
+  readonly statusFilter = signal<InternshipStatus[]>([]);
+  readonly periodFilter = signal<Date[] | null>(null);
+  readonly showArchived = signal(false);
+  readonly currentPage = signal(0);
+  readonly pageSize = signal(20);
+  readonly pageSizeOptions = PAGE_SIZE_OPTIONS;
+
+  private readonly memory = rememberPageState('internships.list', {
+    viewMode: this.viewMode, search: this.search, typeFilter: this.typeFilter,
+    departmentFilter: this.departmentFilter, supervisorFilter: this.supervisorFilter,
+    statusFilter: this.statusFilter, periodFilter: this.periodFilter, showArchived: this.showArchived,
+    currentPage: this.currentPage, pageSize: this.pageSize,
+  });
+
+  // ── Dialogs / inline confirmation ────────────────────────────────────────
+  readonly editing = signal<InternDossier | null>(null);
+  readonly confirmingId = signal<number | null>(null);
+  readonly busyId = signal<number | null>(null);
+
+  private shownPays = this.headerPays();
+  private readonly followHeaderPays = effect(() => {
+    const pays = this.headerPays();
+    untracked(() => {
+      if (pays === this.shownPays) return;
+      this.shownPays = pays;
+      this.currentPage.set(0);
+      this.load();
+    });
+  });
+
+  ngOnInit(): void {
+    if (!Array.isArray(this.statusFilter())) this.statusFilter.set([]);
+    this.load();
+    this.lists.getListValues('INTERNSHIP_TYPE').pipe(catchError(() => of([] as ListValue[])))
+      .subscribe(v => this.types.set(v));
+    this.ref.getDepartments().subscribe(v => this.departments.set(v));
+    this.svc.supervisors().pipe(catchError(() => of([] as SupervisorOption[])))
+      .subscribe(v => this.supervisors.set(v));
+  }
+
+  private listSub?: Subscription;
+
+  load(): void {
+    if (!this.firstLoad()) this.loading.set(true);
+    this.error.set(null);
+    this.listSub?.unsubscribe();
+    const period = this.periodFilter();
+    const num = (s: string) => (s ? Number(s) : null);
+    this.listSub = this.svc.list({
+      q: this.search(),
+      typeId: num(this.typeFilter()),
+      departmentId: num(this.departmentFilter()),
+      supervisorId: num(this.supervisorFilter()),
+      status: this.statusFilter(),
+      from: period?.length ? dateToIso(toDate(period[0])) : null,
+      to: period?.length ? dateToIso(toDate(period[1] ?? period[0])) : null,
+      archived: this.showArchived(),
+      paysId: this.headerPays(),
+    }).subscribe({
+      next: list => {
+        this.rows.set(list);
+        this.loading.set(false);
+        this.firstLoad.set(false);
+        if (this.currentPage() >= Math.max(1, this.totalPages())) this.currentPage.set(0);
+      },
+      error: err => {
+        this.error.set(errorMessage(err, this.translate));
+        this.loading.set(false);
+        this.firstLoad.set(false);
+      },
+    });
+  }
+
+  // ── Projections ──────────────────────────────────────────────────────────
+  readonly totalElements = computed(() => this.rows().length);
+  readonly totalPages = computed(() => Math.ceil(this.totalElements() / this.pageSize()));
+  readonly pagedRows = computed(() => {
+    const start = this.currentPage() * this.pageSize();
+    return this.rows().slice(start, start + this.pageSize());
+  });
+
+  readonly stats = computed(() => {
+    const all = this.rows();
+    const n = (...s: InternshipStatus[]) => all.filter(r => r.status && s.includes(r.status)).length;
+    return {
+      preparation: n('PREPARATION'),
+      inProgress: n('IN_PROGRESS'),
+      completed: n('COMPLETED'),
+      stopped: n('SUSPENDED', 'CANCELLED'),
+    };
+  });
+
+  readonly filtered = computed(() =>
+    !!this.search().trim() || !!this.typeFilter() || !!this.departmentFilter() || !!this.supervisorFilter()
+    || this.statusFilter().length > 0 || !!this.periodFilter());
+
+  readonly emptyMessage = computed(() => {
+    this.translate.currentLang();
+    return this.translate.instant(this.filtered() ? 'INTERNSHIPS.LIST.EMPTY_FILTERED' : 'INTERNSHIPS.LIST.EMPTY');
+  });
+
+  private readonly locale = computed(() => localeOf(this.translate.currentLang()));
+  private label(v: { labelFr: string; labelEn: string }): string {
+    return this.translate.currentLang() === 'en' ? (v.labelEn || v.labelFr) : (v.labelFr || v.labelEn);
+  }
+
+  /** The confirmation text of a row: archive (with the warning) or unarchive. */
+  confirmText(row: InternListRow): string {
+    this.translate.currentLang();
+    if (row.archived) return this.translate.instant('INTERNSHIPS.ACTIONS.CONFIRM_UNARCHIVE');
+    return archiveNeedsWarning(row.status)
+      ? this.translate.instant('INTERNSHIPS.ACTIONS.CONFIRM_ARCHIVE_WARN', { status: this.translate.instant(statusKey(row.status)) })
+      : this.translate.instant('INTERNSHIPS.ACTIONS.CONFIRM_ARCHIVE');
+  }
+
+  // ── Table ────────────────────────────────────────────────────────────────
+  readonly columns = computed<TableColumn[]>(() => {
+    this.translate.currentLang();
+    const t = (k: string) => this.translate.instant(k);
+    const col = (key: string, label: string, extra: Partial<TableColumn> = {}): TableColumn =>
+      ({ key, label: t(label), sortable: true, ...extra });
+    return [
+      col('matricule', 'INTERNSHIPS.LIST.COL_MATRICULE'),
+      col('name', 'INTERNSHIPS.LIST.COL_NAME', { type: 'avatar' }),
+      col('school', 'INTERNSHIPS.LIST.COL_SCHOOL'),
+      col('type', 'INTERNSHIPS.LIST.COL_TYPE'),
+      col('department', 'INTERNSHIPS.LIST.COL_DEPARTMENT'),
+      col('supervisor', 'INTERNSHIPS.LIST.COL_SUPERVISOR'),
+      col('start', 'INTERNSHIPS.LIST.COL_START'),
+      col('end', 'INTERNSHIPS.LIST.COL_END', { type: 'custom' }),
+      col('status', 'INTERNSHIPS.LIST.COL_STATUS', { type: 'custom' }),
+    ];
+  });
+
+  readonly tableRows = computed<TableRow[]>(() => {
+    this.translate.currentLang();
+    const loc = this.locale();
+    return this.pagedRows().map(r => {
+      const name = fullName(r.firstName, r.lastName);
+      return {
+        matricule: r.matricule,
+        name: { name, initials: initialsOf(name), subtitle: r.paysName ?? '' },
+        school: r.schoolName ?? '—',
+        type: r.typeLabel ?? '—',
+        department: r.departmentLabel ?? '—',
+        supervisor: r.supervisorName ?? '—',
+        start: localeDate(r.startDate, loc),
+        end: localeDate(r.endDate, loc),
+        endTooltip: r.actualEndDate
+          ? this.translate.instant('INTERNSHIPS.LIST.ACTUAL_END_TOOLTIP', { date: localeDate(r.actualEndDate, loc) })
+          : '',
+        status: {
+          label: this.translate.instant(statusKey(r.status)),
+          options: { variant: statusVariant(r.status), size: 'sm', dot: true },
+        } satisfies BadgeCell,
+        _source: r,
+      };
+    });
+  });
+
+  readonly tableConfig = computed<TableConfig>(() => {
+    this.translate.currentLang();
+    const t = (k: string) => this.translate.instant(k);
+    const src = (row: TableRow) => row['_source'] as InternListRow;
+    const manage = this.canManage();
+    const confirming = this.confirmingId();
+    const actions: TableAction[] = [
+      { id: 'edit', icon: 'edit', tooltip: t('INTERNSHIPS.ACTIONS.EDIT_DOSSIER'),
+        hidden: (row) => !manage || src(row).archived || confirming === src(row).internId,
+        onClick: (row) => this.act(src(row), 'edit') },
+      { id: 'archive', icon: 'inventory_2', tooltip: t('INTERNSHIPS.ACTIONS.ARCHIVE'), variant: 'danger',
+        hidden: (row) => !manage || src(row).archived || confirming === src(row).internId,
+        onClick: (row) => this.act(src(row), 'archive') },
+      { id: 'unarchive', icon: 'unarchive', tooltip: t('INTERNSHIPS.ACTIONS.UNARCHIVE'),
+        hidden: (row) => !manage || !src(row).archived || confirming === src(row).internId,
+        onClick: (row) => this.act(src(row), 'unarchive') },
+      { id: 'view', icon: 'visibility', tooltip: t('INTERNSHIPS.ACTIONS.VIEW'),
+        onClick: (row) => this.act(src(row), 'view') },
+    ];
+    return {
+      showHeader: false,
+      hoverable: true,
+      loading: this.loading(),
+      skeletonRows: Math.min(this.pageSize(), 20),
+      emptyMessage: this.emptyMessage(),
+      rowId: (row) => src(row).internId,
+      resizableColumns: true,
+      columnPicker: true,
+      columnPickerLabel: t('REQUESTS.TABLE.COLUMN_PICKER'),
+      sortLabel: t('REQUESTS.TABLE.SORT_BY'),
+      actions,
+    };
+  });
+
+  // ── Cards ────────────────────────────────────────────────────────────────
+  readonly cards = computed<{ row: InternListRow; options: EntityCardOptions }[]>(() => {
+    this.translate.currentLang();
+    const t = (k: string, p?: object) => this.translate.instant(k, p);
+    const loc = this.locale();
+    const manage = this.canManage();
+    return this.pagedRows().map(r => {
+      const name = fullName(r.firstName, r.lastName);
+      const actions = !manage ? [] : r.archived
+        ? [{ id: 'unarchive', icon: 'unarchive', tooltip: t('INTERNSHIPS.ACTIONS.UNARCHIVE') }]
+        : [
+            { id: 'edit', icon: 'edit', tooltip: t('INTERNSHIPS.ACTIONS.EDIT_DOSSIER') },
+            { id: 'archive', icon: 'inventory_2', tooltip: t('INTERNSHIPS.ACTIONS.ARCHIVE'), variant: 'danger' as const },
+          ];
+      return {
+        row: r,
+        options: {
+          variant: 'glass',
+          clickable: true,
+          image: { initials: initialsOf(name), badgeBg: r.status === 'CANCELLED' ? 'bg-danger' : undefined },
+          metadata: {
+            title: name,
+            subtitle: r.archived ? `${r.matricule} · ${t('INTERNSHIPS.COMMON.ARCHIVED_BADGE')}` : r.matricule,
+            status: r.status === 'IN_PROGRESS' ? 'active' : r.status === 'PREPARATION' || r.status === 'SUSPENDED' ? 'pending' : 'inactive',
+            statusLabel: t(statusKey(r.status)),
+          },
+          metricsColumns: 2,
+          metrics: [
+            { label: t('INTERNSHIPS.LIST.COL_SCHOOL'), value: r.schoolName ?? '—' },
+            { label: t('INTERNSHIPS.LIST.COL_TYPE'), value: r.typeLabel ?? '—' },
+            { label: t('INTERNSHIPS.LIST.COL_DEPARTMENT'), value: r.departmentLabel ?? '—' },
+            { label: t('INTERNSHIPS.LIST.COL_SUPERVISOR'), value: r.supervisorName ?? '—' },
+            { label: t('INTERNSHIPS.LIST.PERIOD'), value: `${localeDate(r.startDate, loc)} → ${localeDate(r.endDate, loc)}` },
+            { label: t('INTERNSHIPS.LIST.INTERNSHIPS'), value: String(r.internshipCount) },
+          ],
+          actions,
+          viewLabel: t('INTERNSHIPS.ACTIONS.VIEW'),
+        } satisfies EntityCardOptions,
+      };
+    });
+  });
+
+  // ── Toolbar ──────────────────────────────────────────────────────────────
+  readonly filterFields = computed<FilterField[]>(() => {
+    this.translate.currentLang();
+    const t = (k: string) => this.translate.instant(k);
+    return [
+      { name: 'type', label: t('INTERNSHIPS.LIST.COL_TYPE'), type: 'select', placeholder: t('INTERNSHIPS.LIST.FILTERS.ALL_TYPES'),
+        options: this.types().map(v => ({ value: String(v.id), label: this.label(v) })) },
+      { name: 'department', label: t('INTERNSHIPS.LIST.COL_DEPARTMENT'), type: 'select', searchable: true,
+        placeholder: t('INTERNSHIPS.LIST.FILTERS.ALL_DEPARTMENTS'),
+        options: this.departments().map(d => ({ value: String(d.id), label: this.label(d) }))
+          .sort((a, b) => a.label.localeCompare(b.label)) },
+      { name: 'supervisor', label: t('INTERNSHIPS.LIST.COL_SUPERVISOR'), type: 'select', searchable: true,
+        placeholder: t('INTERNSHIPS.LIST.FILTERS.ALL_SUPERVISORS'),
+        options: this.supervisors().map(s => ({ value: String(s.id), label: s.fullName })) },
+      { name: 'status', label: t('INTERNSHIPS.LIST.COL_STATUS'), type: 'multiselect', placeholder: t('INTERNSHIPS.LIST.FILTERS.ALL_STATUSES'),
+        options: INTERNSHIP_STATUSES.map(s => ({ value: s, label: t(statusKey(s)) })) },
+      { name: 'period', label: t('INTERNSHIPS.LIST.FILTERS.PERIOD'), type: 'daterange', hint: t('INTERNSHIPS.LIST.FILTERS.PERIOD_HINT') },
+      { name: 'archived', label: t('INTERNSHIPS.LIST.FILTERS.SHOW_ARCHIVED'), type: 'checkbox' },
+    ];
+  });
+
+  readonly filterConfig = computed<SearchToolbarFilterConfig>(() => {
+    this.translate.currentLang();
+    const t = (k: string) => this.translate.instant(k);
+    return {
+      title: t('INTERNSHIPS.LIST.FILTERS.TITLE'),
+      applyLabel: t('INTERNSHIPS.LIST.FILTERS.APPLY'),
+      cancelLabel: t('INTERNSHIPS.LIST.FILTERS.CANCEL'),
+      resetLabel: t('INTERNSHIPS.LIST.FILTERS.RESET'),
+      triggerLabel: t('INTERNSHIPS.LIST.FILTERS.TRIGGER'),
+      align: 'right',
+      initialValues: {
+        type: this.typeFilter() ? [this.typeFilter()] : [],
+        department: this.departmentFilter() ? [this.departmentFilter()] : [],
+        supervisor: this.supervisorFilter() ? [this.supervisorFilter()] : [],
+        status: [...this.statusFilter()],
+        period: this.periodFilter()?.map(toDate) ?? null,
+        archived: this.showArchived(),
+      },
+    };
+  });
+
+  readonly viewOptions = computed<ToolbarToggleOption[]>(() => {
+    this.translate.currentLang();
+    return [
+      { id: 'grid', icon: 'grid_view', tooltip: this.translate.instant('INTERNSHIPS.LIST.VIEW_GRID') },
+      { id: 'list', icon: 'view_list', tooltip: this.translate.instant('INTERNSHIPS.LIST.VIEW_LIST') },
+    ];
+  });
+
+  // ── Handlers ─────────────────────────────────────────────────────────────
+  onSearch(value: string): void {
+    if ((value ?? '') === this.search()) return;
+    this.search.set(value ?? '');
+    this.currentPage.set(0);
+    this.load();
+  }
+
+  applyFilters(result: FilterResult): void {
+    const str = (key: string) => {
+      const v = result[key];
+      return typeof v === 'string' ? v : Array.isArray(v) && typeof v[0] === 'string' ? v[0] as string : '';
+    };
+    const rawStatus = result['status'];
+    this.statusFilter.set((Array.isArray(rawStatus) ? rawStatus : rawStatus ? [rawStatus] : [])
+      .filter((s): s is InternshipStatus => typeof s === 'string' && (INTERNSHIP_STATUSES as string[]).includes(s)));
+    this.typeFilter.set(str('type'));
+    this.departmentFilter.set(str('department'));
+    this.supervisorFilter.set(str('supervisor'));
+    const period = result['period'];
+    this.periodFilter.set(Array.isArray(period) && period.length ? period as Date[] : null);
+    this.showArchived.set(result['archived'] === true);
+    this.currentPage.set(0);
+    this.load();
+  }
+
+  setView(mode: string): void {
+    this.viewMode.set(mode as ViewMode);
+    this.confirmingId.set(null);
+  }
+
+  onPageChange(page: number): void { this.currentPage.set(page); }
+  onPageSizeChange(size: number): void { this.pageSize.set(size); this.currentPage.set(0); }
+
+  newIntern(): void { void this.router.navigate(['/rh/stages/stagiaires/nouveau']); }
+
+  act(row: InternListRow, action: RowAction | string): void {
+    switch (action) {
+      case 'view': void this.router.navigate(dossierLink(row.internId)); break;
+      case 'edit':
+        this.confirmingId.set(null);
+        this.svc.get(row.internId).subscribe({
+          next: d => this.editing.set(d),
+          error: err => this.notify.error(errorMessage(err, this.translate)),
+        });
+        break;
+      case 'archive':
+      case 'unarchive': this.confirmingId.set(row.internId); break;
+      case 'cancel-confirm': this.confirmingId.set(null); break;
+      case 'confirm': this.toggleArchive(row); break;
+    }
+  }
+
+  private toggleArchive(row: InternListRow): void {
+    if (this.busyId()) return;
+    this.busyId.set(row.internId);
+    const call = row.archived ? this.svc.unarchive(row.internId) : this.svc.archive(row.internId);
+    call.subscribe({
+      next: () => {
+        this.busyId.set(null);
+        this.confirmingId.set(null);
+        this.notify.success(this.translate.instant(row.archived ? 'INTERNSHIPS.TOAST.UNARCHIVED' : 'INTERNSHIPS.TOAST.ARCHIVED'));
+        this.load();
+      },
+      error: err => {
+        this.busyId.set(null);
+        this.confirmingId.set(null);
+        this.notify.error(errorMessage(err, this.translate));
+      },
+    });
+  }
+
+  onSaved(): void {
+    this.editing.set(null);
+    this.notify.success(this.translate.instant('INTERNSHIPS.TOAST.INTERN_SAVED'));
+    this.load();
+  }
+}
+
+/** The page state comes back from storage as strings: dates are rebuilt. */
+function toDate(d: Date | string): Date {
+  return d instanceof Date ? d : new Date(d);
+}

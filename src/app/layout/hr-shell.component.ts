@@ -24,6 +24,7 @@ import { REQUESTS_ACCESS } from '../modules/requests/requests-access';
 import { ADMIN_ACCESS } from '../modules/admin/admin-access';
 import { HOME_ACCESS } from '../modules/home/home-access';
 import { MISSIONS_EXPENSES_PAGE, MISSIONS_PAGE } from '../modules/missions/mission-access';
+import { INTERNS_MANAGE, INTERNS_PAGE } from '../modules/internships/internship-access';
 export interface AppNavDef {
   id: string;
   /** i18n key under NAV.*, resolved in `navItems` — never a literal label. */
@@ -164,6 +165,23 @@ export const APP_NAV_DEFS: AppNavDef[] = [
         route: 'missions/frais',
         permissions: [...MISSIONS_EXPENSES_PAGE],
       },
+    ],
+  },
+  // « Stages » (spécification §3) : les cinq écrans du menu RH. Le groupe porte l'union des codes ;
+  // « Nouveau dossier stagiaire » n'apparaît qu'avec RH_MANAGE_INTERNS. Pas d'`activeOn` : la
+  // correspondance par plus long préfixe allume « Liste des stagiaires » sur `stages/stagiaires/12`
+  // et « Nouveau dossier stagiaire » sur `stages/stagiaires/nouveau`.
+  {
+    id: 'internships',
+    labelKey: 'NAV.INTERNSHIPS_GROUP',
+    icon: 'school',
+    permissions: [...INTERNS_PAGE],
+    children: [
+      { id: 'internships-dashboard', labelKey: 'NAV.INTERNSHIPS_DASHBOARD', icon: 'dashboard', route: 'stages', permissions: [...INTERNS_PAGE] },
+      { id: 'internships-list', labelKey: 'NAV.INTERNSHIPS_LIST', icon: 'groups', route: 'stages/stagiaires', permissions: [...INTERNS_PAGE] },
+      { id: 'internships-new', labelKey: 'NAV.INTERNSHIPS_NEW', icon: 'person_add', route: 'stages/stagiaires/nouveau', permissions: [...INTERNS_MANAGE] },
+      { id: 'internships-documents', labelKey: 'NAV.INTERNSHIPS_DOCUMENTS', icon: 'folder_open', route: 'stages/documents', permissions: [...INTERNS_PAGE] },
+      { id: 'internships-planning', labelKey: 'NAV.INTERNSHIPS_PLANNING', icon: 'view_timeline', route: 'stages/planning', permissions: [...INTERNS_PAGE] },
     ],
   },
   // Absences — ONE group for the three kinds of leave and their statistics, split by

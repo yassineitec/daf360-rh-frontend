@@ -97,7 +97,8 @@
       "CANDIDATE_LIST": "Liste des candidats",
       "PROFILE_NEW": "Nouvelle fiche RH",
       "ONB_SUCCESS": "Dossier créé",
-      "REQ_INBOX": "Boîte de réception RH"
+      "REQ_INBOX": "Boîte de réception RH",
+      "INTERNSHIP_DOSSIER": "Dossier stagiaire"
     },
     "START": "Lancer",
     "CENTER": {
@@ -1471,6 +1472,48 @@
           "REOPEN": {
             "Q": "Peut-on modifier des frais déjà validés par la finance ?",
             "A": "Oui, mais toute modification les remet en brouillon : il faut les soumettre de nouveau."
+          }
+        },
+        "INTERNSHIPS": {
+          "CREATE": {
+            "Q": "Comment créer un dossier stagiaire ?",
+            "A": "Menu Stages › Nouveau dossier stagiaire : saisissez les blocs A (personnel), B (académique) et C (stage), puis « Créer le dossier ». Le matricule et l'identifiant du stage sont générés."
+          },
+          "NEW_INTERNSHIP": {
+            "Q": "Un ancien stagiaire revient : faut-il recréer un dossier ?",
+            "A": "Non : ouvrez son dossier et cliquez « Nouveau stage ». Un stagiaire peut faire plusieurs stages (RG1), sans chevauchement de périodes."
+          },
+          "STATUSES": {
+            "Q": "Comment le statut est-il calculé ?",
+            "A": "En préparation avant le début, En cours entre début et fin, Terminé après la fin (ou clôture). Suspendu et Annulé sont posés par le RH avec un motif et restent prioritaires jusqu'à « Reprendre »."
+          },
+          "CLOSE": {
+            "Q": "Comment clôturer un stage ?",
+            "A": "Dans le dossier, « Clôturer » passe le stage à Terminé (impossible avec un statut manuel). « Rouvrir » annule la clôture."
+          },
+          "END_DATE": {
+            "Q": "À quoi sert la date effective de fin ?",
+            "A": "Saisie par le RH ou le Responsable RH (droit dédié), elle remplace la date prévue pour le statut et les indicateurs ; la date prévue reste conservée."
+          },
+          "APPRAISALS": {
+            "Q": "Qui saisit les appréciations ?",
+            "A": "Deux champs distincts : l'appréciation RH dans le dossier, l'appréciation encadrant par l'encadrant dans Self-Service › Mes stagiaires."
+          },
+          "DOCUMENTS": {
+            "Q": "Quels documents puis-je joindre ?",
+            "A": "CV, copie CIN/passeport, convention, attestation d'assurance, lettre d'affectation, rapport, attestation de fin de stage — PDF, JPG, PNG, DOC, DOCX, 10 Mo. La suppression dépend du droit « Supprimer un document stagiaire »."
+          },
+          "ARCHIVE": {
+            "Q": "Que devient un dossier archivé ?",
+            "A": "Il disparaît de la liste par défaut (case « Afficher les archivés »), reste consultable et passe en lecture seule. « Désarchiver » le rouvre."
+          },
+          "HORIZON": {
+            "Q": "Comment changer l'horizon « prochainement » ?",
+            "A": "Administration › Stages (droit des listes configurables) : nombre de jours de 1 à 365."
+          },
+          "RIGHTS": {
+            "Q": "Quels droits pour le module Stages ?",
+            "A": "Consulter les stagiaires, Gérer les stagiaires et les stages, Supprimer un document stagiaire, Saisir la date effective de fin — dans le périmètre pays du rôle."
           }
         }
       }
@@ -6752,7 +6795,8 @@
         "contractAlerts": "Échéances de contrat",
         "helpFaq": "Assistant & FAQ",
         "documentTypes": "Types de documents",
-        "documentSignatories": "Signataires des documents"
+        "documentSignatories": "Signataires des documents",
+        "internships": "Stages"
       }
     },
     "users": {
@@ -9341,7 +9385,13 @@
     "TELETRAVAIL_TEAM": "Mon équipe",
     "TELETRAVAIL_GLOBAL": "Toutes",
     "MISSIONS_MANAGE": "Gestion des missions",
-    "MISSIONS_EXPENSES": "Frais des missions"
+    "MISSIONS_EXPENSES": "Frais des missions",
+    "INTERNSHIPS_GROUP": "Stages",
+    "INTERNSHIPS_DASHBOARD": "Tableau de bord",
+    "INTERNSHIPS_LIST": "Liste des stagiaires",
+    "INTERNSHIPS_NEW": "Nouveau dossier stagiaire",
+    "INTERNSHIPS_DOCUMENTS": "Documents et conventions",
+    "INTERNSHIPS_PLANNING": "Planning des stages"
   },
   "MISSIONS": {
     "COMMON": {
@@ -10360,6 +10410,434 @@
       "DECISION": "Décision",
       "MODIFICATION": "Modification",
       "ANNULATION": "Annulation"
+    }
+  },
+  "INTERNSHIPS": {
+    "STATUS": {
+      "PREPARATION": "En préparation",
+      "IN_PROGRESS": "En cours",
+      "COMPLETED": "Terminé",
+      "SUSPENDED": "Suspendu",
+      "CANCELLED": "Annulé",
+      "NONE": "—"
+    },
+    "EVENT": {
+      "CREATED": "Dossier créé",
+      "INTERN_UPDATED": "Dossier modifié",
+      "INTERNSHIP_CREATED": "Stage ajouté",
+      "UPDATED": "Stage modifié",
+      "STATUS_MANUAL": "Statut manuel posé",
+      "STATUS_MANUAL_REMOVED": "Statut manuel retiré (reprise)",
+      "CLOSED": "Stage clôturé",
+      "REOPENED": "Stage rouvert",
+      "END_DATE_SET": "Date effective de fin",
+      "HR_APPRAISAL": "Appréciation RH",
+      "SUPERVISOR_APPRAISAL": "Appréciation encadrant",
+      "ARCHIVED": "Dossier archivé",
+      "UNARCHIVED": "Dossier désarchivé",
+      "DOCUMENT_ADDED": "Document ajouté",
+      "DOCUMENT_DELETED": "Document supprimé"
+    },
+    "COMMON": {
+      "CLOSE": "Fermer",
+      "CANCEL": "Annuler",
+      "SAVE": "Enregistrer",
+      "CONFIRM": "Confirmer",
+      "YES": "Oui",
+      "NO": "Non",
+      "LOADING": "Chargement…",
+      "EMPTY": "Aucun élément",
+      "ERROR": "Une erreur est survenue. Réessayez.",
+      "ERROR_403": "Vous n'avez pas le droit d'effectuer cette action.",
+      "ERROR_404": "Élément introuvable ou hors de votre périmètre.",
+      "SELECT": "Sélectionner",
+      "ALL": "Tous",
+      "ARCHIVED_BADGE": "Archivé",
+      "BACK": "Retour",
+      "ACTIONS": "Actions"
+    },
+    "FORM": {
+      "BLOCK_A": "A. Informations personnelles",
+      "BLOCK_B": "B. Informations académiques",
+      "BLOCK_C": "C. Informations du stage",
+      "LAST_NAME": "Nom",
+      "FIRST_NAME": "Prénom",
+      "PHONE": "Téléphone",
+      "EMAIL": "Email",
+      "ID_NUMBER": "CIN / Passeport",
+      "BIRTH_DATE": "Date de naissance",
+      "ADDRESS": "Adresse",
+      "SCHOOL": "Établissement",
+      "SCHOOL_OTHER_OPTION": "Autre (saisie libre)",
+      "SCHOOL_LABEL": "Nom de l'établissement",
+      "SCHOOL_HINT": "Saisie libre si l'établissement n'est pas dans la liste",
+      "SPECIALTY": "Spécialité",
+      "STUDY_LEVEL": "Niveau d'études",
+      "ACADEMIC_YEAR": "Année universitaire",
+      "PAYS": "Pays de rattachement",
+      "PAYS_HINT": "Détermine les départements et la devise de la gratification ; non modifiable ensuite.",
+      "PAYS_LOCKED_HINT": "Le pays de rattachement n'est pas modifiable.",
+      "TYPE": "Type de stage",
+      "SUBJECT": "Sujet du stage",
+      "DEPARTMENT": "Département",
+      "DEPARTMENT_NEEDS_PAYS": "Choisissez d'abord le pays de rattachement.",
+      "SUPERVISOR": "Encadrant",
+      "SUPERVISOR_HINT": "Collaborateur actif du pays du stagiaire.",
+      "START_DATE": "Date de début",
+      "END_DATE": "Date de fin",
+      "END_HINT": "Postérieure à la date de début",
+      "ACTUAL_END_KEPT": "Une date effective de fin est saisie : elle reste prioritaire pour le statut.",
+      "STIPEND": "Gratification",
+      "STIPEND_HINT": "Montant en {{currency}} (facultatif)",
+      "STIPEND_NO_CURRENCY": "Devise du pays non paramétrée : la gratification ne peut pas être saisie.",
+      "COMMENT": "Commentaire",
+      "ERRORS_TITLE": "Corrigez les points suivants :",
+      "ERR": {
+        "REQUIRED": "{{field}} obligatoire",
+        "EMAIL": "Email invalide",
+        "BIRTH_DATE": "Date de naissance invalide",
+        "ACADEMIC_YEAR": "Année universitaire au format AAAA-AAAA (ex. 2026-2027)",
+        "PERIOD_REQUIRED": "La période du stage est obligatoire",
+        "END_AFTER_START": "La date de fin doit être postérieure à la date de début",
+        "STIPEND_NEGATIVE": "La gratification ne peut pas être négative"
+      }
+    },
+    "NEW": {
+      "TITLE": "Nouveau dossier stagiaire",
+      "SUBTITLE": "Trois blocs : informations personnelles, académiques et du stage. Le matricule et l'identifiant du stage sont générés automatiquement.",
+      "SUBMIT": "Créer le dossier",
+      "NO_PAYS": "Aucun pays de votre périmètre n'a de département actif : la création est impossible."
+    },
+    "EDIT": {
+      "TITLE": "Modifier le dossier"
+    },
+    "INTERNSHIP_MODAL": {
+      "TITLE_NEW": "Nouveau stage",
+      "TITLE_EDIT": "Modifier le stage {{ref}}",
+      "SUBMIT_NEW": "Ajouter le stage"
+    },
+    "LIST": {
+      "TITLE": "Liste des stagiaires",
+      "SUBTITLE": "Un stagiaire par ligne, avec son stage le plus récent ; l'historique complet est dans le dossier.",
+      "NEW_BTN": "Ajouter un stagiaire",
+      "SEARCH": "Rechercher par nom, prénom ou matricule…",
+      "COL_MATRICULE": "Matricule",
+      "COL_NAME": "Nom et prénom",
+      "COL_SCHOOL": "Établissement",
+      "COL_TYPE": "Type de stage",
+      "COL_DEPARTMENT": "Département",
+      "COL_SUPERVISOR": "Encadrant",
+      "COL_START": "Date de début",
+      "COL_END": "Date de fin",
+      "COL_STATUS": "Statut",
+      "PERIOD": "Période",
+      "INTERNSHIPS": "Stages",
+      "ACTUAL_END_TOOLTIP": "Fin effective le {{date}}",
+      "KPI_COMPLETED": "Terminés",
+      "KPI_STOPPED": "Suspendus / annulés",
+      "VIEW_GRID": "Vue cartes",
+      "VIEW_LIST": "Vue tableau",
+      "EMPTY": "Aucun stagiaire pour le moment.",
+      "EMPTY_FILTERED": "Aucun stagiaire ne correspond aux filtres.",
+      "ARCHIVED_SHOWN": "Les dossiers archivés sont inclus.",
+      "FILTERS": {
+        "TITLE": "Filtres",
+        "APPLY": "Appliquer",
+        "CANCEL": "Annuler",
+        "RESET": "Réinitialiser",
+        "TRIGGER": "Filtres",
+        "ALL_TYPES": "Tous les types",
+        "ALL_DEPARTMENTS": "Tous les départements",
+        "ALL_SUPERVISORS": "Tous les encadrants",
+        "ALL_STATUSES": "Tous les statuts",
+        "PERIOD": "Période (du / au)",
+        "PERIOD_HINT": "Stages dont la période chevauche les dates choisies",
+        "SHOW_ARCHIVED": "Afficher les archivés"
+      }
+    },
+    "ACTIONS": {
+      "VIEW": "Consulter",
+      "EDIT_DOSSIER": "Modifier le dossier",
+      "EDIT": "Modifier",
+      "SUSPEND": "Suspendre",
+      "CANCEL": "Annuler le stage",
+      "RESUME": "Reprendre",
+      "CLOSE": "Clôturer",
+      "REOPEN": "Rouvrir",
+      "END_DATE": "Date effective de fin",
+      "HR_APPRAISAL": "Appréciation RH",
+      "NEW_INTERNSHIP": "Nouveau stage",
+      "ARCHIVE": "Archiver",
+      "UNARCHIVE": "Désarchiver",
+      "CONFIRM_ARCHIVE": "Archiver ce dossier ?",
+      "CONFIRM_ARCHIVE_WARN": "Archiver ce dossier ? Le stage courant est « {{status}} ».",
+      "ARCHIVE_WARNING": "Attention : le stage courant est « {{status}} » ; il restera tel quel après l'archivage.",
+      "ARCHIVE_HINT": "Un dossier archivé disparaît de la liste par défaut et passe en lecture seule ; il reste consultable.",
+      "CONFIRM_UNARCHIVE": "Désarchiver ce dossier ?",
+      "CONFIRM_CLOSE": "Clôturer ce stage (statut Terminé) ?",
+      "CONFIRM_RESUME": "Retirer le statut manuel ? Le statut redevient calculé selon les dates.",
+      "CONFIRM_REOPEN": "Rouvrir ce stage ? Le statut redevient calculé selon les dates."
+    },
+    "TOAST": {
+      "CREATED": "Dossier {{matricule}} créé",
+      "INTERN_SAVED": "Dossier enregistré",
+      "INTERNSHIP_ADDED": "Stage ajouté",
+      "INTERNSHIP_SAVED": "Stage enregistré",
+      "ARCHIVED": "Dossier archivé",
+      "UNARCHIVED": "Dossier désarchivé",
+      "SUSPENDED": "Stage suspendu",
+      "CANCELLED": "Stage annulé",
+      "RESUMED": "Statut manuel retiré",
+      "CLOSED": "Stage clôturé",
+      "REOPENED": "Stage rouvert",
+      "END_DATE_SAVED": "Date effective de fin enregistrée",
+      "HR_APPRAISAL_SAVED": "Appréciation RH enregistrée",
+      "DOC_ADDED": "Document ajouté",
+      "DOC_DELETED": "Document supprimé",
+      "SETTINGS_SAVED": "Paramètre enregistré"
+    },
+    "DOSSIER": {
+      "SUBTITLE": "Matricule {{matricule}} · {{pays}}",
+      "ARCHIVED_BANNER": "Dossier archivé le {{date}} par {{by}} — lecture seule.",
+      "INTERNSHIPS": "Stages",
+      "PAST": "Historique des stages ({{count}})",
+      "DOCUMENTS": "Documents",
+      "HISTORY": "Historique des actions",
+      "NO_INTERNSHIP": "Aucun stage.",
+      "CREATED": "Créé par {{by}} le {{date}}",
+      "UPDATED": "modifié par {{by}} le {{date}}"
+    },
+    "CARD": {
+      "DEPARTMENT": "Département",
+      "SUPERVISOR": "Encadrant",
+      "PLANNED_PERIOD": "Période prévue",
+      "STIPEND": "Gratification",
+      "CREATED": "Créé",
+      "COMMENT": "Commentaire",
+      "ACTUAL_END": "Date effective de fin",
+      "ACTUAL_END_HINT": "La date effective de fin remplace la date de fin prévue pour le statut et les indicateurs ; la date prévue reste conservée.",
+      "MANUAL_REASON": "Motif",
+      "MANUAL_HINT": "Statut manuel prioritaire sur le calcul automatique jusqu'à « Reprendre ».",
+      "CLOSED": "Clôturé",
+      "CLOSED_BY": "Clôturé manuellement — {{value}}",
+      "HR_APPRAISAL": "Appréciation RH",
+      "SUPERVISOR_APPRAISAL": "Appréciation encadrant",
+      "SUPERVISOR_APPRAISAL_HINT": "Saisie par l'encadrant dans son Self-Service › Mes stagiaires.",
+      "NONE": "Non saisie",
+      "BY_ON": "{{by}}, le {{date}}"
+    },
+    "DIALOG": {
+      "SUSPEND_TITLE": "Suspendre le stage",
+      "CANCEL_TITLE": "Annuler le stage",
+      "END_DATE_TITLE": "Date effective de fin",
+      "HR_APPRAISAL_TITLE": "Appréciation RH",
+      "SUSPEND_HINT": "Le stage garde le statut Suspendu, même après sa date de fin, jusqu'à « Reprendre ».",
+      "CANCEL_HINT": "Le stage garde le statut Annulé, même après sa date de fin, jusqu'à « Reprendre ».",
+      "END_DATE_HINT": "Elle remplace la date de fin prévue pour le statut et les indicateurs. « Effacer » rétablit la date prévue.",
+      "HR_APPRAISAL_HINT": "Distincte de l'appréciation encadrant ; l'encadrant ne la voit pas.",
+      "REASON": "Motif",
+      "REASON_PLACEHOLDER": "Motif obligatoire (900 caractères maximum)",
+      "END_DATE": "Date effective de fin",
+      "CLEAR": "Effacer",
+      "END_BEFORE_START": "La date effective de fin ne peut pas précéder le début du stage ({{date}}).",
+      "APPRAISAL": "Appréciation",
+      "APPRAISAL_PLACEHOLDER": "Appréciation du service RH (4000 caractères maximum)"
+    },
+    "DOCUMENTS": {
+      "TITLE": "Documents et conventions",
+      "SUBTITLE": "Toutes les pièces des dossiers stagiaires de votre périmètre.",
+      "ADD": "Ajouter un document",
+      "SEARCH": "Rechercher par nom, matricule ou nom de fichier…",
+      "COL_INTERN": "Stagiaire",
+      "COL_INTERNSHIP": "Stage",
+      "COL_TYPE": "Type",
+      "COL_FILE": "Fichier",
+      "COL_SIZE": "Taille",
+      "COL_BY": "Ajouté par / le",
+      "DOSSIER_LEVEL": "Dossier",
+      "VIEW": "Consulter",
+      "DOWNLOAD": "Télécharger",
+      "DELETE": "Supprimer",
+      "CONFIRM_DELETE": "Supprimer ce document ?",
+      "EMPTY": "Aucun document.",
+      "EMPTY_FILTERED": "Aucun document ne correspond aux filtres.",
+      "FILTER_TYPE": "Type de document",
+      "FILTER_INTERN": "Stagiaire",
+      "FILTER_INTERNSHIP": "Stage",
+      "ALL_TYPES": "Tous les types",
+      "ALL_INTERNS": "Tous les stagiaires",
+      "ALL_INTERNSHIPS": "Tous les stages du stagiaire",
+      "UPLOAD_TITLE": "Ajouter un document",
+      "INTERN": "Stagiaire",
+      "INTERNSHIP": "Stage",
+      "INTERNSHIP_NONE": "Dossier (aucun stage précis)",
+      "TYPE": "Type de document",
+      "FILE": "Fichier",
+      "FILE_HINT": "PDF, JPG, PNG, DOC ou DOCX — 10 Mo maximum",
+      "CHOOSE_FILE": "Choisir un fichier",
+      "UPLOAD": "Ajouter",
+      "TOO_BIG": "Document : 10 Mo maximum",
+      "BAD_TYPE": "Formats acceptés : PDF, JPG, PNG, DOC, DOCX"
+    },
+    "PLANNING": {
+      "TITLE": "Planning des stages",
+      "SUBTITLE": "Les stages regroupés par statut, ou sur une frise mensuelle.",
+      "SEARCH": "Rechercher un stagiaire, un matricule ou un stage…",
+      "VIEW_COLUMNS": "Par statut",
+      "VIEW_TIMELINE": "Frise mensuelle",
+      "PREV": "Mois précédent",
+      "NEXT": "Mois suivant",
+      "TODAY": "Aujourd'hui",
+      "INTERN": "Stagiaire",
+      "EMPTY": "Aucun stage sur ce mois.",
+      "COLUMN_EMPTY": "Aucun stage"
+    },
+    "DASHBOARD": {
+      "TITLE": "Tableau de bord des stages",
+      "SUBTITLE": "Indicateurs calculés avec la date effective de fin lorsqu'elle est saisie.",
+      "TOTAL": "Total des stages",
+      "IN_PROGRESS": "En cours",
+      "UPCOMING": "À venir",
+      "COMPLETED": "Terminés",
+      "BY_STATUS": "Total ventilé par statut",
+      "BY_DEPARTMENT": "Répartition par département",
+      "BY_TYPE": "Répartition par type",
+      "STARTING_SOON": "Commencent dans les {{n}} prochains jours",
+      "ENDING_SOON": "Se terminent dans les {{n}} prochains jours",
+      "NONE": "Aucun stage",
+      "NO_DATA": "Aucune donnée",
+      "UNASSIGNED": "Non renseigné",
+      "EDIT_HORIZON": "Modifier l'horizon"
+    },
+    "ADMIN": {
+      "TITLE": "Stages",
+      "SUBTITLE": "Paramètres du module « Gestion des stages ».",
+      "HORIZON": "Horizon « prochainement »",
+      "DAYS": "jours",
+      "HORIZON_HINT": "Nombre de jours utilisé par les listes « commencent / se terminent prochainement » du tableau de bord (1 à 365).",
+      "RANGE": "Entre 1 et 365 jours",
+      "LISTS_INFO": "Les listes Type de stage, Niveau d'études, Établissement et Type de document stagiaire se gèrent dans les listes configurables.",
+      "LISTS_LINK": "Ouvrir les listes configurables"
+    },
+    "ACTIVITY": {
+      "SEARCH": "Rechercher dans l'historique",
+      "EMPTY": "Aucune action enregistrée.",
+      "ERROR": "Impossible de charger l'historique.",
+      "CATEGORIES": {
+        "INTERN": "Dossier",
+        "INTERNSHIP": "Stage"
+      },
+      "EVENTS": {
+        "CREATED": "Dossier créé",
+        "INTERN_UPDATED": "Dossier modifié",
+        "INTERNSHIP_CREATED": "Stage ajouté",
+        "UPDATED": "Stage modifié",
+        "STATUS_MANUAL": "Statut manuel posé",
+        "STATUS_MANUAL_REMOVED": "Statut manuel retiré (reprise)",
+        "CLOSED": "Stage clôturé",
+        "REOPENED": "Stage rouvert",
+        "END_DATE_SET": "Date effective de fin",
+        "HR_APPRAISAL": "Appréciation RH",
+        "SUPERVISOR_APPRAISAL": "Appréciation encadrant",
+        "ARCHIVED": "Dossier archivé",
+        "UNARCHIVED": "Dossier désarchivé",
+        "DOCUMENT_ADDED": "Document ajouté",
+        "DOCUMENT_DELETED": "Document supprimé"
+      }
+    }
+  },
+  "INTERNSHIPS_GUIDE": {
+    "DASHBOARD": {
+      "WELCOME": {
+        "TITLE": "Tableau de bord des stages",
+        "TEXT": "Vue d'ensemble des stages de votre périmètre (drapeaux de la barre du haut)."
+      },
+      "KPIS": {
+        "TITLE": "Indicateurs",
+        "TEXT": "Total ventilé par statut, en cours, à venir et terminés. La date effective de fin, quand elle est saisie, remplace la date prévue."
+      },
+      "SPLIT": {
+        "TITLE": "Répartitions",
+        "TEXT": "Nombre de stages par département et par type de stage."
+      },
+      "SOON": {
+        "TITLE": "Prochainement",
+        "TEXT": "Stages qui commencent ou se terminent dans l'horizon réglé en Administration › Stages."
+      }
+    },
+    "LIST": {
+      "WELCOME": {
+        "TITLE": "Liste des stagiaires",
+        "TEXT": "Un stagiaire par ligne avec son stage le plus récent. Cliquez une ligne pour ouvrir le dossier."
+      },
+      "TOOLBAR": {
+        "TITLE": "Recherche et filtres",
+        "TEXT": "Nom, prénom ou matricule ; filtres type, département, encadrant, statut, période (calendrier du / au) et « Afficher les archivés »."
+      },
+      "ITEMS": {
+        "TITLE": "Actions",
+        "TEXT": "Consulter, modifier le dossier, archiver ou désarchiver (droit « Gérer les stagiaires »)."
+      },
+      "ARCHIVE": {
+        "TITLE": "Archivage",
+        "TEXT": "Un dossier archivé disparaît de la liste par défaut et passe en lecture seule ; il reste consultable."
+      }
+    },
+    "NEW": {
+      "WELCOME": {
+        "TITLE": "Nouveau dossier stagiaire",
+        "TEXT": "Créez le stagiaire et son premier stage en une fois."
+      },
+      "BLOCKS": {
+        "TITLE": "Trois blocs",
+        "TEXT": "A : informations personnelles ; B : informations académiques (établissement de la liste ou saisie libre) ; C : le stage (type, sujet, département, encadrant actif, dates, gratification, commentaire)."
+      },
+      "CHECKS": {
+        "TITLE": "Contrôles",
+        "TEXT": "Champs obligatoires, email valide, date de fin postérieure au début, encadrant actif du pays. Le matricule STG-… et l'identifiant ST-… sont générés."
+      }
+    },
+    "DOSSIER": {
+      "WELCOME": {
+        "TITLE": "Dossier stagiaire",
+        "TEXT": "Identité, informations académiques, stages, documents et historique des actions."
+      },
+      "INTERNSHIPS": {
+        "TITLE": "Stages",
+        "TEXT": "Le stage courant en tête, les précédents dans « Historique des stages ». Actions selon vos droits et le statut : modifier, suspendre, annuler, reprendre, clôturer, rouvrir, date effective de fin, appréciation RH."
+      },
+      "DOCUMENTS": {
+        "TITLE": "Documents",
+        "TEXT": "Pièces du dossier (CV, convention, attestation…) : consulter, télécharger, supprimer selon le droit."
+      },
+      "HISTORY": {
+        "TITLE": "Historique",
+        "TEXT": "Toutes les actions sur le dossier et ses stages, avec l'auteur et la date."
+      }
+    },
+    "DOCUMENTS": {
+      "WELCOME": {
+        "TITLE": "Documents et conventions",
+        "TEXT": "Toutes les pièces des dossiers stagiaires ; chaque pièce est rattachée à un dossier, éventuellement à un stage précis."
+      },
+      "TOOLBAR": {
+        "TITLE": "Filtres",
+        "TEXT": "Type de document, stagiaire, stage du stagiaire et recherche (nom, matricule, nom de fichier)."
+      },
+      "ADD": {
+        "TITLE": "Ajouter",
+        "TEXT": "Choisissez le stagiaire, le stage (facultatif), le type et le fichier (PDF, JPG, PNG, DOC, DOCX, 10 Mo)."
+      }
+    },
+    "PLANNING": {
+      "WELCOME": {
+        "TITLE": "Planning des stages",
+        "TEXT": "Suivez les stages par statut ou dans le temps."
+      },
+      "VIEWS": {
+        "TITLE": "Deux vues",
+        "TEXT": "« Par statut » : cinq colonnes. « Frise mensuelle » : une barre par stage, couleur du statut, navigation par mois. Cliquez pour ouvrir le dossier."
+      }
     }
   }
 }
