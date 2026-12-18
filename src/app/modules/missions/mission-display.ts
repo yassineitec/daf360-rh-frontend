@@ -1,5 +1,6 @@
 import { BadgeVariant } from '@khalilrebhiitec/daf360';
 import { TranslateService } from '@ngx-translate/core';
+import { profilePhotoUrl } from '../../shared/utils/avatar.utils';
 
 import {
   Mission, MissionExpenseCategory, MissionExpenseLine, MissionExpenseStatus, MissionHistoryEntry,
@@ -59,8 +60,18 @@ export function expenseStatusKey(status: MissionExpenseStatus | string | null | 
   return `MISSIONS.EXPENSE_STATUS.${status || 'NONE'}`;
 }
 
-export function categoryKey(category: MissionExpenseCategory | string): string {
-  return `MISSIONS.CATEGORY.${category}`;
+/**
+ * Label of an expense type in the current language: the type's own labels (Admin › Listes de
+ * référence), else the code itself. English only when the UI is in English.
+ */
+export function categoryLabel(
+  code: MissionExpenseCategory | null | undefined,
+  labels: { labelFr?: string | null; labelEn?: string | null } | null | undefined,
+  lang: string | null | undefined,
+): string {
+  if (!code) return '—';
+  const label = lang?.startsWith('en') ? (labels?.labelEn || labels?.labelFr) : (labels?.labelFr || labels?.labelEn);
+  return label || code;
 }
 
 export function scopeKey(scope: string): string {
@@ -287,4 +298,9 @@ export function employeeOptions(
     ...extra.map(e => ({ id: e.id, name: e.fullName })),
   ];
   return distinctOptions(all, e => ({ value: String(e.id), label: e.name }));
+}
+
+/** The employee's profile photo (small variant), or undefined: avatars then show the initials. */
+export function missionPhoto(m: { employeeProfileId?: number | null; employeePhotoUrl?: string | null }): string | undefined {
+  return profilePhotoUrl(m.employeeProfileId, m.employeePhotoUrl, 'sm') ?? undefined;
 }

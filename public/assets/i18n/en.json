@@ -4026,11 +4026,11 @@
       },
       "TOOLBAR": {
         "TITLE": "Search, filters and display",
-        "TEXT": "Search an employee, a purpose or a destination. « Filter » picks the statuses (default: pending and validated), an employee, the type and a period. The icons on the right switch between cards, list and calendar."
+        "TEXT": "Search an employee, a purpose or a destination. « Filter » picks the statuses (default: pending and validated), an employee, the type and a period. The icons on the right switch between calendar (default view), cards and list."
       },
       "ITEMS": {
         "TITLE": "Validate, refuse, postpone",
-        "TEXT": "« Validate » asks for a confirmation in the card, then the employee is notified. « Refuse » and « Postpone » need a reason; a postponement puts the mission back to awaiting validation. « Edit » corrects the mission; once validated, its dates only change through « Postpone »."
+        "TEXT": "« Validate » asks for a confirmation in a dialog, then the employee is notified. « Refuse » and « Postpone » need a reason; a postponement puts the mission back to awaiting validation. « Edit » corrects the mission; once validated, its dates only change through « Postpone »."
       },
       "CALENDAR": {
         "TITLE": "The calendar",
@@ -4074,7 +4074,7 @@
       },
       "TOOLBAR": {
         "TITLE": "Search and filters",
-        "TEXT": "Search an employee, a purpose or a destination; filter by expense status, employee and type."
+        "TEXT": "Search an employee, a purpose or a destination; filter by expense status, employee and type; switch between the card and table views."
       },
       "ITEMS": {
         "TITLE": "Enter the expenses",
@@ -6697,7 +6697,7 @@
         "lists": "configurable lists, picklists, gender, contract types, AD profiles, values, status, marital status",
         "notifications": "notifications, emails, mails, alerts, recipients, email templates, events, CC, BCC",
         "breaks": "breaks, lunch break, time clock, legal rules, break duration",
-        "ref-data": "reference data, grades, disciplines, NOG levels, departments, banks, nationalities, contract types, IT equipment, notice period, positions",
+        "ref-data": "reference data, grades, disciplines, NOG levels, departments, banks, nationalities, contract types, IT equipment, notice period, positions, expense types, mission expenses, expense",
         "overtime": "overtime, extra hours, premium, compensation",
         "interview-types": "interview types, interviews, recruitment, candidates, interview scheduling",
         "candidate-emails": "candidate emails, offer, proposal, recruitment, email templates, offer letter",
@@ -7260,6 +7260,9 @@
       "interviews": {
         "title": "Interview types",
         "subtitle": "{{count}} type(s) configured for this entity",
+        "subtitleMulti": "{{count}} type(s) configured for the selected countries",
+        "colPays": "Country",
+        "paysLabel": "Country *",
         "newType": "New type",
         "editTitle": "Edit interview type",
         "newTypeTitle": "New interview type",
@@ -7561,6 +7564,25 @@
         "TAB_NATIONALITIES": "Nationalities",
         "TAB_TYPE_CONTRAT": "Contract types",
         "TAB_IT_ASSETS": "IT equipment",
+        "TAB_MISSION_EXPENSES": "Mission expense types",
+        "missionTypes": {
+          "ADD_TITLE": "Add an expense type",
+          "EDIT_TITLE": "Edit the expense type",
+          "EDIT": "Edit",
+          "CODE_AUTO": "Generated from the label",
+          "SUBS": "Sub-types",
+          "SUBS_HINT": "Details offered on an expense line of this type (e.g. Accommodation › Hotel). Optional.",
+          "ADD_SUB": "Add a sub-type",
+          "NO_SUBS": "No sub-type: the expense line only offers the type.",
+          "MOVE_UP": "Move up",
+          "MOVE_DOWN": "Move down",
+          "SUB_ACTIONS": "Sub-type actions",
+          "SAVE": "Save",
+          "COL_SUBS": "Sub-types",
+          "MSG_SAVED": "Expense type saved.",
+          "ERR_EXISTS": "This expense type already exists.",
+          "ERR_SAVE": "Could not save the expense type."
+        },
         "LOADING": "Loading…",
         "YES": "Yes",
         "NO": "No",
@@ -7593,6 +7615,7 @@
         "TC_PH_LABEL_EN": "e.g. Permanent contract",
         "ERR_LOAD_TC": "Unable to load contract types.",
         "ERR_LOAD_ASSETS": "Unable to load equipment.",
+        "ERR_LOAD_MISSION_EXPENSES": "Could not load the expense types.",
         "ERR_LOAD_DATA": "Unable to load data.",
         "DELETE_ENTRY_TITLE": "Delete entry",
         "DELETE_CONFIRM": "Delete « {{label}} »?",
@@ -8488,6 +8511,15 @@
       "empty": "No entity to configure.",
       "errLoad": "Could not load the rules.",
       "errSave": "The rules could not be saved."
+    },
+    "multiPays": {
+      "colPays": "Country",
+      "paysLabel": "Country *",
+      "paysHint": "The country this item applies to.",
+      "subtitle": "Countries shown: {{pays}}",
+      "loadErrorPays": "Could not load: {{pays}}",
+      "docTypesUnconfigured": "No type configured for: {{pays}}. These countries use the default list (every known type, CONTRACT / ID CARD / RIB required). As soon as a first type is added to a country, only its types will be offered for that country — add them all.",
+      "docTypesSystemMissing": "{{pays}}: types used by the application are missing or inactive: {{codes}}. Uploads from those steps will be refused until they are created or reactivated."
     },
     "filters": {
       "title": "Filters",
@@ -9393,6 +9425,7 @@
       "COL_START": "Departure",
       "COL_END": "Return",
       "COL_SUBJECT": "Purpose",
+      "COL_ACTIONS": "Actions",
       "COL_CREATED_BY": "Created by",
       "COL_DECIDED_BY": "Decided by",
       "COL_STATUS": "Status",
@@ -9444,6 +9477,7 @@
       "EDIT": "Edit",
       "VIEW": "View",
       "CONFIRM_VALIDATE": "Confirm validation?",
+      "CONFIRM_VALIDATE_MSG": "Validate the mission “{{title}}” for {{name}}?",
       "YES": "Yes",
       "NO": "No"
     },
@@ -9469,7 +9503,10 @@
       "COUNTRY_OTHER_OPTION": "Other country (free text)",
       "COUNTRY_PLACEHOLDER": "E.g. Canada",
       "CITY": "Destination city",
-      "CITY_PLACEHOLDER": "E.g. Sfax",
+      "CITY_PLACEHOLDER": "E.g. City",
+      "CITY_SUGGEST_HINT": "Type the first letters to see the country's cities",
+      "CITY_SEARCHING": "Searching cities…",
+      "CITY_NO_MATCH": "No city found — you can keep what you typed",
       "START_DATE": "Departure date",
       "END_DATE": "Return date",
       "END_BEFORE_START": "The return date must be on or after the departure date",
@@ -9493,10 +9530,20 @@
       "REASON_PLACEHOLDER": "Required — shown in the mission's history"
     },
     "CALENDAR": {
+      "ALL": "All",
+      "STATUS_PENDING": "Pending validation",
+      "STATUS_VALIDATED": "In progress",
+      "STATUS_REFUSED_POSTPONED": "Refused / Postponed",
+      "STATUS_POSTPONED": "Postponed — to validate again",
+      "END_ON": "Back on {{date}}",
       "PREV": "Previous month",
       "NEXT": "Next month",
       "TODAY": "Today",
-      "EMPTY": "No mission this month"
+      "EMPTY": "No mission this month",
+      "COUNT": "{{count}} mission(s)",
+      "MORE": "+ {{count}} more",
+      "LESS": "Show less",
+      "DAYS": "{{days}} d"
     },
     "DETAIL": {
       "TITLE": "Mission details",
@@ -9540,6 +9587,9 @@
       "ADD_LINE": "Add an expense",
       "NO_LINES": "No expense entered",
       "COL_CATEGORY": "Type",
+      "CATEGORY_INACTIVE": "deactivated",
+      "COL_SUBCATEGORY": "Sub-type",
+      "SUBCATEGORY_NONE": "None",
       "COL_DESCRIPTION": "Description",
       "COL_AMOUNT": "Amount",
       "COL_DATE": "Date",

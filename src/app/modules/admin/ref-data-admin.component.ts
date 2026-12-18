@@ -1,8 +1,10 @@
 import {
-  Component, OnChanges, SimpleChanges, TemplateRef, inject, input, signal, computed, untracked, viewChild,
+  Component, TemplateRef, effect, inject, input, signal, computed, untracked, viewChild,
 } from '@angular/core';
+import { map, tap } from 'rxjs';
+import { injectAdminViewPays, loadPerPays } from './admin-view-pays';
 import {
-  ButtonComponent, FormFieldComponent,
+  ButtonComponent, FormFieldComponent, SelectComponent,
   DataTableComponent, DafCellDirective, SortDirection, TableColumn, TableConfig, TableRow,
   PaginationComponent, PaginationConfig, ModalService, ModalRef,
   SearchToolbarComponent, FilterField, FilterResult, SearchToolbarFilterConfig,
@@ -16,7 +18,8 @@ import { activeOptions, adminFilterConfig, filterValue, matchesBool, seedSelect 
 const PAGE_SIZE = 10;
 
 import { RefDataService }      from '../../core/ref/ref-data.service';
-import { RefDataItem, CreateRefDataRequest } from '../../core/ref/ref-data.model';
+import { RefDataItem, CreateRefDataRequest, MissionExpenseType } from '../../core/ref/ref-data.model';
+import { MissionExpenseTypeFormComponent } from './mission-expense-type-form.component';
 import { ContractHistoryService } from '../profiles/contract-history/contract-history.service';
 import { TypeContratDto } from '../profiles/contract-history/contract-history.model';
 import { PageGuideComponent } from '../../shared/guide/page-guide.component';
@@ -53,7 +56,7 @@ const TYPE_CONTRAT_SORT: Record<string, (tc: TypeContratDto) => string | number 
   isActive: tc => (tc.isActive ? 1 : 0),
 };
 
-type RefTab = 'grades' | 'disciplines' | 'nog-levels' | 'departments' | 'banks' | 'nationalities' | 'type-contrat' | 'it-asset-types';
+type RefTab = 'grades' | 'disciplines' | 'nog-levels' | 'departments' | 'banks' | 'nationalities' | 'type-contrat' | 'it-asset-types' | 'mission-expense-categories';
 
 interface TabConfig {
   key:      RefTab;
@@ -72,12 +75,14 @@ const TABS: TabConfig[] = [
   // « Types de contrat » hidden (review RH-050): it duplicated Listes configurables › Type de
   // contrat, the only source since V141. The tab code stays (TABS no longer lists it).
   { key: 'it-asset-types',  label: 'ADMIN.data.refData.TAB_IT_ASSETS',    hasPays: false, endpoint: 'it-asset-types' },
+  // V156: the « Type de dépense » choice of the mission expense editor (global, like IT assets).
+  { key: 'mission-expense-categories', label: 'ADMIN.data.refData.TAB_MISSION_EXPENSES', hasPays: false, endpoint: 'mission-expense-categories' },
 ];
 
 @Component({
   selector: 'app-ref-data-admin',
   standalone: true,
-  imports: [ButtonComponent, FormFieldComponent, DataTableComponent, DafCellDirective, PaginationComponent, SearchToolbarComponent, TranslatePipe, PageGuideComponent],
+  imports: [ButtonComponent, FormFieldComponent, SelectComponent, DataTableComponent, DafCellDirective, PaginationComponent, SearchToolbarComponent, TranslatePipe, PageGuideComponent, MissionExpenseTypeFormComponent],
   template: `
 <rh-page-guide storageKey="admin-ref-data" [steps]="guideSteps" (tabChange)="onGuideTab($event)" />
 
@@ -109,7 +114,12 @@ const TABS: TabConfig[] = [
 
   <!-- Header -->
   <div class="rda-header">
-    <h3 class="rda-header-title">{{ activeTab().label | translate }}</h3>
+    <div>
+      <h3 class="rda-header-title">{{ activeTab().label | translate }}</h3>
+      @if (multiPays() && activeTab().hasPays) {
+        <p class="rda-header-sub">{{ 'ADMIN.multiPays.subtitle' | translate:{ pays: paysNames() } }}</p>
+      }
+    </div>
   </div>
 
   <!-- Same toolbar as the other list pages: search over the active tab's rows, « Ajouter »,
@@ -140,6 +150,12 @@ const TABS: TabConfig[] = [
       <daf-data-table [columns]="itemColumns()" [rows]="itemRows()" [config]="itemTableConfig()"
                       (sortChange)="onSortChange($event.key, $event.dir)"
                       (resetClick)="onSortChange('', null)">
+        <ng-template dafCell="paysId" let-row>
+          <span class="rda-pays">
+            @if (paysFlag(row['paysId']); as flag) { <span [class]="flag"></span> }
+            {{ paysLabel(row['paysId']) }}
+          </span>
+        </ng-template>
         <ng-template dafCell="isActive" let-row>
           @if (row['_source'].isActive) {
             <span class="rda-badge rda-badge-yes">{{ 'ADMIN.data.refData.YES' | translate }}</span>
@@ -210,6 +226,16 @@ const TABS: TabConfig[] = [
 <!-- Add modal body — generic ref data. Projected into the real daf-modal-host via ModalService. -->
 <ng-template #bodyTplGeneric>
     <div class="rda-form-grid">
+      <!-- Plusieurs pays affichés : on choisit celui de la nouvelle entrée (onglets par pays). -->
+      @if (multiPays() && activeTab().hasPays) {
+        <div style="grid-column:1/-1">
+          <daf-select
+            [options]="paysOptions()"
+            [selected]="formPaysId() ? [formPaysId()] : []"
+            [config]="{ label: ('ADMIN.multiPays.paysLabel' | translate), hint: ('ADMIN.multiPays.paysHint' | translate), searchable: true, fullWidth: true }"
+            (selectedChange)="formPaysId.set($event[0] ?? '')" />
+        </div>
+      }
       <daf-form-field
         [options]="{ label: ('ADMIN.data.refData.FIELD_LABEL_FR' | translate), placeholder: ('ADMIN.data.refData.PH_LABEL_FR' | translate), required: true, fullWidth: true }"
         [value]="createForm.labelFr"
@@ -269,6 +295,12 @@ const TABS: TabConfig[] = [
     </div>
 </ng-template>
 
+<!-- Types de dépense mission (V157): add / edit with the sub-expenses. -->
+<app-mission-expense-type-form
+  [type]="missionTypeEditing()"
+  (closed)="missionTypeEditing.set(undefined)"
+  (saved)="onMissionTypeSaved()" />
+
 <!-- Préavis par défaut — grades only (V64). Projected into the real daf-modal-host. -->
 <ng-template #bodyTplNotice>
   @if (noticeTarget(); as g) {
@@ -297,6 +329,8 @@ const TABS: TabConfig[] = [
     .rda-tab-btn.active { color:var(--color-tertiary);border-bottom-color:var(--color-tertiary);font-weight:600 }
     .rda-header { display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px }
     .rda-header-title { font-size:var(--text-body-lg);font-weight:700;color:var(--color-on-surface);margin:0 }
+    .rda-header-sub { font-size:var(--text-body-sm);color:var(--color-on-surface-variant);margin:2px 0 0 }
+    .rda-pays { display:inline-flex;align-items:center;gap:6px;font-size:var(--text-body-sm);white-space:nowrap }
     .rda-badge { font-size:11px;padding:2px 8px;border-radius:999px;font-weight:700 }
     .rda-badge-yes { background:var(--color-tertiary-container);color:var(--color-on-tertiary-container) }
     .rda-badge-no  { background:var(--color-surface-container);color:var(--color-on-surface-variant) }
@@ -314,7 +348,7 @@ const TABS: TabConfig[] = [
 
   `],
 })
-export class RefDataAdminComponent implements OnChanges {
+export class RefDataAdminComponent {
   private refSvc      = inject(RefDataService);
   private contractSvc = inject(ContractHistoryService);
   private modal       = inject(ModalService);
@@ -329,7 +363,34 @@ export class RefDataAdminComponent implements OnChanges {
   bodyTplTypeContrat = viewChild.required<TemplateRef<unknown>>('bodyTplTypeContrat');
   bodyTplNotice      = viewChild.required<TemplateRef<unknown>>('bodyTplNotice');
 
-  paysId = input<number>(179);
+  /** L'entité que passe /rh/admin (repli quand aucun pays n'est connu). */
+  readonly paysId = input<number | null>(null);
+
+  /** Pays affichés : drapeaux cochés, sinon tous ceux du sélecteur (voir `injectAdminViewPays`). */
+  private readonly view = injectAdminViewPays(() => this.paysId());
+  /** Plusieurs pays affichés → colonne Pays + choix du pays à la création (onglets `hasPays`). */
+  readonly multiPays   = this.view.multi;
+  readonly paysLabel   = this.view.label;
+  readonly paysFlag    = this.view.flag;
+  readonly paysOptions = this.view.options;
+  readonly paysNames   = computed(() => this.view.ids().map(id => this.view.label(id)).join(', '));
+
+  /** Pays choisi dans la fenêtre d'ajout (id en chaîne, pour `daf-select`). */
+  readonly formPaysId = signal<string>('');
+
+  /** Recharge à chaque VRAI changement de pays affichés (drapeaux ou entité). */
+  private loadedKey: string | null = null;
+  private readonly followPays = effect(() => {
+    const key = this.view.key();
+    untracked(() => {
+      if (key === this.loadedKey) return;
+      // Premier passage : la page restaurée (`memory`) doit survivre.
+      const first = this.loadedKey === null;
+      this.loadedKey = key;
+      if (!first) this.currentPage.set(0);
+      this.loadItems();
+    });
+  });
 
   // TypeContrat-specific state (loaded when tab = 'type-contrat')
   typeContrats     = signal<TypeContratDto[]>([]);
@@ -337,6 +398,10 @@ export class RefDataAdminComponent implements OnChanges {
   tcCreateLabelFr  = '';
   tcCreateLabelEn  = '';
   isTypeContratTab = computed(() => this.activeTab().key === 'type-contrat');
+  /** « Types de dépense mission »: its own form (sub-expenses), an edit action and a sub-expense column. */
+  isMissionTypesTab = computed(() => this.activeTab().key === 'mission-expense-categories');
+  /** undefined = form closed, null = new type, a type = edit it. */
+  readonly missionTypeEditing = signal<MissionExpenseType | null | undefined>(undefined);
   isGradesTab      = computed(() => this.activeTab().key === 'grades');
 
   readonly tabs = TABS;
@@ -413,12 +478,27 @@ export class RefDataAdminComponent implements OnChanges {
     });
   }
 
+  /** Colonne Pays : plusieurs pays affichés ET onglet par pays (nationalités, matériel IT : communs). */
+  readonly showPaysCol = computed(() => this.multiPays() && this.activeTab().hasPays);
+
+  /** Tri : REF_ITEM_SORT + le pays par son libellé. */
+  private readonly itemSort: typeof REF_ITEM_SORT = {
+    ...REF_ITEM_SORT,
+    paysId: i => this.paysLabel(i.paysId) || null,
+  };
+
   readonly itemColumns = computed<TableColumn[]>(() => {
     this.translate.currentLang();
     // `manualSort`: no sortAccessor — this component sorts (sortByColumn + REF_ITEM_SORT).
     const cols: TableColumn[] = [
+      ...(this.showPaysCol()
+        ? [{ key: 'paysId', label: this.translate.instant('ADMIN.multiPays.colPays'), width: '150px', sortable: true } as TableColumn]
+        : []),
       { key: 'labelFr',   label: this.translate.instant('ADMIN.data.refData.COL_LABEL_FR'), sortable: true },
       { key: 'labelEn',   label: this.translate.instant('ADMIN.data.refData.COL_LABEL_EN'), sortable: true },
+      ...(this.isMissionTypesTab()
+        ? [{ key: 'subs', label: this.translate.instant('ADMIN.data.refData.missionTypes.COL_SUBS') } as TableColumn]
+        : []),
       { key: 'code',      label: this.translate.instant('ADMIN.data.refData.COL_CODE'), sortable: true },
       { key: 'sortOrder', label: this.translate.instant('ADMIN.data.refData.COL_ORDER'), sortable: true },
     ];
@@ -486,9 +566,11 @@ export class RefDataAdminComponent implements OnChanges {
     const t = (k: string, p?: object) => this.translate.instant(k, p);
     const grades = this.isGradesTab();
     const active = this.activeFilter();
+    const withPays = this.showPaysCol();
     const list = this.items().filter(i => matchesBool(i.isActive, active));
     return searchRows(list, this.searchQuery(), i => [
       i.labelFr, i.labelEn, i.code, i.sortOrder,
+      withPays ? this.paysLabel(i.paysId) : null,
       grades
         ? (i.noticePeriodDays == null
             ? t('ADMIN.data.refData.NOTICE_UNSET')
@@ -532,11 +614,12 @@ export class RefDataAdminComponent implements OnChanges {
 
   readonly pagedItems = computed(() => {
     const start = this.currentPage() * PAGE_SIZE;
-    return sortByColumn(this.filteredItems(), this.sort(), REF_ITEM_SORT).slice(start, start + PAGE_SIZE);
+    return sortByColumn(this.filteredItems(), this.sort(), this.itemSort).slice(start, start + PAGE_SIZE);
   });
 
   readonly itemRows = computed<TableRow[]>(() =>
     this.pagedItems().map(i => ({
+      paysId:       i.paysId ?? null,
       labelFr:      i.labelFr,
       labelEn:      i.labelEn,
       code:         i.code ?? '—',
@@ -544,6 +627,9 @@ export class RefDataAdminComponent implements OnChanges {
       // Rendered by a cell template, which reads `_source` — the value here is only a
       // fallback for any consumer that reads the row flat.
       noticePeriod: i.noticePeriodDays ?? '—',
+      // Mission expense types: their active sub-expenses, in order.
+      subs:         ((i as Partial<MissionExpenseType>).subcategories ?? []).filter(x => x.isActive)
+                      .map(x => this.translate.currentLang()?.startsWith('en') ? x.labelEn : x.labelFr).join(', ') || '—',
       isActive:     i.isActive,
       _source:      i,
     })),
@@ -610,6 +696,12 @@ export class RefDataAdminComponent implements OnChanges {
       hoverable: true,
       actions: [
         {
+          id: 'edit-mission-type', icon: 'edit',
+          tooltip: this.translate.instant('ADMIN.data.refData.missionTypes.EDIT'),
+          hidden: () => !this.isMissionTypesTab(),
+          onClick: (row: TableRow) => this.missionTypeEditing.set(row['_source'] as MissionExpenseType),
+        },
+        {
           id: 'notice-period', icon: 'timelapse',
           tooltip: this.translate.instant('ADMIN.data.refData.EDIT_NOTICE_PERIOD'),
           hidden: () => !this.isGradesTab(),
@@ -624,12 +716,9 @@ export class RefDataAdminComponent implements OnChanges {
     };
   });
 
-  ngOnChanges(changes: SimpleChanges): void {
-    this.loadItems();
-  }
-
   selectTab(tab: TabConfig): void {
     this.activeTab.set(tab);
+    this.missionTypeEditing.set(undefined);
     this.modalRef?.close();
     this.currentPage.set(0);
     this.sort.set(null);
@@ -639,6 +728,12 @@ export class RefDataAdminComponent implements OnChanges {
   }
 
   openAddModal(): void {
+    if (this.isMissionTypesTab()) {
+      this.missionTypeEditing.set(null);
+      return;
+    }
+    const main = this.view.main();
+    this.formPaysId.set(main != null ? String(main) : '');
     this.modalRef = this.modal.open({
       minWidth:    '360px',
       minHeight:   '260px',
@@ -658,32 +753,67 @@ export class RefDataAdminComponent implements OnChanges {
     this.loading.set(true);
     this.error.set(null);
     const tab = this.activeTab();
+    // Jeton : une réponse d'un autre onglet ou d'une ancienne sélection de pays est ignorée.
+    const seq = ++this.loadSeq;
+    const fresh = () => seq === this.loadSeq;
 
     if (tab.key === 'type-contrat') {
       this.contractSvc.getTypeContrats().subscribe({
-        next: tc => { this.typeContrats.set(tc); this.loading.set(false); this.clampPage(); },
-        error: () => { this.error.set(this.translate.instant('ADMIN.data.refData.ERR_LOAD_TC')); this.loading.set(false); },
+        next: tc => { if (!fresh()) return; this.typeContrats.set(tc); this.loading.set(false); this.clampPage(); },
+        error: () => { if (!fresh()) return; this.error.set(this.translate.instant('ADMIN.data.refData.ERR_LOAD_TC')); this.loading.set(false); },
       });
       return;
     }
 
     if (tab.key === 'it-asset-types') {
       this.refSvc.getItAssetTypes().subscribe({
-        next: r  => { this.items.set(r); this.loading.set(false); this.clampPage(); },
-        error: () => { this.error.set(this.translate.instant('ADMIN.data.refData.ERR_LOAD_ASSETS')); this.loading.set(false); },
+        next: r  => { if (!fresh()) return; this.items.set(r); this.loading.set(false); this.clampPage(); },
+        error: () => { if (!fresh()) return; this.error.set(this.translate.instant('ADMIN.data.refData.ERR_LOAD_ASSETS')); this.loading.set(false); },
       });
       return;
     }
 
-    const obs = tab.hasPays
-      ? this.getForType(tab.key, this.paysId())
-      : this.refSvc.getNationalities();
+    if (tab.key === 'mission-expense-categories') {
+      this.refSvc.getMissionExpenseCategories().subscribe({
+        next: r  => { if (!fresh()) return; this.items.set(r); this.loading.set(false); this.clampPage(); },
+        error: () => { if (!fresh()) return; this.error.set(this.translate.instant('ADMIN.data.refData.ERR_LOAD_MISSION_EXPENSES')); this.loading.set(false); },
+      });
+      return;
+    }
 
-    obs.subscribe({
-      next: r  => { this.items.set(r); this.loading.set(false); this.clampPage(); },
-      error: () => { this.error.set(this.translate.instant('ADMIN.data.refData.ERR_LOAD_DATA')); this.loading.set(false); },
+    if (!tab.hasPays) {
+      this.refSvc.getNationalities().subscribe({
+        next: r  => { if (!fresh()) return; this.items.set(r); this.loading.set(false); this.clampPage(); },
+        error: () => { if (!fresh()) return; this.error.set(this.translate.instant('ADMIN.data.refData.ERR_LOAD_DATA')); this.loading.set(false); },
+      });
+      return;
+    }
+
+    // Onglet par pays : un appel par pays affiché, fusionnés et rangés par pays (ordre des
+    // drapeaux), ordre du back gardé dans chaque pays. Chaque entrée garde son pays, pour la
+    // colonne et la suppression.
+    const ids = this.view.ids();
+    const failed: number[] = [];
+    loadPerPays(ids, p => this.getForType(tab.key, p).pipe(
+      map(list => (list ?? []).map(i => ({ ...i, paysId: i.paysId ?? p }))),
+      tap({ error: () => failed.push(p) }),
+    )).subscribe(({ items, allFailed }) => {
+      if (!fresh()) return;
+      // Tri stable : l'ordre renvoyé par le back est gardé à l'intérieur de chaque pays.
+      this.items.set([...items].sort((a, b) => this.view.rank(a.paysId) - this.view.rank(b.paysId)));
+      if (allFailed && ids.length) {
+        this.error.set(this.translate.instant('ADMIN.data.refData.ERR_LOAD_DATA'));
+      } else if (failed.length) {
+        this.error.set(this.translate.instant('ADMIN.multiPays.loadErrorPays',
+          { pays: failed.map(id => this.paysLabel(id)).join(', ') }));
+      }
+      this.loading.set(false);
+      this.clampPage();
     });
   }
+
+  /** Jeton du dernier chargement : une réponse périmée (onglet ou pays changés) est ignorée. */
+  private loadSeq = 0;
 
   /** Page restaurée (ou après une suppression) au-delà de la liste rechargée → dernière page existante. */
   private clampPage(): void {
@@ -703,15 +833,21 @@ export class RefDataAdminComponent implements OnChanges {
 
   onCreate(): void {
     if (!this.createForm.labelFr.trim()) return;
+    const tab = this.activeTab();
+    // Onglet par pays : le pays choisi dans la fenêtre (défaut : l'entité, sinon le premier affiché).
+    const pays = tab.hasPays ? (Number(this.formPaysId()) || this.view.main()) : null;
+    if (tab.hasPays && pays == null) {
+      this.error.set(this.translate.instant('ADMIN.data.refData.ERR_CREATE'));
+      return;
+    }
     this.saving.set(true);
     this.error.set(null);
-    const tab = this.activeTab();
     const req: CreateRefDataRequest = {
       labelFr:   this.createForm.labelFr.trim(),
       labelEn:   this.createForm.labelEn.trim() || undefined,
       code:      this.createForm.code.trim()    || undefined,
       sortOrder: this.createForm.sortOrder      ?? undefined,
-      paysId:    tab.hasPays ? this.paysId()    : undefined,
+      paysId:    pays ?? undefined,
       // Grades only; left undefined elsewhere so the backend ignores it.
       noticePeriodDays: tab.key === 'grades' ? this.createForm.noticePeriodDays : undefined,
     };
@@ -745,7 +881,8 @@ export class RefDataAdminComponent implements OnChanges {
   private doDeleteItem(item: RefDataItem): void {
     const tab = this.activeTab();
     this.refSvc.invalidateAll();
-    this.refSvc.delete(tab.endpoint, item.id, tab.hasPays ? this.paysId() : undefined).subscribe({
+    // Le pays DE LA LIGNE (cache à invalider), pas l'entité de la page.
+    this.refSvc.delete(tab.endpoint, item.id, tab.hasPays ? (item.paysId ?? this.view.main() ?? undefined) : undefined).subscribe({
       next: () => { this.flash(this.translate.instant('ADMIN.data.refData.MSG_DELETED')); this.loadItems(); },
       error: err => this.error.set(err?.error?.message ?? this.translate.instant('ADMIN.data.refData.ERR_DELETE')),
     });
@@ -794,6 +931,12 @@ export class RefDataAdminComponent implements OnChanges {
 
   resetForm(): void {
     this.createForm = { labelFr: '', labelEn: '', code: '', sortOrder: null, noticePeriodDays: null };
+  }
+
+  onMissionTypeSaved(): void {
+    this.missionTypeEditing.set(undefined);
+    this.flash(this.translate.instant('ADMIN.data.refData.missionTypes.MSG_SAVED'));
+    this.loadItems();
   }
 
   private flash(msg: string): void {

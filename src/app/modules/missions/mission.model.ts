@@ -14,13 +14,15 @@ export type MissionExpenseStatus = 'DRAFT' | 'PENDING_FINANCE' | 'FINANCE_VALIDA
 
 export type MissionScope = 'NATIONAL' | 'INTERNATIONAL';
 
-export type MissionExpenseCategory = 'TRANSPORT' | 'LODGING' | 'MEALS' | 'PER_DIEM' | 'OTHER';
+/**
+ * Code of a mission expense type. Configurable since V156 (Admin › Listes de référence ›
+ * Types de dépense mission): no fixed list on the front any more.
+ */
+export type MissionExpenseCategory = string;
 
 export const MISSION_STATUSES: MissionStatus[] = ['PENDING_VALIDATION', 'VALIDATED', 'REFUSED', 'COMPLETED'];
 export const MISSION_EXPENSE_STATUSES: MissionExpenseStatus[] = ['DRAFT', 'PENDING_FINANCE', 'FINANCE_VALIDATED'];
 export const MISSION_SCOPES: MissionScope[] = ['NATIONAL', 'INTERNATIONAL'];
-export const MISSION_EXPENSE_CATEGORIES: MissionExpenseCategory[] =
-  ['TRANSPORT', 'LODGING', 'MEALS', 'PER_DIEM', 'OTHER'];
 /** Same list as the backend's `@Pattern(TND|EUR|USD|EGP)`. */
 export const MISSION_CURRENCIES = ['TND', 'EUR', 'USD', 'EGP'] as const;
 
@@ -35,6 +37,13 @@ export interface MissionEligibleEmployee {
 export interface MissionExpenseLine {
   id: number | null;
   category: MissionExpenseCategory;
+  /** Labels of the type, sent by the server (V156). */
+  categoryLabelFr?: string | null;
+  categoryLabelEn?: string | null;
+  /** Optional sub-expense of the type (Hébergement › Hôtel…), V157, and its labels. */
+  subcategoryId?: number | null;
+  subcategoryLabelFr?: string | null;
+  subcategoryLabelEn?: string | null;
   description: string | null;
   amount: number;
   expenseDate: string;
@@ -73,6 +82,10 @@ export interface Mission {
   employeePaysName: string | null;
   employeeUserId: number;
   employeeName: string | null;
+  /** Face of the employee: profile photo when there is one, else initials. */
+  employeeProfileId?: number | null;
+  employeePhotoUrl?: string | null;
+  employeeGender?: string | null;
   employeeRoleName: string | null;
   createdBy: number;
   createdByName: string | null;
@@ -155,6 +168,12 @@ export interface MissionCalendarEvent {
   destinationLabel: string | null;
   employeeUserId: number | null;
   employeeName: string | null;
+  /** Face of the employee: profile photo when there is one, else initials. */
+  employeeProfileId?: number | null;
+  employeePhotoUrl?: string | null;
+  employeeGender?: string | null;
+  /** Postponed, waiting for a new validation (PENDING_VALIDATION with an RH decision). */
+  postponed?: boolean;
 }
 
 export interface PostponeMissionPayload {
@@ -168,6 +187,13 @@ export type MissionExpenseLinePayload = Omit<MissionExpenseLine, 'attachmentName
 export interface SaveMissionExpensesPayload {
   currency: string;
   lines: MissionExpenseLinePayload[];
+}
+
+/** One row under « Ville de destination » (GET /api/hr/missions/cities). */
+export interface CitySuggestion {
+  name: string;
+  /** Region / state, to tell two cities of the same name apart; null when the provider has none. */
+  region: string | null;
 }
 
 /** A pays of the group (`GET /api/hr/ref/pays`) — destination picker and labels. */

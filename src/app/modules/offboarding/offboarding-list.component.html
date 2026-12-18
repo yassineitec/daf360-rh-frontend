@@ -2,7 +2,7 @@
      a hand-rolled `.page-header` + `.filters-bar` + a `.card` wrapping the table,
      all styled by 20 lines of component CSS and a `--color-*` SCSS file that
      predate the design system. `kpis="4"` matches the four tiles. -->
-<daf-page [loading]="firstLoad()" [kpis]="4">
+<daf-page [loading]="firstLoad()" [kpis]="4" [breadcrumbs]="true">
 
   <!-- Title/subtitle are computed, not piped: on `type/:reason` they name the category
        ("Offboarding — Démission"), so the page says which population it is showing. -->
@@ -13,7 +13,9 @@
        in at the Déclaration stage of the file itself. -->
   <daf-page-header
     [title]="pageTitle()"
-    [subtitle]="pageSubtitle()" />
+    [subtitle]="pageSubtitle()"
+    [breadcrumbs]="breadcrumbs()"
+    (breadcrumbNavigate)="onCrumb($event)" />
 
   <!-- KPIs — one row at every width. The page had none; these read off the same
        list, so no extra request. -->

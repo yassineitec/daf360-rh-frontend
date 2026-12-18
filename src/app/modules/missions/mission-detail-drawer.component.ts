@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { ButtonComponent, DrawerComponent, StatusBadgeComponent } from '@khalilrebhiitec/daf360';
+import { ButtonComponent, CardComponent, DrawerComponent, StatusBadgeComponent } from '@khalilrebhiitec/daf360';
 import type { BadgeVariant } from '@khalilrebhiitec/daf360';
 import { EMPTY, Observable } from 'rxjs';
 
@@ -9,9 +9,12 @@ import { ProfileFieldComponent } from '../../shared/detail/profile-field.compone
 import { HistoryEntry, HistoryTableComponent } from '../../shared/history/history-table.component';
 import { Mission, MissionEligibleEmployee, MissionPaysOption } from './mission.model';
 import {
-  categoryKey, destination, expenseStatusKey, expenseStatusVariant, formatAmount, historyEventType,
+  categoryLabel, destination, expenseStatusKey, expenseStatusVariant, formatAmount, historyEventType,
   localeDate, localeDateTime, localeOf, scopeKey, statusKey, statusVariant,
 } from './mission-display';
+import { NoticeComponent } from '../../shared/notice.component';
+import { MissionActions, NO_MISSION_ACTIONS } from './mission-access';
+import { actionButtons, MissionCardAction } from './sections/missions-cards-section.component';
 
 /** Domains of the timeline: the mission's own decisions, its expenses, its field changes. */
 const AREA_BADGE: Record<string, BadgeVariant> = { MISSION: 'primary', EXPENSES: 'warning', CHANGES: 'info' };
@@ -27,15 +30,16 @@ interface DetailRow {
  * timeline (RG10) — status changes (mission and expenses) merged with the field-level
  * changes (« Ville de destination : Sfax → Sousse »), each with its actor and date-time.
  *
- * No action button: actions live on the cards / rows of « Gestion des missions »; the
- * history page and the expense page reuse this drawer as is.
+ * Decision buttons (Valider / Refuser / Reporter / Modifier) only when the caller passes
+ * `actions` — « Gestion des missions », so the calendar can decide too; the history page
+ * and the expense page reuse this drawer without them.
  */
 @Component({
   selector: 'rh-mission-detail-drawer',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    DrawerComponent, StatusBadgeComponent, ButtonComponent, SectionCardComponent, ProfileFieldComponent,
+    NoticeComponent, DrawerComponent, StatusBadgeComponent, ButtonComponent, CardComponent, SectionCardComponent, ProfileFieldComponent,
     HistoryTableComponent, TranslatePipe,
   ],
   template: `
@@ -59,6 +63,16 @@ interface DetailRow {
               [options]="{ variant: expenseStatusVariant(m.expenseStatus), size: 'sm', dot: true }" />
           }
         </div>
+
+        @if (buttons().length) {
+          <div class="mt-4 flex flex-wrap gap-2">
+            @for (b of buttons(); track b.id) {
+              <daf-button
+                [options]="{ variant: b.id === 'validate' ? 'teal' : (b.danger ? 'danger' : 'secondary'), size: 'sm', iconStart: b.icon, label: (b.key | translate) }"
+                (onClick)="act.emit({ mission: m, action: b.id })" />
+            }
+          </div>
+        }
 
         <rh-section-card [title]="'MISSIONS.DETAIL.PLAN' | translate" icon="event_note">
           <div class="grid grid-cols-1 gap-x-8 gap-y-5 min-[420px]:grid-cols-2">
@@ -92,16 +106,18 @@ interface DetailRow {
         @if (m.status === 'VALIDATED' || m.status === 'COMPLETED' || m.expenseStatus) {
           <rh-section-card [title]="'MISSIONS.DETAIL.EXPENSES' | translate" icon="receipt_long">
             @if (m.expenseTotal !== null && m.expenseTotal !== undefined) {
-              <div class="flex items-center justify-between gap-4 rounded-xl bg-teal/10 px-4 py-3">
-                <span class="text-label-caps text-outline">{{ 'MISSIONS.EXPENSES.TOTAL' | translate }}</span>
-                <span class="text-title-md font-semibold text-teal">{{ formatAmount(m.expenseTotal, m.expenseCurrency) }}</span>
-              </div>
+              <daf-card [options]="{ variant: 'flat', padding: 'sm', radius: 'xl', accent: 'teal' }">
+                <div class="flex items-center justify-between gap-4">
+                  <span class="text-label-caps text-outline">{{ 'MISSIONS.EXPENSES.TOTAL' | translate }}</span>
+                  <span class="text-title-md font-semibold text-teal">{{ formatAmount(m.expenseTotal, m.expenseCurrency) }}</span>
+                </div>
+              </daf-card>
               @if (m.expenseLines?.length) {
                 <ul class="mt-4 flex flex-col divide-y divide-outline-variant/30">
                   @for (line of m.expenseLines; track line.id) {
                     <li class="flex items-start justify-between gap-4 py-2">
                       <div class="flex min-w-0 flex-col">
-                        <span class="text-body-md text-on-surface">{{ categoryKey(line.category) | translate }}
+                        <span class="text-body-md text-on-surface">{{ categoryLabel(line.category, { labelFr: line.categoryLabelFr, labelEn: line.categoryLabelEn }, translate.currentLang()) }}@if (line.subcategoryId) { · {{ categoryLabel(String(line.subcategoryId), { labelFr: line.subcategoryLabelFr, labelEn: line.subcategoryLabelEn }, translate.currentLang()) }} }
                           @if (line.description) { <span class="text-on-surface-variant">· {{ line.description }}</span> }
                         </span>
                         <span class="text-body-sm text-outline">{{ localeDate(line.expenseDate) }}
@@ -124,10 +140,7 @@ interface DetailRow {
               </div>
             }
             @if (m.lastFinanceRefusal && m.expenseStatus === 'DRAFT') {
-              <div class="mt-4 flex items-start gap-2 rounded-xl bg-danger/10 px-4 py-3 text-sm text-danger">
-                <span class="material-symbols-outlined text-[18px]">report</span>
-                {{ 'MISSIONS.EXPENSES.LAST_REFUSAL' | translate:{ reason: m.lastFinanceRefusal } }}
-              </div>
+              <rh-notice class="mt-4" tone="danger" icon="report">{{ 'MISSIONS.EXPENSES.LAST_REFUSAL' | translate:{ reason: m.lastFinanceRefusal } }}</rh-notice>
             }
             @if (showExpensesLink()) {
               <daf-button class="mt-4"
@@ -152,7 +165,7 @@ interface DetailRow {
   `,
 })
 export class MissionDetailDrawerComponent {
-  private translate = inject(TranslateService);
+  protected readonly translate = inject(TranslateService);
 
   readonly mission = input<Mission | null>(null);
   readonly open    = input(false);
@@ -164,6 +177,11 @@ export class MissionDetailDrawerComponent {
 
   readonly closed = output<void>();
   readonly openExpenses = output<Mission>();
+  /** Decision buttons (« Gestion des missions » only): what the caller may do on this mission. */
+  readonly actions = input<MissionActions>(NO_MISSION_ACTIONS);
+  readonly act = output<{ mission: Mission; action: MissionCardAction }>();
+
+  protected readonly buttons = computed(() => actionButtons(this.actions()));
 
   private readonly locale = computed(() => localeOf(this.translate.currentLang()));
 
@@ -171,7 +189,8 @@ export class MissionDetailDrawerComponent {
   protected readonly statusVariant = statusVariant;
   protected readonly expenseStatusKey = expenseStatusKey;
   protected readonly expenseStatusVariant = expenseStatusVariant;
-  protected readonly categoryKey = categoryKey;
+  protected readonly categoryLabel = categoryLabel;
+  protected readonly String = String;
   protected readonly localeDate = (iso: string | null) => localeDate(iso, this.locale());
   protected readonly formatAmount = (v: number | null | undefined, c: string | null) => formatAmount(v, c, this.locale());
 

@@ -7,7 +7,7 @@ import { GuideStep } from '../../shared/guide/page-guide.types';
 import {
   BadgeCell, ButtonComponent, DataTableComponent, FormFieldComponent, MetricCardComponent,
   PageComponent, PageHeaderComponent, TabItem, TableColumn, TableConfig, TableRow,
-  TabsComponent, tabParam, BadgeVariant,
+  TabsComponent, tabParam, BadgeVariant, BreadcrumbItem,
 } from '@khalilrebhiitec/daf360';
 import { LifecycleHistoryTableComponent } from '../../shared/history/lifecycle-history-table.component';
 import { HistoryEntry, HistoryLabels } from '../../shared/history/history.model';
@@ -193,6 +193,20 @@ export class CdiConversionsComponent implements OnInit {
     ];
     return this.canTreat ? tabs : tabs.filter(tab => tab.id !== 'todo');
   });
+
+  /** Passages en CDI › onglet actif. The title crumb carries no link: the lib renders it as
+   *  a button and onCrumb() goes back to the first tab. */
+  readonly breadcrumbs = computed<BreadcrumbItem[]>(() => {
+    const tab = this.tabs().find(t => t.id === this.activeTab());
+    return [
+      { label: this.translate.instant('CDI_CONVERSION.TITLE') },
+      ...(tab ? [{ label: tab.label }] : []),
+    ];
+  });
+
+  onCrumb(crumb: BreadcrumbItem): void {
+    if (!crumb.link) this.activeTab.set(this.canTreat ? 'todo' : 'all');
+  }
 
   readonly visible = computed(() => (this.activeTab() === 'todo' ? this.todo() : this.all()));
 

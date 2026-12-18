@@ -1,14 +1,15 @@
-import { Component, TemplateRef, computed, inject, input, OnChanges, SimpleChanges, signal, untracked, viewChild } from '@angular/core';
-import { catchError, of } from 'rxjs';
+import { Component, TemplateRef, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
+import { catchError, of, tap } from 'rxjs';
 import { AdminService }     from './admin.service';
 import { UserStore }        from '../../core/user.store';
 import { ADMIN_WRITE }      from './admin-access';
+import { injectAdminViewPays, loadPerPays } from './admin-view-pays';
 import { HOLIDAY_CALENDAR_CONFIG_KEY, ParameterSet } from './models/admin.model';
 import { SpinnerComponent } from '../../shared/spinner.component';
 import {
   FormFieldComponent, ButtonComponent,
   DataTableComponent, DafCellDirective, SortDirection, TableColumn, TableConfig, TableRow,
-  PaginationComponent, PaginationConfig, ModalService, ModalRef, SearchToolbarComponent,
+  PaginationComponent, PaginationConfig, ModalService, ModalRef, SearchToolbarComponent, SelectComponent,
 } from '@khalilrebhiitec/daf360';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { TableSort, searchRows, sortByColumn, toTableSort } from '../../shared/table-sort.utils';
@@ -29,7 +30,8 @@ const GUIDE_STEPS: GuideStep[] = [
 
 /** What each parameter column sorts on. */
 const PARAMETER_SORT: Record<string, (p: ParameterSet) => string | number | null> = {
-  cle:         p => p.cle || null,
+  paysId:      p => p.paysId ?? null,
+  cle:        p => p.cle || null,
   valeur:      p => p.valeur || null,
   description: p => p.description || null,
   updatedAt:   p => (p.updatedAt ? new Date(p.updatedAt).getTime() || null : null),
@@ -40,7 +42,7 @@ const PARAMETER_SORT: Record<string, (p: ParameterSet) => string | number | null
   standalone: true,
   imports: [
     SpinnerComponent, FormFieldComponent, ButtonComponent, DataTableComponent, DafCellDirective,
-    PaginationComponent, SearchToolbarComponent, TranslatePipe, PageGuideComponent,
+    PaginationComponent, SearchToolbarComponent, SelectComponent, TranslatePipe, PageGuideComponent,
   ],
   template: `
     <rh-page-guide storageKey="admin-parameters" [steps]="guideSteps" />
@@ -49,6 +51,9 @@ const PARAMETER_SORT: Record<string, (p: ParameterSet) => string | number | null
       <div>
         <h3 class="col-title">{{ 'ADMIN.data.parameters.TITLE' | translate }}</h3>
         <p class="col-sub">{{ 'ADMIN.data.parameters.SUBTITLE' | translate }}</p>
+        @if (multiPays()) {
+          <p class="col-sub">{{ 'ADMIN.multiPays.subtitle' | translate:{ pays: paysNames() } }}</p>
+        }
       </div>
       @if (canEdit()) {
       <div class="header-actions" data-guide="parameters-actions">
@@ -111,6 +116,13 @@ const PARAMETER_SORT: Record<string, (p: ParameterSet) => string | number | null
           <span class="key-cell">{{ row['_source'].cle }}</span>
         </ng-template>
 
+        <ng-template dafCell="paysId" let-row>
+          <span class="pays-cell">
+            @if (paysFlag(row['paysId']); as flag) { <span [class]="flag"></span> }
+            {{ paysLabel(row['paysId']) }}
+          </span>
+        </ng-template>
+
         <ng-template dafCell="valeur" let-row>
           @if (editingId() === row['_source'].id) {
             <daf-form-field
@@ -153,6 +165,14 @@ const PARAMETER_SORT: Record<string, (p: ParameterSet) => string | number | null
     <!-- Add modal body — projected into the real daf-modal-host via ModalService. -->
     <ng-template #bodyTpl>
       <div class="modal-form">
+        <!-- Plusieurs pays affichés : on choisit celui du nouveau paramètre. -->
+        @if (multiPays()) {
+          <daf-select
+            [options]="paysOptions()"
+            [selected]="newPaysId() ? [newPaysId()] : []"
+            [config]="{ label: ('ADMIN.multiPays.paysLabel' | translate), hint: ('ADMIN.multiPays.paysHint' | translate), searchable: true, fullWidth: true }"
+            (selectedChange)="newPaysId.set($event[0] ?? '')" />
+        }
         <daf-form-field
           [options]="{ label: ('ADMIN.data.parameters.KEY' | translate), placeholder: ('ADMIN.data.parameters.KEY_PLACEHOLDER' | translate), required: true, fullWidth: true }"
           [value]="newCle"
@@ -174,7 +194,7 @@ const PARAMETER_SORT: Record<string, (p: ParameterSet) => string | number | null
         <daf-button
           [label]="'ADMIN.data.parameters.CREATE' | translate"
           variant="teal"
-          [options]="{ disabled: !newCle.trim() || !newValeur.trim() || adding(), loading: adding() }"
+          [options]="{ disabled: !newCle.trim() || !newValeur.trim() || !newPaysId() || adding(), loading: adding() }"
           (onClick)="add()" />
       </div>
     </ng-template>
@@ -196,6 +216,7 @@ const PARAMETER_SORT: Record<string, (p: ParameterSet) => string | number | null
     .valeur-cell     { font-family:monospace;font-size:12px;color:var(--color-text-muted) }
     .desc-cell       { font-size:12px;color:var(--color-text-muted) }
     .date-cell       { font-size:11px;color:var(--color-text-muted);white-space:nowrap }
+    .pays-cell       { display:inline-flex;align-items:center;gap:6px;font-size:12px;white-space:nowrap }
     .empty-state     { text-align:center;padding:36px;color:var(--color-text-muted);display:flex;flex-direction:column;align-items:center;gap:12px }
     .empty-state p   { margin:0;font-size:13px }
     .empty-state .seed-blocked { max-width:520px;font-size:12px;color:#92400e }
@@ -205,7 +226,7 @@ const PARAMETER_SORT: Record<string, (p: ParameterSet) => string | number | null
     .modal-footer { display:flex;justify-content:flex-end;gap:12px;margin-top:16px;padding-top:16px;border-top:1px solid var(--color-outline-variant) }
   `],
 })
-export class ParametersAdminComponent implements OnChanges {
+export class ParametersAdminComponent {
   private svc   = inject(AdminService);
   private modal = inject(ModalService);
   private t     = inject(TranslateService);
@@ -220,7 +241,33 @@ export class ParametersAdminComponent implements OnChanges {
   private modalRef?: ModalRef;
   bodyTpl = viewChild.required<TemplateRef<unknown>>('bodyTpl');
 
-  paysId = input(179);
+  /** L'entité que passe /rh/admin (repli quand aucun pays n'est connu). */
+  readonly paysId = input<number | null>(null);
+
+  /** Pays affichés : drapeaux cochés, sinon tous ceux du sélecteur (voir `injectAdminViewPays`). */
+  private readonly view = injectAdminViewPays(() => this.paysId());
+  /** Plusieurs pays affichés → colonne Pays + choix du pays à la création. */
+  readonly multiPays   = this.view.multi;
+  readonly paysLabel   = this.view.label;
+  readonly paysFlag    = this.view.flag;
+  readonly paysOptions = this.view.options;
+  readonly paysNames   = computed(() => this.view.ids().map(id => this.view.label(id)).join(', '));
+
+  /** Pays choisi dans la fenêtre de création (id en chaîne, pour `daf-select`). */
+  readonly newPaysId = signal<string>('');
+
+  /** Recharge à chaque VRAI changement de pays affichés (drapeaux ou entité). */
+  private loadedKey: string | null = null;
+  private readonly followPays = effect(() => {
+    const key = this.view.key();
+    untracked(() => {
+      if (key === this.loadedKey) return;
+      // Premier passage : pas de retour à la page 0, la page restaurée (`memory`) doit survivre.
+      const first = this.loadedKey === null;
+      this.loadedKey = key;
+      this.load(!first);
+    });
+  });
 
   /** Steps of the card's page guide. */
   readonly guideSteps = GUIDE_STEPS;
@@ -243,6 +290,9 @@ export class ParametersAdminComponent implements OnChanges {
   readonly columns = computed<TableColumn[]>(() => {
     this.t.currentLang();
     return [
+      ...(this.multiPays()
+        ? [{ key: 'paysId', label: this.t.instant('ADMIN.multiPays.colPays'), width: '150px', sortable: true } as TableColumn]
+        : []),
       { key: 'cle',         label: this.t.instant('ADMIN.data.parameters.KEY'), sortable: true },
       { key: 'valeur',      label: this.t.instant('ADMIN.data.parameters.VALUE'), sortable: true },
       { key: 'description', label: this.t.instant('ADMIN.data.parameters.DESCRIPTION'), sortable: true },
@@ -264,7 +314,10 @@ export class ParametersAdminComponent implements OnChanges {
   });
 
   readonly filteredParams = computed(() =>
-    searchRows(this.params(), this.searchQuery(), p => [p.cle, p.valeur, p.description, this.fmtDate(p.updatedAt)]),
+    searchRows(this.params(), this.searchQuery(), p => [
+      p.cle, p.valeur, p.description, this.fmtDate(p.updatedAt),
+      this.multiPays() ? this.paysLabel(p.paysId) : null,
+    ]),
   );
 
   readonly totalPages = computed(() => Math.max(1, Math.ceil(this.filteredParams().length / PAGE_SIZE)));
@@ -283,6 +336,7 @@ export class ParametersAdminComponent implements OnChanges {
 
   readonly rows = computed<TableRow[]>(() =>
     this.pagedParams().map(p => ({
+      paysId:      p.paysId,
       cle:         p.cle,
       valeur:      p.valeur,
       description: p.description,
@@ -357,28 +411,48 @@ export class ParametersAdminComponent implements OnChanges {
     this.currentPage.set(0);
   }
 
-  /** Premier passage : pas de retour à la page 0, la page restaurée (`memory`) doit survivre. */
-  ngOnChanges(changes: SimpleChanges) { this.load(!changes['paysId']?.firstChange); }
+  /** Jeton du dernier chargement : une réponse d'une ancienne sélection de pays est ignorée. */
+  private loadSeq = 0;
 
+  /**
+   * Un appel par pays affiché, fusionnés et rangés par pays (ordre des drapeaux).
+   * Un pays refusé ne bloque pas les autres ; il est nommé dans le bandeau d'erreur.
+   */
   private load(resetPage = true) {
+    const ids = this.view.ids();
+    const seq = ++this.loadSeq;
+    const failed: number[] = [];
     this.loading.set(true);
+    this.error.set(null);
     if (resetPage) this.currentPage.set(0);
-    this.svc.listParameters(this.paysId()).pipe(catchError(() => of([]))).subscribe(ps => {
-      // The holiday calendar's display settings share this table but are edited from the
-      // "Jours fériés" page (HolidayCalendarConfigService) — keep them out of payroll.
-      const isCalendarConfig = (p: ParameterSet) => p.cle?.toUpperCase() === HOLIDAY_CALENDAR_CONFIG_KEY;
-      this.params.set(ps.filter(p => !isCalendarConfig(p)));
-      this.hasHiddenCalendarConfig.set(ps.some(isCalendarConfig));
-      this.loading.set(false);
-      // Page restaurée au-delà de la liste : retour à la dernière page existante.
-      this.currentPage.update(p => Math.min(p, this.totalPages() - 1));
-    });
+    loadPerPays(ids, p => this.svc.listParameters(p).pipe(tap({ error: () => failed.push(p) })))
+      .subscribe(({ items, allFailed }) => {
+        if (seq !== this.loadSeq) return;
+        // The holiday calendar's display settings share this table but are edited from the
+        // "Jours fériés" page (HolidayCalendarConfigService) — keep them out of payroll.
+        const isCalendarConfig = (p: ParameterSet) => p.cle?.toUpperCase() === HOLIDAY_CALENDAR_CONFIG_KEY;
+        const ps = [...items].sort((a, b) => this.view.rank(a.paysId) - this.view.rank(b.paysId));
+        this.params.set(ps.filter(p => !isCalendarConfig(p)));
+        this.hasHiddenCalendarConfig.set(ps.some(isCalendarConfig));
+        if (allFailed && ids.length) {
+          this.error.set(this.t.instant('ADMIN.data.parameters.ERROR'));
+        } else if (failed.length) {
+          this.error.set(this.t.instant('ADMIN.multiPays.loadErrorPays',
+            { pays: failed.map(id => this.paysLabel(id)).join(', ') }));
+        }
+        this.loading.set(false);
+        // Page restaurée au-delà de la liste : retour à la dernière page existante.
+        this.currentPage.update(p => Math.min(p, this.totalPages() - 1));
+      });
   }
 
   startEdit(p: ParameterSet) { this.editingId.set(p.id); this.editValeur = p.valeur; }
 
+  /** Le pays de la LIGNE (pas celui de l'en-tête) : en multi-pays, chaque paramètre garde le sien. */
   saveEdit(p: ParameterSet) {
-    this.svc.updateParameter(p.id, { paysId: this.paysId(), cle: p.cle, valeur: this.editValeur, description: p.description ?? undefined })
+    const pays = p.paysId ?? this.view.main();
+    if (pays == null) return;
+    this.svc.updateParameter(p.id, { paysId: pays, cle: p.cle, valeur: this.editValeur, description: p.description ?? undefined })
       .pipe(catchError(err => { this.error.set(err?.error?.message ?? this.t.instant('ADMIN.data.parameters.ERROR')); return of(null); }))
       .subscribe(updated => {
         if (updated) { this.params.update(ps => ps.map(x => x.id === updated.id ? updated : x)); this.editingId.set(null); }
@@ -404,6 +478,8 @@ export class ParametersAdminComponent implements OnChanges {
 
   startAdd() {
     this.newCle = ''; this.newValeur = ''; this.newDesc = '';
+    const main = this.view.main();
+    this.newPaysId.set(main != null ? String(main) : '');
     this.modalRef = this.modal.open({
       minWidth:    '360px',
       minHeight:   '260px',
@@ -420,8 +496,10 @@ export class ParametersAdminComponent implements OnChanges {
   }
 
   add() {
+    const pays = Number(this.newPaysId()) || this.view.main();
+    if (pays == null) return;
     this.adding.set(true);
-    this.svc.createParameter({ paysId: this.paysId(), cle: this.newCle.toUpperCase(), valeur: this.newValeur, description: this.newDesc || undefined })
+    this.svc.createParameter({ paysId: pays, cle: this.newCle.toUpperCase(), valeur: this.newValeur, description: this.newDesc || undefined })
       .pipe(catchError(err => { this.error.set(err?.error?.message ?? this.t.instant('ADMIN.data.parameters.ERROR')); this.adding.set(false); return of(null); }))
       .subscribe(created => {
         if (created) { this.adding.set(false); this.params.update(ps => [...ps, created]); this.modalRef?.close(); }

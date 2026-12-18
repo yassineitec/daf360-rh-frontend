@@ -534,11 +534,20 @@ export class CandidateDetailComponent implements OnInit {
   readonly breadcrumbs = computed<BreadcrumbItem[]>(() => {
     this.translate.currentLang();
     const c = this.candidate();
+    // Last crumb = the active daf-tabs tab. The name crumb carries no link: the lib renders
+    // it as a button and onCrumb() goes back to the first tab (keeps ?from= in the URL).
+    const tab = this.tabs().find(t => t.id === this.activeTab());
     return [
       { label: this.translate.instant(this.back.labelKey), link: this.back.link, queryParams: this.back.queryParams },
       { label: c ? `${c.firstName} ${c.lastName}` : `#${this.candidateId}` },
+      ...(tab ? [{ label: tab.label }] : []),
     ];
   });
+
+  onCrumb(crumb: BreadcrumbItem): void {
+    const first = this.tabs()[0]?.id as TabId | undefined;
+    if (!crumb.link && first) this.activeTab.set(first);
+  }
 
   readonly headerTitle = computed(() => {
     const c = this.candidate();

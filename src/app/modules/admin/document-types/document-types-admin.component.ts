@@ -1,7 +1,9 @@
-import { Component, Input, OnChanges, TemplateRef, computed, inject, signal, untracked, viewChild } from '@angular/core';
+import { Component, TemplateRef, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
+import { map, tap } from 'rxjs';
+import { injectAdminViewPays, loadPerPays } from '../admin-view-pays';
 import {
   ButtonComponent, DataTableComponent, DafCellDirective, FormFieldComponent, ModalRef, ModalService,
-  PaginationComponent, SearchToolbarComponent, SortDirection, StatusBadgeComponent,
+  PaginationComponent, SearchToolbarComponent, SelectComponent, SortDirection, StatusBadgeComponent,
   TableColumn, TableConfig, TableRow, ToggleComponent,
   FilterField, FilterResult, SearchToolbarFilterConfig,
 } from '@khalilrebhiitec/daf360';
@@ -31,8 +33,11 @@ const SYSTEM_TYPES: Record<string, string> = {
   EVALUATION_CIVP: 'ADMIN.documentTypes.system.CIVP_CDI',
 };
 
+/** Un type avec son pays (le back ne le renvoie pas : on le tient de l'appel qui l'a lu). */
+type DocTypeView = DocumentTypeRow & { paysId: number };
+
 /** What each column sorts on. No sort = the stored order (`sortOrder`). */
-const DOC_TYPE_SORT: Record<string, (t: DocumentTypeRow) => string | number | null> = {
+const DOC_TYPE_SORT: Record<string, (t: DocTypeView) => string | number | null> = {
   sortOrder: t => t.sortOrder,
   labelFr:   t => t.labelFr || null,
   labelEn:   t => t.labelEn || null,
@@ -57,7 +62,7 @@ const DOC_TYPE_SORT: Record<string, (t: DocumentTypeRow) => string | number | nu
   standalone: true,
   imports: [
     ButtonComponent, FormFieldComponent, StatusBadgeComponent, PaginationComponent,
-    DataTableComponent, DafCellDirective, SearchToolbarComponent, ToggleComponent, TranslatePipe,
+    DataTableComponent, DafCellDirective, SearchToolbarComponent, SelectComponent, ToggleComponent, TranslatePipe,
   ],
   template: `
     <div class="dta-wrap">
@@ -65,6 +70,9 @@ const DOC_TYPE_SORT: Record<string, (t: DocumentTypeRow) => string | number | nu
       <div class="dta-header">
         <h2 class="dta-title">{{ 'ADMIN.documentTypes.title' | translate }}</h2>
         <p class="dta-sub">{{ 'ADMIN.documentTypes.subtitle' | translate:{ count: activeCount() } }}</p>
+        @if (multiPays()) {
+          <p class="dta-sub">{{ 'ADMIN.multiPays.subtitle' | translate:{ pays: paysNames() } }}</p>
+        }
       </div>
 
       <daf-search-toolbar class="dta-toolbar"
@@ -87,15 +95,25 @@ const DOC_TYPE_SORT: Record<string, (t: DocumentTypeRow) => string | number | nu
 
       <!-- A country with no row runs on the backend's built-in list; the first row added
            replaces that list for the country, so RH has to know before adding one. -->
-      @if (!loading() && loaded() && !types().length) {
-        <div class="dta-warn">{{ 'ADMIN.documentTypes.unconfigured' | translate }}</div>
+      @if (!loading() && loaded() && unconfiguredPays().length) {
+        <div class="dta-warn">
+          @if (multiPays()) {
+            {{ 'ADMIN.multiPays.docTypesUnconfigured' | translate:{ pays: paysList(unconfiguredPays()) } }}
+          } @else {
+            {{ 'ADMIN.documentTypes.unconfigured' | translate }}
+          }
+        </div>
       }
 
       <!-- A configured country missing one of the codes the app uploads with: that flow's
            upload is refused until the type exists and is active. -->
-      @if (missingSystemTypes().length) {
+      @for (m of missingSystemTypes(); track m.paysId) {
         <div class="dta-warn">
-          {{ 'ADMIN.documentTypes.system.missing' | translate:{ codes: missingSystemTypes().join(', ') } }}
+          @if (multiPays()) {
+            {{ 'ADMIN.multiPays.docTypesSystemMissing' | translate:{ pays: paysLabel(m.paysId), codes: m.codes.join(', ') } }}
+          } @else {
+            {{ 'ADMIN.documentTypes.system.missing' | translate:{ codes: m.codes.join(', ') } }}
+          }
         </div>
       }
 
@@ -103,6 +121,12 @@ const DOC_TYPE_SORT: Record<string, (t: DocumentTypeRow) => string | number | nu
         <daf-data-table #dtaTable [columns]="columns()" [rows]="rows()" [config]="tableConfig()"
                         (sortChange)="onSortChange($event.key, $event.dir)"
                         (resetClick)="onSortChange('', null)">
+          <ng-template dafCell="paysId" let-row>
+            <span class="dta-pays">
+              @if (paysFlag(row['paysId']); as flag) { <span [class]="flag"></span> }
+              {{ paysLabel(row['paysId']) }}
+            </span>
+          </ng-template>
           <ng-template dafCell="labelFr" let-row>
             <span class="dta-name">{{ row['labelFr'] }}</span>
           </ng-template>
@@ -159,6 +183,14 @@ const DOC_TYPE_SORT: Record<string, (t: DocumentTypeRow) => string | number | nu
       <!-- Add / edit form, projected into the daf-modal-host via ModalService. -->
       <ng-template #formTpl>
         <div class="dta-form">
+          <!-- Plusieurs pays affichés : on choisit celui du nouveau type (un type appartient à un pays). -->
+          @if (multiPays() && !editing()) {
+            <daf-select
+              [options]="paysOptions()"
+              [selected]="formPaysId() ? [formPaysId()] : []"
+              [config]="{ label: ('ADMIN.multiPays.paysLabel' | translate), hint: ('ADMIN.multiPays.paysHint' | translate), searchable: true, fullWidth: true }"
+              (selectedChange)="onFormPaysChange($event[0] ?? '')" />
+          }
           <daf-form-field
             [options]="{ label: ('ADMIN.documentTypes.code' | translate),
                          hint: ('ADMIN.documentTypes.codeHint' | translate),
@@ -199,7 +231,7 @@ const DOC_TYPE_SORT: Record<string, (t: DocumentTypeRow) => string | number | nu
               (checkedChange)="fActive.set($event)" />
           }
 
-          @if (!editing() && !types().length) {
+          @if (!editing() && !formPaysTypes().length) {
             <div class="dta-warn">{{ 'ADMIN.documentTypes.unconfigured' | translate }}</div>
           }
 
@@ -241,6 +273,7 @@ const DOC_TYPE_SORT: Record<string, (t: DocumentTypeRow) => string | number | nu
                   font-size:var(--text-label-sm);color:var(--color-on-surface-variant);white-space:nowrap }
     .dta-system .material-symbols-outlined { font-size:14px }
     .dta-nofolder { font-size:var(--text-body-sm);color:var(--color-warning) }
+    .dta-pays { display:inline-flex;align-items:center;gap:6px;font-size:var(--text-body-sm);color:var(--color-on-surface);white-space:nowrap }
 
     .dta-footer { display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:12px }
     .dta-count  { font-size:var(--text-body-sm);color:var(--color-on-surface-variant) }
@@ -260,9 +293,36 @@ const DOC_TYPE_SORT: Record<string, (t: DocumentTypeRow) => string | number | nu
     }
   `],
 })
-export class DocumentTypesAdminComponent implements OnChanges {
-  /** The entity chosen in the Administration header — types are per country. */
-  @Input() paysId!: number;
+export class DocumentTypesAdminComponent {
+  /** L'entité que passe /rh/admin (repli quand aucun pays n'est connu) — les types sont par pays. */
+  readonly paysId = input<number | null>(null);
+
+  /** Pays affichés : drapeaux cochés, sinon tous ceux du sélecteur (voir `injectAdminViewPays`). */
+  private readonly view = injectAdminViewPays(() => this.paysId());
+  /** Plusieurs pays affichés → colonne Pays + choix du pays à la création. */
+  readonly multiPays   = this.view.multi;
+  readonly paysLabel   = this.view.label;
+  readonly paysFlag    = this.view.flag;
+  readonly paysOptions = this.view.options;
+  readonly paysNames   = computed(() => this.view.ids().map(id => this.view.label(id)).join(', '));
+
+  paysList(ids: number[]): string {
+    return ids.map(id => this.paysLabel(id)).join(', ');
+  }
+
+  /** Recharge à chaque VRAI changement de pays affichés (drapeaux ou entité). */
+  private loadedKey: string | null = null;
+  private readonly followPays = effect(() => {
+    const key = this.view.key();
+    untracked(() => {
+      if (key === this.loadedKey) return;
+      // Premier passage : la page restaurée (`memory`) doit survivre.
+      const first = this.loadedKey === null;
+      this.loadedKey = key;
+      if (!first) this.currentPage.set(0);
+      this.load();
+    });
+  });
 
   private readonly svc   = inject(SharePointAdminService);
   private readonly i18n  = inject(TranslateService);
@@ -271,7 +331,9 @@ export class DocumentTypesAdminComponent implements OnChanges {
 
   readonly formTpl  = viewChild.required<TemplateRef<unknown>>('formTpl');
 
-  readonly types   = signal<DocumentTypeRow[]>([]);
+  readonly types   = signal<DocTypeView[]>([]);
+  /** Pays dont la liste a bien été lue (un pays en échec n'est pas « non configuré »). */
+  private readonly loadedPays = signal<number[]>([]);
   readonly loading = signal(false);
   /** False until the first answer — the "no type yet" warning must not flash while loading. */
   readonly loaded  = signal(false);
@@ -297,26 +359,42 @@ export class DocumentTypesAdminComponent implements OnChanges {
    * Protected codes absent or inactive in a CONFIGURED country. An unconfigured country runs on
    * the backend's built-in list, which has all three — no warning there.
    */
-  readonly missingSystemTypes = computed(() => {
+  readonly missingSystemTypes = computed<{ paysId: number; codes: string[] }[]>(() => {
     const rows = this.types();
-    if (!rows.length) return [];
-    return Object.keys(SYSTEM_TYPES).filter(code => !rows.some(t => t.code === code && t.active));
+    return this.loadedPays()
+      .map(paysId => {
+        const own = rows.filter(t => t.paysId === paysId);
+        if (!own.length) return { paysId, codes: [] };
+        return { paysId, codes: Object.keys(SYSTEM_TYPES).filter(code => !own.some(t => t.code === code && t.active)) };
+      })
+      .filter(m => m.codes.length);
+  });
+
+  /** Pays lus sans aucun type : ils tournent sur la liste par défaut du back. */
+  readonly unconfiguredPays = computed(() => {
+    const rows = this.types();
+    return this.loadedPays().filter(p => !rows.some(t => t.paysId === p));
   });
 
   // ── SharePoint folder per type (read-only here, edited in SharePoint › Chemins) ──
 
-  /** code → configured folder template for this country, valid rows only. */
+  /** `paysId|code` → configured folder template, valid rows only (all displayed countries). */
   private readonly folders = signal<Record<string, string>>({});
 
+  folderOf(t: DocTypeView): string | null {
+    return this.folders()[t.paysId + '|' + t.code] ?? null;
+  }
+
   private loadFolders(): void {
+    const ids = this.view.ids();
     this.svc.listLocations().subscribe({
       next: rows => {
         const map: Record<string, string> = {};
         for (const l of rows) {
           // Same filter as the resolver and the SharePoint card: an inactive or invalid row
           // is "not configured" as far as an upload is concerned.
-          if (l.paysId === this.paysId && l.docKind && l.active && !l.problems.length) {
-            map[l.docKind] = l.pathTemplate;
+          if (l.paysId != null && ids.includes(l.paysId) && l.docKind && l.active && !l.problems.length) {
+            map[l.paysId + '|' + l.docKind] = l.pathTemplate;
           }
         }
         this.folders.set(map);
@@ -345,7 +423,7 @@ export class DocumentTypesAdminComponent implements OnChanges {
   readonly filterFields = computed<FilterField[]>(() => {
     this.i18n.currentLang();
     const t = (k: string) => this.i18n.instant(k);
-    // Les dossiers réellement configurés pour ce pays, plus « Aucun dossier ».
+    // Les dossiers réellement configurés pour les pays affichés, plus « Aucun dossier ».
     const folders = [...new Set(Object.values(this.folders()))].sort((a, b) => a.localeCompare(b));
     return [
       { name: 'required', label: t('ADMIN.documentTypes.colRequired'), type: 'select',
@@ -395,23 +473,31 @@ export class DocumentTypesAdminComponent implements OnChanges {
   readonly filteredTypes = computed(() => {
     this.i18n.currentLang();
     const req = this.requiredFilter(), act = this.activeFilter(), fld = this.folderFilter();
-    const folders = this.folders();
+    this.folders();
+    const multi = this.multiPays();
     const list = this.types().filter(t => {
-      const folder = folders[t.code] ?? null;
+      const folder = this.folderOf(t);
       const folderOk = !fld || (fld === NO_FOLDER_FILTER ? !folder : folder === fld);
       return matchesBool(t.requiredForCompletion, req) && matchesBool(t.active, act) && folderOk;
     });
     return searchRows(list, this.searchQuery(), t => [
       t.code, t.labelFr, t.labelEn,
+      multi ? this.paysLabel(t.paysId) : null,
       this.i18n.instant(t.active ? 'ADMIN.documentTypes.active' : 'ADMIN.documentTypes.inactive'),
     ]);
   });
 
   readonly totalPages = computed(() => Math.max(1, Math.ceil(this.filteredTypes().length / PAGE_SIZE)));
 
+  /** Tri : DOC_TYPE_SORT + le pays par son libellé. */
+  private readonly sortAccessors: typeof DOC_TYPE_SORT = {
+    ...DOC_TYPE_SORT,
+    paysId: t => this.paysLabel(t.paysId) || null,
+  };
+
   private readonly pagedTypes = computed(() => {
     const start = this.currentPage() * PAGE_SIZE;
-    return sortByColumn(this.filteredTypes(), this.sort(), DOC_TYPE_SORT).slice(start, start + PAGE_SIZE);
+    return sortByColumn(this.filteredTypes(), this.sort(), this.sortAccessors).slice(start, start + PAGE_SIZE);
   });
 
   readonly columns = computed<TableColumn[]>(() => {
@@ -419,6 +505,9 @@ export class DocumentTypesAdminComponent implements OnChanges {
     const t = (k: string) => this.i18n.instant(k);
     return [
       { key: 'sortOrder', label: t('ADMIN.documentTypes.colOrder'),   align: 'center', width: '80px', sortable: true },
+      ...(this.multiPays()
+        ? [{ key: 'paysId', label: t('ADMIN.multiPays.colPays'), width: '150px', sortable: true, type: 'custom' } as TableColumn]
+        : []),
       { key: 'labelFr',   label: t('ADMIN.documentTypes.colLabelFr'), sortable: true, type: 'custom' },
       { key: 'labelEn',   label: t('ADMIN.documentTypes.colLabelEn'), sortable: true, type: 'custom' },
       { key: 'code',      label: t('ADMIN.documentTypes.colCode'),    width: '230px', sortable: true, type: 'custom' },
@@ -431,7 +520,7 @@ export class DocumentTypesAdminComponent implements OnChanges {
   readonly tableConfig = computed<TableConfig>(() => {
     this.i18n.currentLang();
     const t = (k: string) => this.i18n.instant(k);
-    const src = (row: TableRow) => row['_source'] as DocumentTypeRow;
+    const src = (row: TableRow) => row['_source'] as DocTypeView;
     // A seed read once by the table — tracking it would rebuild the config on every header click.
     const sort = untracked(this.sort);
     return {
@@ -484,42 +573,67 @@ export class DocumentTypesAdminComponent implements OnChanges {
   readonly rows = computed<TableRow[]>(() =>
     this.pagedTypes().map(t => ({
       sortOrder: t.sortOrder,
+      paysId:    t.paysId,
       labelFr:   t.labelFr,
       labelEn:   t.labelEn,
       code:      t.code,
       required:  t.requiredForCompletion,
       active:    t.active,
-      folder:    this.folders()[t.code] ?? null,
+      folder:    this.folderOf(t),
       systemUse: this.isSystem(t.code) ? this.systemUse(t.code) : null,
       _source:   t,
     })));
 
   // ── Loading ───────────────────────────────────────────────────────────────
 
-  ngOnChanges(): void { this.load(); }
+  /** Jeton du dernier chargement : une réponse d'une ancienne sélection de pays est ignorée. */
+  private loadSeq = 0;
 
+  /**
+   * Un appel par pays affiché, fusionnés et rangés par pays (ordre des drapeaux), ordre du
+   * back gardé dans chaque pays. Chaque type garde le pays de l'appel qui l'a lu.
+   * Un pays refusé ne bloque pas les autres ; il est nommé dans le bandeau d'erreur.
+   */
   private load(): void {
-    if (this.paysId == null) return;
+    const ids = this.view.ids();
+    const seq = ++this.loadSeq;
+    const failed: number[] = [];
     this.loadFolders();
     this.loading.set(true);
-    this.svc.listDocumentTypes(this.paysId).subscribe({
-      next: rows => {
-        this.types.set(rows);
-        this.loading.set(false);
-        this.loaded.set(true);
-        // Restored page beyond the reloaded list → last existing page.
-        if (this.currentPage() > this.totalPages() - 1) this.currentPage.set(this.totalPages() - 1);
-      },
-      error: () => {
-        this.loading.set(false);
+    this.error.set(null);
+    loadPerPays(ids, p => this.svc.listDocumentTypes(p).pipe(
+      map(rows => (rows ?? []).map(r => ({ ...r, paysId: p }) as DocTypeView)),
+      tap({ error: () => failed.push(p) }),
+    )).subscribe(({ items, allFailed }) => {
+      if (seq !== this.loadSeq) return;
+      this.types.set([...items].sort((a, b) => this.view.rank(a.paysId) - this.view.rank(b.paysId)));
+      this.loadedPays.set(ids.filter(p => !failed.includes(p)));
+      this.loading.set(false);
+      this.loaded.set(true);
+      if (allFailed && ids.length) {
         this.error.set(this.i18n.instant('ADMIN.documentTypes.loadError'));
-      },
+      } else if (failed.length) {
+        this.error.set(this.i18n.instant('ADMIN.multiPays.loadErrorPays',
+          { pays: this.paysList(failed) }));
+      }
+      // Restored page beyond the reloaded list → last existing page.
+      if (this.currentPage() > this.totalPages() - 1) this.currentPage.set(this.totalPages() - 1);
     });
   }
 
   // ── Form ──────────────────────────────────────────────────────────────────
 
-  readonly editing      = signal<DocumentTypeRow | null>(null);
+  readonly editing      = signal<DocTypeView | null>(null);
+  /** Pays choisi dans la fenêtre de création (id en chaîne, pour `daf-select`). */
+  readonly formPaysId   = signal<string>('');
+  /** Pays du formulaire : celui de la ligne en modification, sinon le choix (défaut : l'entité). */
+  private readonly formPays = computed<number | null>(() =>
+    this.editing()?.paysId ?? (Number(this.formPaysId()) || this.view.main()));
+  /** Les types déjà présents dans le pays du formulaire (code pris, ordre proposé, avertissement). */
+  readonly formPaysTypes = computed(() => {
+    const pays = this.formPays();
+    return this.types().filter(t => t.paysId === pays);
+  });
   readonly fCode        = signal('');
   readonly fLabelFr     = signal('');
   readonly fLabelEn     = signal('');
@@ -541,7 +655,7 @@ export class DocumentTypesAdminComponent implements OnChanges {
     const code = this.codeNormalized();
     if (!code) return null;
     if (!/^[A-Z0-9_]{1,100}$/.test(code)) return 'ADMIN.documentTypes.errors.CODE_INVALID';
-    if (this.types().some(t => t.code === code)) return 'ADMIN.documentTypes.errors.CODE_TAKEN';
+    if (this.formPaysTypes().some(t => t.code === code)) return 'ADMIN.documentTypes.errors.CODE_TAKEN';
     return null;
   });
 
@@ -550,15 +664,16 @@ export class DocumentTypesAdminComponent implements OnChanges {
     && !this.codeError()
     && !!this.fLabelFr().trim());
 
-  openForm(existing: DocumentTypeRow | null): void {
+  openForm(existing: DocTypeView | null): void {
     this.editing.set(existing);
+    const main = this.view.main();
+    this.formPaysId.set(main != null ? String(main) : '');
     this.formProblems.set([]);
     this.fCode.set(existing?.code ?? '');
     this.fLabelFr.set(existing?.labelFr ?? '');
     this.fLabelEn.set(existing?.labelEn ?? '');
-    // A new type goes to the end of the list by default.
-    const last = Math.max(0, ...this.types().map(t => t.sortOrder));
-    this.fSortOrder.set(existing?.sortOrder ?? (this.types().length ? last + 10 : 100));
+    // A new type goes to the end of ITS country's list by default.
+    this.fSortOrder.set(existing?.sortOrder ?? this.nextSortOrder());
     this.fActive.set(existing?.active ?? true);
     this.fRequired.set(existing?.requiredForCompletion ?? false);
     this.modalRef = this.modal.open({
@@ -570,13 +685,27 @@ export class DocumentTypesAdminComponent implements OnChanges {
     });
   }
 
+  /** Ordre proposé à un nouveau type : après le dernier du pays du formulaire. */
+  private nextSortOrder(): number {
+    const own = this.formPaysTypes();
+    return own.length ? Math.max(0, ...own.map(t => t.sortOrder)) + 10 : 100;
+  }
+
+  /** Autre pays choisi à la création : l'ordre proposé suit ce pays. */
+  onFormPaysChange(value: string): void {
+    this.formPaysId.set(value);
+    if (!this.editing()) this.fSortOrder.set(this.nextSortOrder());
+  }
+
   closeForm(): void {
     this.modalRef?.close();
   }
 
   save(): void {
     if (!this.canSave()) return;
-    const paysId = this.paysId;
+    // Modification : le pays DE LA LIGNE ; création : le pays choisi (défaut : l'entité).
+    const paysId = this.formPays();
+    if (paysId == null) { this.formProblems.set(['ADMIN.documentTypes.saveError']); return; }
     const editing = this.editing();
     const code = editing?.code ?? this.codeNormalized();
     const required = this.fRequired();
@@ -627,7 +756,7 @@ export class DocumentTypesAdminComponent implements OnChanges {
 
   // ── Activation ────────────────────────────────────────────────────────────
 
-  deactivate(row: DocumentTypeRow): void {
+  deactivate(row: DocTypeView): void {
     if (this.isSystem(row.code)) return;   // the action is hidden; this is the belt to its braces
     this.busyId.set(row.id);
     this.error.set(null);
@@ -638,11 +767,11 @@ export class DocumentTypesAdminComponent implements OnChanges {
   }
 
   /** No dedicated endpoint: the upsert with active=true and every other field unchanged. */
-  reactivate(row: DocumentTypeRow): void {
+  reactivate(row: DocTypeView): void {
     this.busyId.set(row.id);
     this.error.set(null);
     this.svc.saveDocumentType({
-      paysId: this.paysId, code: row.code, labelFr: row.labelFr, labelEn: row.labelEn,
+      paysId: row.paysId, code: row.code, labelFr: row.labelFr, labelEn: row.labelEn,
       active: true, sortOrder: row.sortOrder,
     }).subscribe({
       next:  () => { this.busyId.set(null); this.load(); },

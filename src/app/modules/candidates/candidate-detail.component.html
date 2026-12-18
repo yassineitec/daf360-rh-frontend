@@ -9,6 +9,7 @@
     [subtitle]="headerSubtitle()"
     [badges]="headerBadges()"
     [breadcrumbs]="breadcrumbs()"
+    (breadcrumbNavigate)="onCrumb($event)"
     [breadcrumbLabel]="'CANDIDATES.DETAIL.BREADCRUMB_ARIA' | translate">
     <!-- No workflow buttons up here any more: the one way to move the candidature on
          is the « Étape actuelle » card under the rail. -->

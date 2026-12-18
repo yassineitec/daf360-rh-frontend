@@ -4026,11 +4026,11 @@
       },
       "TOOLBAR": {
         "TITLE": "Recherche, filtres et affichage",
-        "TEXT": "Cherchez un collaborateur, un objet ou une destination. « Filtrer » choisit les statuts (par défaut : en attente et validées), un collaborateur, le type et une période. Les icônes à droite basculent entre cartes, liste et calendrier."
+        "TEXT": "Cherchez un collaborateur, un objet ou une destination. « Filtrer » choisit les statuts (par défaut : en attente et validées), un collaborateur, le type et une période. Les icônes à droite basculent entre calendrier (vue par défaut), cartes et liste."
       },
       "ITEMS": {
         "TITLE": "Valider, refuser, reporter",
-        "TEXT": "« Valider » demande une confirmation dans la carte, puis le collaborateur est notifié. « Refuser » et « Reporter » demandent un motif ; un report repasse la mission en attente de validation. « Modifier » corrige la mission ; une fois validée, ses dates ne changent que par « Reporter »."
+        "TEXT": "« Valider » demande une confirmation dans une fenêtre, puis le collaborateur est notifié. « Refuser » et « Reporter » demandent un motif ; un report repasse la mission en attente de validation. « Modifier » corrige la mission ; une fois validée, ses dates ne changent que par « Reporter »."
       },
       "CALENDAR": {
         "TITLE": "Le calendrier",
@@ -4074,7 +4074,7 @@
       },
       "TOOLBAR": {
         "TITLE": "Recherche et filtres",
-        "TEXT": "Cherchez un collaborateur, un objet ou une destination ; filtrez par statut des frais, collaborateur et type."
+        "TEXT": "Cherchez un collaborateur, un objet ou une destination ; filtrez par statut des frais, collaborateur et type ; passez de la vue cartes à la vue tableau."
       },
       "ITEMS": {
         "TITLE": "Saisir les frais",
@@ -6697,7 +6697,7 @@
         "lists": "listes configurables, listes de choix, genre, types de contrat, profils AD, valeurs, statut, situation familiale",
         "notifications": "notifications, e-mails, mails, alertes, destinataires, modèles e-mail, événements, CC, CCI",
         "breaks": "pauses, pause déjeuner, pointage, règles légales, durée de pause",
-        "ref-data": "données de référence, grades, disciplines, niveaux NOG, départements, banques, nationalités, types de contrat, matériels informatiques, préavis, postes",
+        "ref-data": "données de référence, grades, disciplines, niveaux NOG, départements, banques, nationalités, types de contrat, matériels informatiques, préavis, postes, types de dépense, frais de mission, dépense",
         "overtime": "heures supplémentaires, heures sup, majoration, récupération, dépassement",
         "interview-types": "types d'entretiens, entretiens, recrutement, candidats, planification entretien",
         "candidate-emails": "e-mails candidats, offre, proposition, recrutement, modèles e-mail, lettre d'offre",
@@ -7260,6 +7260,9 @@
       "interviews": {
         "title": "Types d'entretiens",
         "subtitle": "{{count}} type(s) configuré(s) pour cette entité",
+        "subtitleMulti": "{{count}} type(s) configuré(s) pour les pays sélectionnés",
+        "colPays": "Pays",
+        "paysLabel": "Pays *",
         "newType": "Nouveau type",
         "editTitle": "Modifier le type d'entretien",
         "newTypeTitle": "Nouveau type d'entretien",
@@ -7561,6 +7564,25 @@
         "TAB_NATIONALITIES": "Nationalités",
         "TAB_TYPE_CONTRAT": "Types de contrat",
         "TAB_IT_ASSETS": "Matériels informatiques",
+        "TAB_MISSION_EXPENSES": "Types de dépense mission",
+        "missionTypes": {
+          "ADD_TITLE": "Ajouter un type de dépense",
+          "EDIT_TITLE": "Modifier le type de dépense",
+          "EDIT": "Modifier",
+          "CODE_AUTO": "Créé à partir du libellé",
+          "SUBS": "Sous-types",
+          "SUBS_HINT": "Précisions proposées sur une ligne de frais de ce type (ex. Hébergement › Hôtel). Facultatives.",
+          "ADD_SUB": "Ajouter un sous-type",
+          "NO_SUBS": "Aucun sous-type : la ligne de frais ne propose que le type.",
+          "MOVE_UP": "Monter",
+          "MOVE_DOWN": "Descendre",
+          "SUB_ACTIONS": "Actions du sous-type",
+          "SAVE": "Enregistrer",
+          "COL_SUBS": "Sous-types",
+          "MSG_SAVED": "Type de dépense enregistré.",
+          "ERR_EXISTS": "Ce type de dépense existe déjà.",
+          "ERR_SAVE": "Impossible d'enregistrer le type de dépense."
+        },
         "LOADING": "Chargement…",
         "YES": "Oui",
         "NO": "Non",
@@ -7593,6 +7615,7 @@
         "TC_PH_LABEL_EN": "Ex: Permanent contract",
         "ERR_LOAD_TC": "Impossible de charger les types de contrat.",
         "ERR_LOAD_ASSETS": "Impossible de charger les matériels.",
+        "ERR_LOAD_MISSION_EXPENSES": "Impossible de charger les types de dépense.",
         "ERR_LOAD_DATA": "Impossible de charger les données.",
         "DELETE_ENTRY_TITLE": "Supprimer l'entrée",
         "DELETE_CONFIRM": "Supprimer « {{label}} » ?",
@@ -8488,6 +8511,15 @@
       "empty": "Aucune entité à configurer.",
       "errLoad": "Impossible de charger les règles.",
       "errSave": "Les règles n'ont pas pu être enregistrées."
+    },
+    "multiPays": {
+      "colPays": "Pays",
+      "paysLabel": "Pays *",
+      "paysHint": "Le pays auquel cet élément s'applique.",
+      "subtitle": "Pays affichés : {{pays}}",
+      "loadErrorPays": "Chargement impossible pour : {{pays}}",
+      "docTypesUnconfigured": "Aucun type configuré pour : {{pays}}. Ces pays utilisent la liste par défaut (tous les types connus, CONTRAT / PIÈCE D'IDENTITÉ / RIB requis). Dès le premier type ajouté à un pays, seuls ses types seront proposés pour ce pays — ajoutez-les tous.",
+      "docTypesSystemMissing": "{{pays}} : types utilisés par l'application absents ou désactivés : {{codes}}. Les téléversements de ces étapes seront refusés tant qu'ils ne sont pas créés ou réactivés."
     },
     "filters": {
       "title": "Filtres",
@@ -9393,6 +9425,7 @@
       "COL_START": "Départ",
       "COL_END": "Retour",
       "COL_SUBJECT": "Objet",
+      "COL_ACTIONS": "Actions",
       "COL_CREATED_BY": "Créée par",
       "COL_DECIDED_BY": "Décidée par",
       "COL_STATUS": "Statut",
@@ -9444,6 +9477,7 @@
       "EDIT": "Modifier",
       "VIEW": "Consulter",
       "CONFIRM_VALIDATE": "Confirmer la validation ?",
+      "CONFIRM_VALIDATE_MSG": "Valider la mission « {{title}} » de {{name}} ?",
       "YES": "Oui",
       "NO": "Non"
     },
@@ -9469,7 +9503,10 @@
       "COUNTRY_OTHER_OPTION": "Autre pays (saisie libre)",
       "COUNTRY_PLACEHOLDER": "Ex. Canada",
       "CITY": "Ville de destination",
-      "CITY_PLACEHOLDER": "Ex. Sfax",
+      "CITY_PLACEHOLDER": "Ex. Ville",
+      "CITY_SUGGEST_HINT": "Tapez les premières lettres pour voir les villes du pays",
+      "CITY_SEARCHING": "Recherche des villes…",
+      "CITY_NO_MATCH": "Aucune ville trouvée — vous pouvez garder votre saisie",
       "START_DATE": "Date de départ",
       "END_DATE": "Date de retour",
       "END_BEFORE_START": "La date de retour doit être postérieure ou égale à la date de départ",
@@ -9493,10 +9530,20 @@
       "REASON_PLACEHOLDER": "Obligatoire — visible dans l’historique de la mission"
     },
     "CALENDAR": {
+      "ALL": "Tous",
+      "STATUS_PENDING": "En attente de validation",
+      "STATUS_VALIDATED": "En cours",
+      "STATUS_REFUSED_POSTPONED": "Refusée / Reportée",
+      "STATUS_POSTPONED": "Reportée — à revalider",
+      "END_ON": "Retour le {{date}}",
       "PREV": "Mois précédent",
       "NEXT": "Mois suivant",
       "TODAY": "Aujourd'hui",
-      "EMPTY": "Aucune mission sur ce mois"
+      "EMPTY": "Aucune mission sur ce mois",
+      "COUNT": "{{count}} mission(s)",
+      "MORE": "+ {{count}} autre(s)",
+      "LESS": "Réduire",
+      "DAYS": "{{days}} j"
     },
     "DETAIL": {
       "TITLE": "Détail de la mission",
@@ -9540,6 +9587,9 @@
       "ADD_LINE": "Ajouter une dépense",
       "NO_LINES": "Aucune dépense saisie",
       "COL_CATEGORY": "Type",
+      "CATEGORY_INACTIVE": "désactivé",
+      "COL_SUBCATEGORY": "Sous-type",
+      "SUBCATEGORY_NONE": "Aucun",
       "COL_DESCRIPTION": "Description",
       "COL_AMOUNT": "Montant",
       "COL_DATE": "Date",

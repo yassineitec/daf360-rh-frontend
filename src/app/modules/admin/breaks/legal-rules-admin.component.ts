@@ -1,6 +1,7 @@
 import {
-  Component, OnChanges, SimpleChanges, computed, inject, input, signal,
+  Component, computed, effect, inject, input, signal, untracked,
 } from '@angular/core';
+import { injectAdminViewPays, loadPerPays } from '../admin-view-pays';
 import {
   ButtonComponent, FormFieldComponent, SelectComponent, SelectOption,
   StatusBadgeComponent, DataTableComponent, DafCellDirective, TableColumn, TableConfig, TableRow,
@@ -51,6 +52,16 @@ import { rememberAdminState } from '../admin-section-state';
       <h3 style="font-size:var(--text-body-md);font-weight:700;color:var(--color-primary);margin:0 0 14px;text-transform:uppercase;letter-spacing:.4px;">{{ 'ADMIN.regimes.legal.formTitle' | translate }}</h3>
       @if (formError()) { <div style="background:var(--color-error-container);border-radius:8px;padding:10px;font-size:var(--text-body-sm);color:var(--color-on-error-container);margin-bottom:12px;">{{ formError() }}</div> }
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+        <!-- Plusieurs pays affichés : la règle s'applique au pays choisi ici. -->
+        @if (multiPays()) {
+          <div style="grid-column:span 2">
+            <daf-select
+              [options]="paysOptions()"
+              [selected]="formPaysId() ? [formPaysId()] : []"
+              [config]="{ label: ('ADMIN.multiPays.paysLabel' | translate), hint: ('ADMIN.multiPays.paysHint' | translate), searchable: true, fullWidth: true }"
+              (selectedChange)="formPaysId.set($event[0] ?? '')" />
+          </div>
+        }
         <div style="grid-column:span 2">
           <daf-form-field
             [options]="{ label: ('ADMIN.regimes.legal.label' | translate), type: 'text', fullWidth: true }"
@@ -95,6 +106,12 @@ import { rememberAdminState } from '../admin-section-state';
   <!-- Rules table -->
   <div data-guide="breaks-legal-table">
   <daf-data-table #lrTable [columns]="columns()" [rows]="rows()" [config]="tableConfig()">
+    <ng-template dafCell="pays" let-row>
+      <span style="display:inline-flex;align-items:center;gap:6px;white-space:nowrap;">
+        @if (paysFlag(row['_source'].paysId); as flag) { <span [class]="flag"></span> }
+        {{ row['pays'] }}
+      </span>
+    </ng-template>
     <ng-template dafCell="deductionMin" let-row>
       <daf-badge [label]="row['deductionMin'] + ' ' + ('ADMIN.regimes.common.minUnit' | translate)" [options]="{ variant: 'teal' }" />
     </ng-template>
@@ -103,13 +120,23 @@ import { rememberAdminState } from '../admin-section-state';
 </div>
   `,
 })
-export class LegalRulesAdminComponent implements OnChanges {
+export class LegalRulesAdminComponent {
   private svc   = inject(BreakService);
   private modal = inject(ModalService);
   private translate = inject(TranslateService);
   protected perms = inject(PermissionService);
 
-  readonly paysId = input<number>(179);
+  /** L'entité que passe /rh/admin (repli quand aucun pays n'est connu). */
+  readonly paysId = input<number | null>(179);
+
+  /** Pays affichés : drapeaux cochés, sinon tous ceux du sélecteur (voir `injectAdminViewPays`). */
+  private readonly view = injectAdminViewPays(() => this.paysId());
+  readonly multiPays   = this.view.multi;
+  readonly paysOptions = this.view.options;
+  readonly paysFlag    = this.view.flag;
+
+  /** Pays choisi dans le formulaire de création (id en chaîne, pour `daf-select`). */
+  readonly formPaysId = signal<string>('');
 
   rules     = signal<BreakLegalRuleDto[]>([]);
   isLoading = signal(true);
@@ -137,6 +164,9 @@ export class LegalRulesAdminComponent implements OnChanges {
     this.translate.currentLang();
     const r = (row: TableRow) => row['_source'] as BreakLegalRuleDto;
     return [
+      ...(this.multiPays()
+        ? [{ key: 'pays', label: this.translate.instant('ADMIN.multiPays.colPays'), sortable: true, width: '150px' } as TableColumn]
+        : []),
       { key: 'labelFr', label: this.translate.instant('ADMIN.regimes.legal.columns.label'), sortable: true },
       // The threshold that triggers the rule (min hours), as a number.
       { key: 'hours', label: this.translate.instant('ADMIN.regimes.legal.columns.minHours'), sortable: true,
@@ -159,7 +189,12 @@ export class LegalRulesAdminComponent implements OnChanges {
   private readonly memory = rememberAdminState('breaks.legal-rules', { searchQuery: this.searchQuery });
 
   toggleForm(): void {
-    this.showForm.set(!this.showForm());
+    const opening = !this.showForm();
+    if (opening) {
+      const main = this.view.main();
+      this.formPaysId.set(main != null ? String(main) : '');
+    }
+    this.showForm.set(opening);
   }
 
   onSearch(value: string): void {
@@ -171,6 +206,7 @@ export class LegalRulesAdminComponent implements OnChanges {
     this.translate.currentLang();
     const min = this.translate.instant('ADMIN.regimes.common.minUnit');
     const all = this.rules().map(rule => ({
+      pays: this.view.label(rule.paysId),
       labelFr: adminLabel(rule, this.translate),
       hours: `${rule.minWorkHours}h${rule.maxWorkHours ? ' – ' + rule.maxWorkHours + 'h' : '+'}`,
       deductionMin: rule.deductionMin,
@@ -179,7 +215,8 @@ export class LegalRulesAdminComponent implements OnChanges {
       _source: rule,
     }));
     return searchRows(all, this.searchQuery(), r =>
-      [r.labelFr, r.hours, `${r.deductionMin} ${min}`, r.appliesToDays, r.effective]);
+      [r.labelFr, r.hours, `${r.deductionMin} ${min}`, r.appliesToDays, r.effective,
+        this.multiPays() ? r.pays : null]);
   });
 
   readonly tableConfig = computed<TableConfig>(() => {
@@ -217,15 +254,29 @@ export class LegalRulesAdminComponent implements OnChanges {
   formEffFrom = new Date().toISOString().split('T')[0];
   formEffTo = '';
 
-  ngOnChanges(changes: SimpleChanges): void {
-    if (changes['paysId']) this.loadRules();
-  }
+  /** Recharge à chaque VRAI changement de pays affichés (drapeaux ou entité). */
+  private loadedKey: string | null = null;
+  private readonly followPays = effect(() => {
+    const key = this.view.key();
+    untracked(() => {
+      if (key === this.loadedKey) return;
+      this.loadedKey = key;
+      this.loadRules();
+    });
+  });
 
+  /** Jeton du dernier chargement : une réponse d'une ancienne sélection de pays est ignorée. */
+  private loadSeq = 0;
+
+  /** Un appel par pays affiché, fusionnés et rangés par pays (ordre des drapeaux). */
   loadRules(): void {
+    const ids = this.view.ids();
+    const seq = ++this.loadSeq;
     this.isLoading.set(true);
-    this.svc.getLegalRules(this.paysId()).subscribe({
-      next: rs => { this.rules.set(rs); this.isLoading.set(false); },
-      error: () => this.isLoading.set(false),
+    loadPerPays(ids, p => this.svc.getLegalRules(p)).subscribe(({ items }) => {
+      if (seq !== this.loadSeq) return;
+      this.rules.set([...items].sort((a, b) => this.view.rank(a.paysId) - this.view.rank(b.paysId)));
+      this.isLoading.set(false);
     });
   }
 
@@ -234,10 +285,15 @@ export class LegalRulesAdminComponent implements OnChanges {
       this.formError.set(this.translate.instant('ADMIN.regimes.legal.errorRequired'));
       return;
     }
+    const paysId = (this.multiPays() ? Number(this.formPaysId()) : 0) || this.view.main();
+    if (paysId == null) {
+      this.formError.set(this.translate.instant('ADMIN.regimes.legal.errorRequired'));
+      return;
+    }
     this.isSaving.set(true);
     this.formError.set(null);
     const req: CreateBreakLegalRuleRequest = {
-      paysId: this.paysId(),
+      paysId,
       labelFr: this.formLabel,
       minWorkHours: this.formMinHours,
       maxWorkHours: this.formMaxHours ?? undefined,

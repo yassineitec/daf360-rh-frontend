@@ -43,14 +43,18 @@
     [views]="viewOptions()"
     [view]="viewMode()"
     (viewChange)="setView($event)"
-    [table]="tableSection()?.table() ?? null" />
+    [table]="tableSection()?.table() ?? null">
+    <!-- Export projected by the toolbar, just left of « Filtres » (same button as finance). -->
+    <app-excel-export-button
+      [title]="'COMMON.exportExcel' | translate"
+      [disabled]="!sortedItems().length"
+      [loading]="exporting()"
+      (pressed)="exportExcel()" />
+  </daf-search-toolbar>
   </div>
 
   @if (error()) {
-    <div class="flex items-center gap-2 rounded-xl bg-danger/10 px-4 py-3 text-sm text-danger">
-      <span class="material-symbols-outlined text-[18px]">error</span>
-      {{ error() }}
-    </div>
+    <rh-notice tone="danger">{{ error() }}</rh-notice>
   }
 
   @if (viewMode() === 'grid') {
@@ -60,8 +64,6 @@
       [skeletonCount]="pageSize()"
       [emptyMessage]="emptyMessage()"
       [actionsFor]="actionsFor()"
-      [confirmingId]="confirmingId()"
-      [busyId]="busyId()"
       (open)="openDetail($event)"
       (act)="onAction($event)" />
   } @else if (viewMode() === 'list') {
@@ -72,8 +74,6 @@
       [emptyMessage]="emptyMessage()"
       [sort]="sort()"
       [actionsFor]="actionsFor()"
-      [confirmingId]="confirmingId()"
-      [busyId]="busyId()"
       (sortChange)="onSortChange($event)"
       (open)="openDetail($event)"
       (act)="onAction($event)" />
@@ -82,6 +82,7 @@
       [month]="calendarMonth()"
       [events]="filteredEvents()"
       [loading]="calendarLoading()"
+      [selectedId]="selected()?.id ?? null"
       (monthChange)="onMonthChange($event)"
       (openMission)="openDetail($event)" />
   }
@@ -122,6 +123,8 @@
   [employees]="employees()"
   [pays]="pays()"
   [showExpensesLink]="canSeeExpenses()"
+  [actions]="selected() ? actionsFor()(selected()!) : noActions"
+  (act)="onDrawerAction($event)"
   (openExpenses)="openExpenses($event)"
   (closed)="selected.set(null)" />
 

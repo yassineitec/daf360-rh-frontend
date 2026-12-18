@@ -2,8 +2,9 @@ import { inject, Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable, shareReplay } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import { MissionExportRequest } from './mission-export';
 import {
-  Mission, MissionCalendarEvent, MissionEligibleEmployee, MissionFilter, MissionPayload,
+  CitySuggestion, Mission, MissionCalendarEvent, MissionEligibleEmployee, MissionFilter, MissionPayload,
   MissionPaysOption, PostponeMissionPayload, SaveMissionExpensesPayload,
 } from './mission.model';
 
@@ -55,6 +56,11 @@ export class MissionService {
     return this.http.post<Mission>(`${this.base}/${id}/refuse`, { notes });
   }
 
+  /** Excel file of what a missions screen shows (rows built by `missionExportRequest`). */
+  exportXlsx(request: MissionExportRequest): Observable<Blob> {
+    return this.http.post(`${this.base}/export`, request, { responseType: 'blob' });
+  }
+
   postpone(id: number, payload: PostponeMissionPayload): Observable<Mission> {
     return this.http.post<Mission>(`${this.base}/${id}/postpone`, payload);
   }
@@ -89,6 +95,15 @@ export class MissionService {
   }
 
   // ── Référentiel ────────────────────────────────────────────────────────────
+  /**
+   * « Ville de destination » suggestions: cities of `country` (ISO alpha-2) matching `q`.
+   * The server proxies the maps provider and answers [] when it is off or failing.
+   */
+  citySuggestions(country: string, q: string): Observable<CitySuggestion[]> {
+    return this.http.get<CitySuggestion[]>(`${this.base}/cities`, { params: { country, q } });
+  }
+
+
   /** The group's pays — destination picker and labels. Fetched once per session. */
   paysOptions(): Observable<MissionPaysOption[]> {
     this.pays$ ??= this.http.get<MissionPaysOption[]>(`${environment.hrApiUrl}/api/hr/ref/pays`)

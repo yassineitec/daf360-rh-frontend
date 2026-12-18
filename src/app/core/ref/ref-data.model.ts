@@ -50,3 +50,27 @@ export interface CreateRefDataRequest {
   /** Grades only — default préavis in calendar days. */
   noticePeriodDays?: number | null;
 }
+
+/** A sub-expense of a mission expense type (Hébergement › Hôtel…), V157. */
+export interface MissionExpenseSub {
+  id: number;
+  code: string;
+  labelFr: string;
+  labelEn: string;
+  sortOrder?: number;
+  isActive: boolean;
+}
+
+/** A mission expense type with its sub-expenses (Admin › Listes de référence, V156 / V157). */
+export interface MissionExpenseType extends RefDataItem {
+  subcategories: MissionExpenseSub[];
+}
+
+/** Add / edit form: the whole wanted sub-expense list, in order (one left out is deactivated). */
+export interface SaveMissionExpenseTypeRequest {
+  code?: string | null;
+  labelFr: string;
+  labelEn?: string | null;
+  sortOrder?: number | null;
+  subcategories: { id: number | null; labelFr: string; labelEn?: string | null }[];
+}

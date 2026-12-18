@@ -1,6 +1,7 @@
 import {
-  Component, OnChanges, SimpleChanges, TemplateRef, inject, input, signal, computed, viewChild,
+  Component, TemplateRef, effect, inject, input, signal, computed, untracked, viewChild,
 } from '@angular/core';
+import { injectAdminViewPays } from '../admin-view-pays';
 import { DecimalPipe } from '@angular/common';
 import {
   ButtonComponent, FormFieldComponent, SelectComponent, SelectOption, CardComponent,
@@ -131,7 +132,13 @@ const GUIDE_STEPS: GuideStep[] = [
     <div class="table-scroll" data-guide="overtime-table">
     <daf-data-table #ovaTable [columns]="columns()" [rows]="rows()" [config]="tableConfig()">
       <ng-template dafCell="paysIsoCode" let-row>
-        <daf-badge [label]="row['paysIsoCode']" [options]="{ variant: 'teal' }" />
+        @if (paysFlag(row['_source'].paysId); as flag) {
+          <span style="display:inline-flex;align-items:center;gap:6px;white-space:nowrap;">
+            <span [class]="flag"></span> {{ paysName(row['_source']) }}
+          </span>
+        } @else {
+          <daf-badge [label]="row['paysIsoCode']" [options]="{ variant: 'teal' }" />
+        }
       </ng-template>
       <ng-template dafCell="typeCalculHs" let-row>
         <daf-badge [label]="getTypeLabel(row['_source'].typeCalculHs)" [options]="typeBadgeOptions(row['_source'].typeCalculHs)" />
@@ -215,7 +222,7 @@ const GUIDE_STEPS: GuideStep[] = [
     }
   `],
 })
-export class OvertimeAdminComponent implements OnChanges {
+export class OvertimeAdminComponent {
   private svc = inject(OvertimeService);
   private userStore = inject(UserStore);
   private modal = inject(ModalService);
@@ -223,7 +230,35 @@ export class OvertimeAdminComponent implements OnChanges {
   private modalRef?: ModalRef;
   bodyTpl = viewChild.required<TemplateRef<unknown>>('bodyTpl');
 
-  readonly paysId = input<number>(179);
+  /** L'entité que passe /rh/admin (repli quand aucun pays n'est connu). */
+  readonly paysId = input<number | null>(179);
+
+  /** Pays affichés : drapeaux cochés, sinon tous ceux du sélecteur (voir `injectAdminViewPays`). */
+  private readonly view = injectAdminViewPays(() => this.paysId());
+  readonly multiPays = this.view.multi;
+  readonly paysFlag  = this.view.flag;
+
+  /** Nom du pays d'une règle : celui du sélecteur, sinon la liste HS, sinon le code ISO. */
+  paysName(rule: ParametrageHSDto): string {
+    const known = this.view.label(rule.paysId);
+    if (known && !known.startsWith('#')) return known;
+    return this.availablePays().find(p => p.id === rule.paysId)?.frenchLabel || rule.paysIsoCode;
+  }
+
+  /**
+   * Recharge à chaque VRAI changement de pays affichés (drapeaux ou entité). Le simulateur
+   * garde son pays s'il est encore affiché, sinon prend le pays par défaut.
+   */
+  private loadedKey: string | null = null;
+  private readonly followPays = effect(() => {
+    const key = this.view.key();
+    untracked(() => {
+      if (key === this.loadedKey) return;
+      this.loadedKey = key;
+      if (!this.view.ids().includes(this.simPaysId)) this.simPaysId = this.view.main() ?? 0;
+      this.loadAll();
+    });
+  });
 
   /**
    * Nouvelle règle / Modifier / Désactiver = UPDATE_PAYS, what ParametrageHSController writes
@@ -234,7 +269,14 @@ export class OvertimeAdminComponent implements OnChanges {
   /** Steps of this card's guide (see `GUIDE_STEPS`). */
   readonly guideSteps = GUIDE_STEPS;
 
-  rules        = signal<ParametrageHSDto[]>([]);
+  /** Toutes les règles renvoyées par l'API (tous pays, un seul appel). */
+  private allRules = signal<ParametrageHSDto[]>([]);
+  /** Règles des pays affichés, rangées par pays (ordre des drapeaux) puis ordre de l'API. */
+  readonly rules = computed(() => {
+    const ids = this.view.ids();
+    return this.allRules().filter(r => ids.includes(r.paysId))
+      .sort((a, b) => this.view.rank(a.paysId) - this.view.rank(b.paysId));
+  });
   isLoading    = signal(true);
   isSaving     = signal(false);
   formError    = signal<string | null>(null);
@@ -271,12 +313,17 @@ export class OvertimeAdminComponent implements OnChanges {
   availablePays = signal<{ id: number; isoCode: string; frenchLabel: string }[]>([]);
   editingId     = signal<number | null>(null);
 
+  /** Pays proposés (création, simulateur) : ceux affichés, avec leur drapeau. */
   paysOptions = computed<SelectOption[]>(() =>
-    this.availablePays().map(p => ({
-      value: String(p.id),
-      label: p.frenchLabel,
-      imageUrl: flagDataUri(p.isoCode),
-    }))
+    this.view.ids().map(id => {
+      const p = this.availablePays().find(x => x.id === id);
+      const label = this.view.label(id);
+      return {
+        value: String(id),
+        label: label && !label.startsWith('#') ? label : (p?.frenchLabel ?? label),
+        imageUrl: flagDataUri(p?.isoCode ?? ''),
+      };
+    })
   );
 
   /**
@@ -290,7 +337,7 @@ export class OvertimeAdminComponent implements OnChanges {
     const DAYS = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY'];
     return [
       { key: 'paysIsoCode', label: this.translate.instant('ADMIN.regimes.overtime.columns.country'), sortable: true,
-        sortAccessor: (row) => r(row).paysIsoCode || null },
+        sortAccessor: (row) => this.paysName(r(row)) || null },
       { key: 'typeCalculHs', label: this.translate.instant('ADMIN.regimes.overtime.columns.calcType'), sortable: true,
         sortAccessor: (row) => r(row).typeCalculHs || null },
       // Start of the working day ("08:00:00" — HH:mm:ss sorts correctly as text).
@@ -354,7 +401,7 @@ export class OvertimeAdminComponent implements OnChanges {
   rows = computed<TableRow[]>(() => {
     this.translate.currentLang();
     const visible = searchRows(this.rules(), this.searchQuery(), rule => [
-      rule.paysIsoCode, this.getTypeLabel(rule.typeCalculHs),
+      rule.paysIsoCode, this.paysName(rule), this.getTypeLabel(rule.typeCalculHs),
       rule.heureDebutTravail?.slice(0, 5), rule.heureFinTravail?.slice(0, 5),
       rule.jourDebutSemaine ? this.getDayLabel(rule.jourDebutSemaine) : null,
       rule.jourFinSemaine ? this.getDayLabel(rule.jourFinSemaine) : null,
@@ -380,14 +427,15 @@ export class OvertimeAdminComponent implements OnChanges {
     return { variant: 'secondary' };
   }
 
-  ngOnChanges(changes: SimpleChanges): void {
-    if (changes['paysId']) this.loadAll();
-  }
+  /** Jeton du dernier chargement : une réponse d'une ancienne sélection de pays est ignorée. */
+  private loadSeq = 0;
 
+  /** L'API renvoie déjà tous les pays en un appel : on garde ceux affichés (`rules`). */
   private loadAll(): void {
+    const seq = ++this.loadSeq;
     this.isLoading.set(true);
     this.svc.getAll().subscribe({
-      next: r => { this.rules.set(r); this.isLoading.set(false); },
+      next: r => { if (seq !== this.loadSeq) return; this.allRules.set(r); this.isLoading.set(false); },
       error: () => this.isLoading.set(false),
     });
     this.loadPays();
@@ -406,6 +454,8 @@ export class OvertimeAdminComponent implements OnChanges {
   openNewForm(): void {
     this.editingId.set(null);
     this.resetForm();
+    // Pays proposé : l'entité si affichée, sinon le premier affiché (un seul → celui-ci).
+    this.formPaysId = this.view.main() ?? 0;
     this.formError.set(null);
     this.openModal(this.translate.instant('ADMIN.regimes.overtime.newRuleTitle'));
   }
@@ -449,7 +499,7 @@ export class OvertimeAdminComponent implements OnChanges {
     const op$ = id ? this.svc.update(id, req) : this.svc.create(req);
     op$.subscribe({
       next: r => {
-        this.rules.update(rs => {
+        this.allRules.update(rs => {
           const filtered = id
             ? rs.filter(x => x.idParametrage !== id)
             : rs.filter(x => x.paysId !== r.paysId || !x.actif);
@@ -480,7 +530,7 @@ export class OvertimeAdminComponent implements OnChanges {
 
   private doDeactivate(id: number): void {
     this.svc.deactivate(id).subscribe({
-      next: () => this.rules.update(rs => rs.map(r => r.idParametrage === id ? { ...r, actif: false } : r)),
+      next: () => this.allRules.update(rs => rs.map(r => r.idParametrage === id ? { ...r, actif: false } : r)),
       error: () => {},
     });
   }

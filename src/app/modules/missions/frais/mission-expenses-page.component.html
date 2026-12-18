@@ -33,21 +33,37 @@
     [filterFields]="filterFields()"
     [filterConfig]="filterConfig()"
     (filterApply)="applyFilters($event)"
-    [table]="table() ?? null" />
+    [views]="viewOptions()"
+    [view]="viewMode()"
+    (viewChange)="setView($event)"
+    [table]="table() ?? null">
+    <!-- Export projected by the toolbar, just left of « Filtres » (same button as finance). -->
+    <app-excel-export-button
+      [title]="'COMMON.exportExcel' | translate"
+      [disabled]="!filteredItems().length"
+      [loading]="exporting()"
+      (pressed)="exportExcel()" />
+  </daf-search-toolbar>
   </div>
 
   @if (error()) {
-    <div class="flex items-center gap-2 rounded-xl bg-danger/10 px-4 py-3 text-sm text-danger">
-      <span class="material-symbols-outlined text-[18px]">error</span>
-      {{ error() }}
-    </div>
+    <rh-notice tone="danger">{{ error() }}</rh-notice>
   }
 
-  <daf-data-table data-guide="items"
-    [columns]="columns()"
-    [rows]="rows()"
-    [config]="config()"
-    (rowClick)="onRowClick($any($event))" />
+  @if (viewMode() === 'grid') {
+    <rh-mission-expenses-cards-section data-guide="items"
+      [items]="pagedItems()"
+      [loading]="loading()"
+      [skeletonCount]="pageSize()"
+      [emptyMessage]="config().emptyMessage ?? ''"
+      (open)="openEditor($event)" />
+  } @else {
+    <daf-data-table data-guide="items"
+      [columns]="columns()"
+      [rows]="rows()"
+      [config]="config()"
+      (rowClick)="onRowClick($any($event))" />
+  }
 
   @if (totalPages() > 0) {
     <daf-pagination

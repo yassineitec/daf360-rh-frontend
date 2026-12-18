@@ -8,7 +8,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
   ButtonComponent, FormFieldComponent, ModalService, PageComponent,
   PageHeaderComponent, PermissionService, SectionCardComponent, SelectComponent, SelectOption,
-  StatusBadgeComponent, TabItem, TabsComponent, tabParam,
+  StatusBadgeComponent, TabItem, TabsComponent, tabParam, BreadcrumbItem,
 } from '@khalilrebhiitec/daf360';
 import { GUIDE_PAGES, GuidePageDef, helpTabOf } from '../../shared/guide/guide-pages';
 import {
@@ -101,6 +101,21 @@ export class HelpComponent {
       icon: p.icon,
     }));
   });
+
+  /** Centre d'aide › onglet actif. The title crumb carries no link: the lib renders it as a
+   *  button and onCrumb() goes back to the first tab. */
+  readonly breadcrumbs = computed<BreadcrumbItem[]>(() => {
+    const tab = this.tabs().find(t => t.id === this.activeTab());
+    return [
+      { label: this.translate.instant('GUIDE.HELP_CENTER') },
+      ...(tab ? [{ label: tab.label }] : []),
+    ];
+  });
+
+  onCrumb(crumb: BreadcrumbItem): void {
+    const first = this.tabs()[0]?.id;
+    if (!crumb.link && first) this.activeTab.set(first);
+  }
 
   /**
    * The active tab's guides: its own page first (only when the user may open it), then its

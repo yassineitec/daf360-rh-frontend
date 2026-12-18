@@ -1,9 +1,11 @@
 <!-- /rh/cdi-conversions — canonical page shape (UI-PLAYBOOK §1). `daf-page` owns the rhythm. -->
-<daf-page [loading]="firstLoad()" [kpis]="canTreat ? 4 : 3">
+<daf-page [loading]="firstLoad()" [kpis]="canTreat ? 4 : 3" [breadcrumbs]="true">
 
   <daf-page-header
     [title]="'CDI_CONVERSION.TITLE' | translate"
-    [subtitle]="'CDI_CONVERSION.SUBTITLE' | translate" />
+    [subtitle]="'CDI_CONVERSION.SUBTITLE' | translate"
+    [breadcrumbs]="breadcrumbs()"
+    (breadcrumbNavigate)="onCrumb($event)" />
 
   <section data-guide="kpis" class="grid grid-cols-2 gap-2 sm:gap-6"
            [class]="canTreat ? 'lg:grid-cols-4' : 'lg:grid-cols-3'">

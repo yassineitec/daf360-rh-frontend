@@ -1,4 +1,6 @@
-import { Component, Input, OnChanges, TemplateRef, computed, inject, signal, viewChild } from '@angular/core';
+import { Component, TemplateRef, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
+import { map, tap } from 'rxjs';
+import { injectAdminViewPays, loadPerPays } from '../admin-view-pays';
 import {
   ButtonComponent, FormFieldComponent, StatusBadgeComponent, CheckboxComponent,
   DataTableComponent, DafCellDirective, TableColumn, TableConfig, TableRow,
@@ -52,6 +54,8 @@ function defaultDecisions(code: string): { trial: string[]; end: string[] } {
 }
 
 interface Line {
+  /** Pays de la ligne : chaque pays affiché a sa propre grille de types. */
+  paysId: number;
   code: string;
   config: ContractTypeConfig | null;
 }
@@ -78,6 +82,9 @@ interface Line {
         <div>
           <h2 class="caa-title">{{ 'ADMIN.contractAlerts.title' | translate }}</h2>
           <p class="caa-sub">{{ 'ADMIN.contractAlerts.subtitle' | translate }}</p>
+          @if (multiPays()) {
+            <p class="caa-sub">{{ 'ADMIN.multiPays.subtitle' | translate:{ pays: paysNames() } }}</p>
+          }
         </div>
         @if (canRunNow()) {
           <daf-button data-guide="contract-alerts-run"
@@ -102,7 +109,16 @@ interface Line {
       }
 
       <ng-template #bodyTpl>
-        <p class="caa-modal-type">{{ editing()?.code }}</p>
+        <p class="caa-modal-type">
+          {{ editing()?.code }}
+          <!-- Plusieurs pays affichés : on dit lequel on règle. -->
+          @if (multiPays() && editing(); as e) {
+            <span class="caa-pays caa-modal-pays">
+              @if (paysFlag(e.paysId); as flag) { <span [class]="flag"></span> }
+              {{ paysLabel(e.paysId) }}
+            </span>
+          }
+        </p>
         <div class="caa-form-grid">
           <daf-form-field
             [options]="{ label: ('ADMIN.contractAlerts.expiryLabel' | translate), type: 'number', fullWidth: true, hint: ('ADMIN.contractAlerts.expiryHint' | translate) }"
@@ -175,6 +191,12 @@ interface Line {
 
       <div class="table-scroll" data-guide="contract-alerts-table">
         <daf-data-table [columns]="columns()" [rows]="rows()" [config]="tableConfig()">
+          <ng-template dafCell="paysId" let-row>
+            <span class="caa-pays">
+              @if (paysFlag(row['paysId']); as flag) { <span [class]="flag"></span> }
+              {{ paysLabel(row['paysId']) }}
+            </span>
+          </ng-template>
           <ng-template dafCell="code" let-row>
             <span class="caa-code">{{ row['code'] }}</span>
           </ng-template>
@@ -205,6 +227,8 @@ interface Line {
     .caa-error  { background:var(--color-error-container);border-radius:8px;padding:10px 14px;font-size:var(--text-body-sm);color:var(--color-on-error-container);margin-bottom:14px }
     .caa-info   { background:var(--color-surface-container);border-radius:8px;padding:10px 14px;font-size:var(--text-body-sm);color:var(--color-on-surface);margin-bottom:14px }
     .caa-code   { font-weight:600;color:var(--color-on-surface) }
+    .caa-pays   { display:inline-flex;align-items:center;gap:6px;font-size:var(--text-body-sm);color:var(--color-on-surface);white-space:nowrap }
+    .caa-modal-pays { margin-left:10px;font-weight:400;color:var(--color-on-surface-variant) }
     .caa-note   { font-size:var(--text-body-sm);color:var(--color-on-surface-variant);margin:12px 0 0 }
     .caa-modal-type { font-weight:600;margin:0 0 12px }
     .caa-section { font-size:var(--text-body-md);font-weight:600;color:var(--color-on-surface);margin:20px 0 10px;padding-top:14px;border-top:1px solid var(--color-outline-variant) }
@@ -220,8 +244,31 @@ interface Line {
     @media (max-width: 480px) { .caa-form-grid { grid-template-columns:1fr } }
   `],
 })
-export class ContractAlertsAdminComponent implements OnChanges {
-  @Input() paysId!: number;
+export class ContractAlertsAdminComponent {
+  /** L'entité que passe /rh/admin (repli quand aucun pays n'est connu). */
+  readonly paysId = input<number | null>(null);
+
+  /** Pays affichés : drapeaux cochés, sinon tous ceux du sélecteur (voir `injectAdminViewPays`). */
+  private readonly view = injectAdminViewPays(() => this.paysId());
+  /** Plusieurs pays affichés → colonne Pays (une grille de types par pays, à la suite). */
+  readonly multiPays = this.view.multi;
+  readonly paysLabel = this.view.label;
+  readonly paysFlag  = this.view.flag;
+  readonly paysNames = computed(() => this.view.ids().map(id => this.view.label(id)).join(', '));
+
+  /** Pays dont les réglages ont bien été lus : un pays en échec n'affiche pas de faux « défauts ». */
+  private readonly loadedPays = signal<number[]>([]);
+
+  /** Recharge à chaque VRAI changement de pays affichés (drapeaux ou entité). */
+  private loadedKey: string | null = null;
+  private readonly followPays = effect(() => {
+    const key = this.view.key();
+    untracked(() => {
+      if (key === this.loadedKey) return;
+      this.loadedKey = key;
+      this.load();
+    });
+  });
 
   readonly guideSteps = GUIDE_STEPS;
 
@@ -241,7 +288,7 @@ export class ContractAlertsAdminComponent implements OnChanges {
   running    = signal(false);
   runResult  = signal<AlertRunSummary | null>(null);
 
-  form: ContractRules = this.rulesOf({ code: 'CDI', config: null });
+  form: ContractRules = this.rulesOf({ paysId: 0, code: 'CDI', config: null });
 
   readonly trialActions = TRIAL_ACTIONS;
   readonly endActions   = END_ACTIONS;
@@ -252,11 +299,17 @@ export class ContractAlertsAdminComponent implements OnChanges {
    */
   canRunNow = computed(() => this.userStore.hasPermission('RH_MANAGE_ALERTS'));
 
-  /** Every lifecycle type, plus any extra code configured for this entity. */
+  /**
+   * Pour chaque pays affiché (ordre des drapeaux) : every lifecycle type, plus any extra code
+   * configured for that entity. Un (pays, type) = une ligne, sans ambiguïté.
+   */
   readonly lines = computed<Line[]>(() => {
-    const byCode = new Map(this.configs().map(c => [c.contractTypeCode, c]));
-    const codes = [...new Set([...LIFECYCLE_TYPES, ...byCode.keys()])];
-    return codes.map(code => ({ code, config: byCode.get(code) ?? null }));
+    const configs = this.configs();
+    return this.loadedPays().flatMap(paysId => {
+      const byCode = new Map(configs.filter(c => c.paysId === paysId).map(c => [c.contractTypeCode, c]));
+      const codes = [...new Set([...LIFECYCLE_TYPES, ...byCode.keys()])];
+      return codes.map(code => ({ paysId, code, config: byCode.get(code) ?? null }));
+    });
   });
 
   // ── Recherche et filtres ───────────────────────────────────────────────────
@@ -323,8 +376,10 @@ export class ContractAlertsAdminComponent implements OnChanges {
       }
       return true;
     });
+    const multi = this.multiPays();
     return searchRows(list, this.searchQuery(), l => [
       l.code, this.decisionsSummary(l),
+      multi ? this.paysLabel(l.paysId) : null,
       this.translate.instant(l.config ? 'ADMIN.contractAlerts.configured' : 'ADMIN.contractAlerts.defaults'),
     ]);
   });
@@ -333,6 +388,9 @@ export class ContractAlertsAdminComponent implements OnChanges {
     this.translate.currentLang();
     const t = (k: string) => this.translate.instant(k);
     return [
+      ...(this.multiPays()
+        ? [{ key: 'paysId', label: t('ADMIN.multiPays.colPays'), width: '150px' } as TableColumn]
+        : []),
       { key: 'code',   label: t('ADMIN.contractAlerts.colType'),   width: '140px' },
       { key: 'expiry', label: t('ADMIN.contractAlerts.colExpiry'), align: 'center' },
       { key: 'trial',  label: t('ADMIN.contractAlerts.colTrial'),  align: 'center' },
@@ -348,7 +406,7 @@ export class ContractAlertsAdminComponent implements OnChanges {
       hoverable: true,
       loading: this.loading(),
       emptyMessage: this.translate.instant('ADMIN.contractAlerts.empty'),
-      rowId: (row: TableRow) => row['code'] as string,
+      rowId: (row: TableRow) => `${row['paysId']}|${row['code']}`,
       actions: [
         {
           id: 'edit', icon: 'edit',
@@ -361,6 +419,7 @@ export class ContractAlertsAdminComponent implements OnChanges {
 
   readonly rows = computed<TableRow[]>(() =>
     this.visibleLines().map(l => ({
+      paysId:     l.paysId,
       code:       l.code,
       expiry:     l.config?.alertDaysBeforeExpiry   ?? DEFAULT_LEAD.alertDaysBeforeExpiry,
       trial:      l.config?.alertDaysBeforeTrialEnd ?? DEFAULT_LEAD.alertDaysBeforeTrialEnd,
@@ -369,14 +428,33 @@ export class ContractAlertsAdminComponent implements OnChanges {
     })),
   );
 
-  ngOnChanges(): void { this.load(); }
+  /** Jeton du dernier chargement : une réponse d'une ancienne sélection de pays est ignorée. */
+  private loadSeq = 0;
 
+  /**
+   * Un appel par pays affiché, fusionnés ; chaque réglage garde le pays de l'appel qui l'a lu.
+   * Un pays refusé ne bloque pas les autres ; il est nommé dans le bandeau d'erreur.
+   */
   private load(): void {
+    const ids = this.view.ids();
+    const seq = ++this.loadSeq;
+    const failed: number[] = [];
     this.loading.set(true);
     this.error.set(null);
-    this.svc.list(this.paysId).subscribe({
-      next:  list => { this.configs.set(list); this.loading.set(false); },
-      error: ()   => { this.error.set(this.translate.instant('ADMIN.contractAlerts.loadError')); this.loading.set(false); },
+    loadPerPays(ids, p => this.svc.list(p).pipe(
+      map(list => (list ?? []).map(c => ({ ...c, paysId: p }))),
+      tap({ error: () => failed.push(p) }),
+    )).subscribe(({ items, allFailed }) => {
+      if (seq !== this.loadSeq) return;
+      this.configs.set(items);
+      this.loadedPays.set(ids.filter(p => !failed.includes(p)));
+      if (allFailed && ids.length) {
+        this.error.set(this.translate.instant('ADMIN.contractAlerts.loadError'));
+      } else if (failed.length) {
+        this.error.set(this.translate.instant('ADMIN.multiPays.loadErrorPays',
+          { pays: failed.map(id => this.paysLabel(id)).join(', ') }));
+      }
+      this.loading.set(false);
     });
   }
 
@@ -450,12 +528,16 @@ export class ContractAlertsAdminComponent implements OnChanges {
     this.saving.set(true);
     this.modalError.set(null);
     const lead = { ...this.form };
+    // Toujours le pays DE LA LIGNE (création comme modification), jamais l'entité seule.
     const call = line.config
       ? this.svc.update(line.config.id, lead)
-      : this.svc.create(this.paysId, line.code, lead);
+      : this.svc.create(line.paysId, line.code, lead);
     call.subscribe({
-      next: saved => {
-        this.configs.update(list => [...list.filter(c => c.contractTypeCode !== saved.contractTypeCode), saved]);
+      next: res => {
+        const saved = { ...res, paysId: line.paysId };
+        this.configs.update(list => [
+          ...list.filter(c => !(c.paysId === line.paysId && c.contractTypeCode === saved.contractTypeCode)), saved,
+        ]);
         this.saving.set(false);
         this.modalRef?.close();
       },

@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
-import { TabItem, TabsComponent } from '@khalilrebhiitec/daf360';
+import { BreadcrumbItem, TabItem, TabsComponent } from '@khalilrebhiitec/daf360';
 
 export type ItProvisioningTab = 'pending' | 'history';
 
@@ -10,6 +10,20 @@ const TAB_URL: Record<ItProvisioningTab, string[]> = {
   pending: ['/rh/it-provisioning'],
   history: ['/rh/it-provisioning', 'historique'],
 };
+
+/** Each tab's label key — shared by the strip and the page breadcrumb. */
+const TAB_LABEL: Record<ItProvisioningTab, string> = {
+  pending: 'NAV.IT_PROVISIONING_CURRENT',
+  history: 'NAV.IT_PROVISIONING_HISTORY',
+};
+
+/** Provisioning IT › onglet actif. The title links to the first tab (route-backed tabs). */
+export function itProvisioningBreadcrumbs(translate: TranslateService, active: ItProvisioningTab): BreadcrumbItem[] {
+  return [
+    { label: translate.instant('IT_PROVISIONING.LIST.TITLE'), link: TAB_URL.pending },
+    { label: translate.instant(TAB_LABEL[active]) },
+  ];
+}
 
 /**
  * The two tabs of « Provisioning IT » — « Dossiers en cours » and « Historique ».
@@ -48,8 +62,8 @@ export class ItProvisioningTabsComponent {
   protected readonly tabs = computed<TabItem[]>(() => {
     this.translate.currentLang();
     return [
-      { id: 'pending', label: this.translate.instant('NAV.IT_PROVISIONING_CURRENT'), icon: 'devices' },
-      { id: 'history', label: this.translate.instant('NAV.IT_PROVISIONING_HISTORY'), icon: 'history' },
+      { id: 'pending', label: this.translate.instant(TAB_LABEL.pending), icon: 'devices' },
+      { id: 'history', label: this.translate.instant(TAB_LABEL.history), icon: 'history' },
     ];
   });
 

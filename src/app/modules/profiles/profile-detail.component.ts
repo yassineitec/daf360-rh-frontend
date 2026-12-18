@@ -394,9 +394,19 @@ export class ProfileDetailComponent implements OnInit {
   readonly breadcrumbs = computed<BreadcrumbItem[]>(() => {
     this.translate.currentLang();
     const p = this.profile();
+    // Last crumb = the active daf-tabs tab (Collaborateurs › Nom › Contact).
+    const tab = this.tabs().find(t => t.id === this.activeTab());
     return [
       { label: this.translate.instant('PROFILES.LIST.TITLE'), link: '/rh/profiles' },
-      { label: p?.fullName ?? this.translate.instant('PROFILES.DETAIL.PROFILE_NUM', { id: this.profileId }) },
+      // Clickable: back to the first tab the reader can see (activeTab is URL-backed via
+      // tabParam). Same route = component reused, so edit mode and pending changes stay;
+      // `edit` is carried over to keep the URL in step.
+      {
+        label: p?.fullName ?? this.translate.instant('PROFILES.DETAIL.PROFILE_NUM', { id: this.profileId }),
+        link: ['/rh/profiles', this.profileId],
+        queryParams: { tab: this.tabs()[0]?.id ?? 'emploi', edit: this.editMode() ? 'true' : null },
+      },
+      ...(tab ? [{ label: tab.label }] : []),
     ];
   });
 

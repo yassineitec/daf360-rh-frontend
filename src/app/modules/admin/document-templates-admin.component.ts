@@ -1,8 +1,9 @@
 import {
-  Component, computed, ElementRef, inject, input, OnChanges, OnInit, signal, TemplateRef, ViewChild, viewChild,
+  Component, computed, effect, ElementRef, inject, input, OnInit, signal, TemplateRef, untracked, ViewChild, viewChild,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { catchError, of } from 'rxjs';
+import { catchError, of, tap } from 'rxjs';
+import { injectAdminViewPays, loadPerPays } from './admin-view-pays';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import { AdminService } from './admin.service';
@@ -11,7 +12,7 @@ import {
   TEMPLATE_CATEGORIES, VariableDef,
 } from './models/admin.model';
 import {
-  ButtonComponent, StatusBadgeComponent,
+  ButtonComponent, StatusBadgeComponent, SelectComponent,
   DataTableComponent, DafCellDirective, TableColumn, TableConfig, TableRow,
   ModalService, ModalRef,
   SearchToolbarComponent, SearchToolbarFilterConfig, FilterField, FilterResult, ToolbarAction,
@@ -72,7 +73,7 @@ const DEFAULT_HTML = `<!DOCTYPE html>
 @Component({
   selector: 'app-document-templates-admin',
   standalone: true,
-  imports: [FormsModule, ButtonComponent, StatusBadgeComponent, DataTableComponent, DafCellDirective, SearchToolbarComponent, TranslatePipe, PageGuideComponent],
+  imports: [FormsModule, ButtonComponent, StatusBadgeComponent, SelectComponent, DataTableComponent, DafCellDirective, SearchToolbarComponent, TranslatePipe, PageGuideComponent],
   template: `
     <rh-page-guide storageKey="admin-document-templates" [steps]="guideSteps" />
 
@@ -80,7 +81,12 @@ const DEFAULT_HTML = `<!DOCTYPE html>
     <div class="tmpl-header">
       <h3 class="section-title">{{ 'ADMIN.docs.templates.title' | translate }}</h3>
       <p class="section-sub">{{ 'ADMIN.docs.templates.subtitle' | translate }} ({{'{{'}}variable.clé{{'}}'}}).</p>
+      @if (multiPays()) {
+        <p class="section-sub">{{ 'ADMIN.multiPays.subtitle' | translate:{ pays: paysNames() } }}</p>
+      }
     </div>
+
+    @if (loadError()) { <div class="error-banner load-error">{{ loadError() }}</div> }
 
     <!-- Same bar as the other lists: search, the category / inactive filters (server-side,
          they reload the list) in the Filtres panel, "Nouvelle maquette", and [table] puts
@@ -111,6 +117,13 @@ const DEFAULT_HTML = `<!DOCTYPE html>
       <!-- Real daf-data-table, same convention as the other admin catalog pages. -->
       <div class="table-scroll" data-guide="document-templates-table">
       <daf-data-table #tmplTable [columns]="columns()" [rows]="tableRows()" [config]="tableConfig()">
+        <ng-template dafCell="paysId" let-row>
+          <span class="tmpl-pays">
+            @if (paysFlag(row['paysId']); as flag) { <span [class]="flag"></span> }
+            {{ paysLabel(row['paysId']) }}
+          </span>
+        </ng-template>
+
         <ng-template dafCell="name" let-row>
           <span class="tmpl-name">{{ row['_source'].name }}</span>
           @if (row['_source'].description) { <span class="tmpl-desc">{{ row['_source'].description }}</span> }
@@ -145,6 +158,16 @@ const DEFAULT_HTML = `<!DOCTYPE html>
     <ng-template #bodyTpl>
       <!-- Meta fields -->
       <div class="meta-grid">
+        <!-- Plusieurs pays affichés : on choisit celui de la nouvelle maquette. -->
+        @if (multiPays() && !editingId()) {
+          <div class="field-full">
+            <daf-select
+              [options]="paysOptions()"
+              [selected]="form.paysId ? [form.paysId + ''] : []"
+              [config]="{ label: ('ADMIN.multiPays.paysLabel' | translate), hint: ('ADMIN.multiPays.paysHint' | translate), searchable: true, fullWidth: true }"
+              (selectedChange)="onFormPaysChange($event[0])" />
+          </div>
+        }
         <div>
           <label class="form-label">{{ 'ADMIN.docs.templates.nameLabel' | translate }}</label>
           <input class="form-input" type="text" [(ngModel)]="form.name"
@@ -257,6 +280,8 @@ const DEFAULT_HTML = `<!DOCTYPE html>
     .empty-state p  { font-size:13px;margin:0 }
 
     .table-scroll   { overflow-x:auto }
+    .load-error     { margin:0 0 12px }
+    .tmpl-pays      { display:inline-flex;align-items:center;gap:6px;font-size:13px;white-space:nowrap }
     .tmpl-name      { display:block;font-weight:600;font-size:13px }
     .tmpl-desc      { display:block;font-size:11px;color:var(--color-text-muted);margin-top:2px }
     .tmpl-sharepoint{ display:flex;align-items:center;gap:3px;font-size:10.5px;color:var(--color-text-muted);margin-top:2px;font-family:monospace }
@@ -318,14 +343,38 @@ const DEFAULT_HTML = `<!DOCTYPE html>
     @media(max-width:500px) { .meta-grid { grid-template-columns:1fr } }
   `],
 })
-export class DocumentTemplatesAdminComponent implements OnInit, OnChanges {
+export class DocumentTemplatesAdminComponent implements OnInit {
   private svc = inject(AdminService);
   private translate = inject(TranslateService);
   private modal = inject(ModalService);
   private modalRef?: ModalRef;
   bodyTpl = viewChild.required<TemplateRef<unknown>>('bodyTpl');
 
-  paysId = input.required<number>();
+  /** L'entité que passe /rh/admin (repli quand aucun pays n'est connu) — les maquettes sont par pays. */
+  readonly paysId = input<number | null>(null);
+
+  /** Pays affichés : drapeaux cochés, sinon tous ceux du sélecteur (voir `injectAdminViewPays`). */
+  private readonly view = injectAdminViewPays(() => this.paysId());
+  /** Plusieurs pays affichés → colonne Pays + choix du pays à la création. */
+  readonly multiPays   = this.view.multi;
+  readonly paysLabel   = this.view.label;
+  readonly paysFlag    = this.view.flag;
+  readonly paysOptions = this.view.options;
+  readonly paysNames   = computed(() => this.view.ids().map(id => this.view.label(id)).join(', '));
+
+  /** Recharge à chaque VRAI changement de pays affichés (drapeaux ou entité). */
+  private loadedKey: string | null = null;
+  private readonly followPays = effect(() => {
+    const key = this.view.key();
+    untracked(() => {
+      if (key === this.loadedKey) return;
+      this.loadedKey = key;
+      this.load();
+    });
+  });
+
+  /** Pays dont le chargement a échoué (les autres restent affichés). */
+  readonly loadError = signal<string | null>(null);
 
   readonly guideSteps = GUIDE_STEPS;
 
@@ -375,7 +424,11 @@ export class DocumentTemplatesAdminComponent implements OnInit, OnChanges {
     this.translate.currentLang();
     const tpl = (row: TableRow) => row['_source'] as DocumentTemplate;
     return [
-      { key: 'name',      label: this.translate.instant('ADMIN.docs.templates.colName'), sortable: true,
+      ...(this.multiPays()
+        ? [{ key: 'paysId', label: this.translate.instant('ADMIN.multiPays.colPays'), width: '150px', sortable: true,
+             sortAccessor: (row: TableRow) => this.paysLabel(tpl(row).paysId) || null } as TableColumn]
+        : []),
+      { key: 'name',     label: this.translate.instant('ADMIN.docs.templates.colName'), sortable: true,
         sortAccessor: (row) => tpl(row).name || null },
       // The translated category label — what the badge shows — not the stored code.
       { key: 'category',  label: this.translate.instant('ADMIN.docs.templates.colCategory'), sortable: true,
@@ -448,12 +501,15 @@ export class DocumentTemplatesAdminComponent implements OnInit, OnChanges {
     this.translate.currentLang();
     const varWord = (n: number) => this.translate.instant(
       n > 1 ? 'ADMIN.docs.templates.variablePlural' : 'ADMIN.docs.templates.variableSingular');
+    const multi = this.multiPays();
     const visible = searchRows(this.rows(), this.searchQuery(), t => [
+      multi ? this.paysLabel(t.paysId) : null,
       t.name, t.description, t.sharepointLocation, this.categoryLabel(t.category),
       t.variables?.length ? `${t.variables.length} ${varWord(t.variables.length)}` : null,
       this.translate.instant(t.isActive ? 'ADMIN.docs.templates.active' : 'ADMIN.docs.templates.inactive'),
     ]);
     return visible.map(t => ({
+      paysId:    t.paysId,
       name:      t.name,
       category:  t.category,
       variables: t.variables?.length ?? 0,
@@ -535,19 +591,42 @@ export class DocumentTemplatesAdminComponent implements OnInit, OnChanges {
       .subscribe(v => this.variables.set(v));
   }
 
-  ngOnChanges() { this.load(); }
+  /** Jeton du dernier chargement : une réponse d'une ancienne sélection de pays est ignorée. */
+  private loadSeq = 0;
 
+  /**
+   * Un appel par pays affiché, fusionnés et rangés par pays (ordre des drapeaux), ordre du
+   * back gardé dans chaque pays. Un pays en échec ne bloque pas les autres ; il est nommé
+   * dans le bandeau.
+   */
   load() {
+    const ids = this.view.ids();
+    const seq = ++this.loadSeq;
+    const failed: number[] = [];
     this.loading.set(true);
-    this.svc.listTemplates(this.paysId(), this.filterCategory() || undefined, this.showInactive())
-      .pipe(catchError(() => of([])))
-      .subscribe(list => { this.rows.set(list); this.loading.set(false); });
+    loadPerPays(ids, p => this.svc.listTemplates(p, this.filterCategory() || undefined, this.showInactive()).pipe(
+      tap({ error: () => failed.push(p) }),
+    )).subscribe(({ items }) => {
+      if (seq !== this.loadSeq) return;
+      const rank = (t: DocumentTemplate) => this.view.rank(t.paysId);
+      this.rows.set([...items].sort((a, b) => rank(a) - rank(b)));
+      this.loadError.set(failed.length
+        ? this.translate.instant('ADMIN.multiPays.loadErrorPays', { pays: failed.map(p => this.paysLabel(p)).join(', ') })
+        : null);
+      this.loading.set(false);
+    });
+  }
+
+  /** Autre pays choisi à la création. */
+  onFormPaysChange(value: string | undefined): void {
+    const id = Number(value);
+    if (Number.isInteger(id) && id > 0) this.form.paysId = id;
   }
 
   openAdd() {
     this.editingId.set(null);
     this.form = {
-      paysId:             this.paysId(),
+      paysId:             this.view.main() ?? 0,
       category:           this.filterCategory(),
       name:               '',
       description:        '',
@@ -595,7 +674,7 @@ export class DocumentTemplatesAdminComponent implements OnInit, OnChanges {
   closeForm() { this.modalRef?.close(); }
 
   isFormValid(): boolean {
-    return !!(this.form.category && this.form.name.trim() && this.form.htmlContent.trim());
+    return !!(this.form.paysId && this.form.category && this.form.name.trim() && this.form.htmlContent.trim());
   }
 
   insertDefaultTemplate() {
@@ -652,7 +731,8 @@ export class DocumentTemplatesAdminComponent implements OnInit, OnChanges {
     this.previewing.set(true);
     this.svc.previewRawTemplate(
       this.form.htmlContent,
-      this.paysId(),
+      // Le pays de la maquette (ligne modifiée ou pays choisi), pas seulement l'entité.
+      this.form.paysId,
       this.previewProfileId ?? undefined,
     ).pipe(
       catchError(() => { this.previewing.set(false); return of(null); }),

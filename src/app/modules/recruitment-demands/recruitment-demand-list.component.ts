@@ -16,6 +16,7 @@ import {
   SearchToolbarComponent,
   SearchToolbarFilterConfig,
   TabItem,
+  BreadcrumbItem,
   TabsComponent,
   ToolbarToggleOption,
 } from '@khalilrebhiitec/daf360';
@@ -116,12 +117,14 @@ const STATUS_KPI_ORDER: DecidedStatus[] = ['APPROUVEE', 'REJETEE', 'ANNULEE', 'C
     PageGuideComponent,
   ],
   template: `
-    <daf-page [loading]="firstLoad()" [kpis]="0">
+    <daf-page [loading]="firstLoad()" [kpis]="0" [breadcrumbs]="breadcrumbs().length > 0">
 
       <!-- No "Nouvelle demande" button, same as /rh/requests: requests and recruitment
            demands are raised from the shell's self-service page — this is the historique. -->
       <daf-page-header
-        [title]="'RECRUITMENT_DEMANDS.LIST.TITLE' | translate" />
+        [title]="'RECRUITMENT_DEMANDS.LIST.TITLE' | translate"
+        [breadcrumbs]="breadcrumbs()"
+        (breadcrumbNavigate)="onCrumb($event)" />
 
       <!-- KPI row above the tabs, same place as on /rh/requests: it swaps with the active
            tab — one tile per decided status (EN_ATTENTE lives on the /rh/requests
@@ -348,6 +351,23 @@ export class RecruitmentDemandListComponent implements OnInit {
     }
     return tabs;
   });
+
+  /** Titre › onglet actif — only while the strip is shown (2 tabs). The title crumb
+   *  carries no link: the lib renders it as a button and onCrumb() goes to the first tab. */
+  readonly breadcrumbs = computed<BreadcrumbItem[]>(() => {
+    const tabs = this.mainTabs();
+    if (tabs.length < 2) return [];
+    const tab = tabs.find(t => t.id === this.mainTab());
+    return [
+      { label: this.translate.instant('RECRUITMENT_DEMANDS.LIST.TITLE') },
+      ...(tab ? [{ label: tab.label }] : []),
+    ];
+  });
+
+  onCrumb(crumb: BreadcrumbItem): void {
+    const first = this.mainTabs()[0]?.id;
+    if (!crumb.link && first) this.onMainTabChange(first);
+  }
 
   onMainTabChange(id: string): void {
     if (id !== 'recruitment' && id !== 'other') return;

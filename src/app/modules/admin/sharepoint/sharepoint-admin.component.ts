@@ -1,4 +1,8 @@
-import { Component, DestroyRef, Input, OnInit, TemplateRef, computed, inject, signal, untracked, viewChild } from '@angular/core';
+import { Component, DestroyRef, OnInit, TemplateRef, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
+import { map, tap } from 'rxjs';
+import { injectAdminViewPays, loadPerPays } from '../admin-view-pays';
+import { CountryPickerService } from '../../../core/country-picker.service';
+import { inHeaderPays, injectHeaderPays } from '../../../core/header-pays';
 import {
   ButtonComponent, DataTableComponent, DafCellDirective, FormFieldComponent,
   ModalRef, ModalService, PaginationComponent, PaginationConfig, SelectComponent,
@@ -43,7 +47,10 @@ const GUIDE_STEPS: GuideStep[] = [
   { icon: 'help', titleKey: 'ADMIN_SHAREPOINT_GUIDE.END.TITLE', textKey: 'ADMIN_SHAREPOINT_GUIDE.END.TEXT' },
 ];
 
-/** What each "chemins" (paths) column sorts on. */
+/** Un type de document avec son pays (le back ne le renvoie pas : on le tient de l'appel). */
+type RequiredTypeView = DocumentTypeRow & { paysId: number };
+
+/** What each "chemins" (paths) column sorts on (the country column is sorted by its label, in the component). */
 const PATH_SORT: Record<string, (l: SharePointLocation) => string | number | null> = {
   isoCode:      l => l.isoCode || null,
   docKind:      l => l.docKind || null,
@@ -98,6 +105,9 @@ const STATUS_VARIANTS: Record<SharePointStatus, BadgeVariant> = {
         <div>
           <h2 class="spa-title">{{ 'ADMIN.sharepoint.title' | translate }}</h2>
           <p class="spa-sub">{{ 'ADMIN.sharepoint.subtitle' | translate }}</p>
+          @if (multiPays()) {
+            <p class="spa-sub">{{ 'ADMIN.multiPays.subtitle' | translate:{ pays: paysNames() } }}</p>
+          }
         </div>
         <div class="spa-kind" data-guide="sharepoint-kind" style="display:flex;align-items:flex-end;gap:12px">
           <daf-button data-guide="sharepoint-activity"
@@ -150,6 +160,12 @@ const STATUS_VARIANTS: Record<SharePointStatus, BadgeVariant> = {
           <daf-data-table #pathsTable [columns]="pathColumns()" [rows]="pathRows()" [config]="pathTableConfig()"
                           (sortChange)="onPathsSortChange($event.key, $event.dir)"
                           (resetClick)="onPathsSortChange('', null)">
+            <ng-template dafCell="isoCode" let-row>
+              <span class="spa-pays">
+                @if (paysFlag(row['_source'].paysId); as flag) { <span [class]="flag"></span> }
+                {{ row['isoCode'] }}
+              </span>
+            </ng-template>
             <ng-template dafCell="pathTemplate" let-row>
               <code class="spa-path">{{ row['pathTemplate'] }}</code>
               @if (row['_source'].problems.length) {
@@ -182,13 +198,6 @@ const STATUS_VARIANTS: Record<SharePointStatus, BadgeVariant> = {
       @if (panel() === 'required') {
         <div class="spa-panel-head">
           <p class="spa-panel-hint">{{ 'ADMIN.sharepoint.required.hint' | translate }}</p>
-          <div class="spa-kind">
-            <daf-select
-              [options]="countryOptions()"
-              [config]="{ label: ('ADMIN.sharepoint.paths.country' | translate), fullWidth: false }"
-              [selected]="reqPaysId() != null ? [reqPaysId()!.toString()] : []"
-              (selectedChange)="onReqPaysChange($event)" />
-          </div>
         </div>
 
         <!-- Manual run of the nightly sync. Runs in the background (minutes of Graph calls,
@@ -272,10 +281,16 @@ const STATUS_VARIANTS: Record<SharePointStatus, BadgeVariant> = {
 
         <div class="table-scroll" data-guide="sharepoint-required-table">
           <daf-data-table [columns]="requiredColumns()" [rows]="requiredRows()" [config]="requiredTableConfig()">
+            <ng-template dafCell="paysId" let-row>
+              <span class="spa-pays">
+                @if (paysFlag(row['paysId']); as flag) { <span [class]="flag"></span> }
+                {{ paysLabel(row['paysId']) }}
+              </span>
+            </ng-template>
             <ng-template dafCell="required" let-row>
               <daf-toggle
                 [checked]="row['_source'].requiredForCompletion"
-                [options]="{ disabled: savingRequired() === row['_source'].code }"
+                [options]="{ disabled: savingRequired() === row['_source'].paysId + '|' + row['_source'].code }"
                 (checkedChange)="toggleRequired(row['_source'], $event)" />
             </ng-template>
             <ng-template dafCell="folder" let-row>
@@ -335,6 +350,12 @@ const STATUS_VARIANTS: Record<SharePointStatus, BadgeVariant> = {
           <daf-data-table #employeesTable [columns]="employeeColumns()" [rows]="employeeRows()" [config]="employeeTableConfig()"
                           (sortChange)="onEmployeesSortChange($event.key, $event.dir)"
                           (resetClick)="onEmployeesSortChange('', null)">
+            <ng-template dafCell="paysId" let-row>
+              <span class="spa-pays">
+                @if (paysFlag(row['paysId']); as flag) { <span [class]="flag"></span> }
+                {{ row['_paysName'] }}
+              </span>
+            </ng-template>
             <ng-template dafCell="status" let-row>
               @if (row['_source'].status) {
                 <daf-badge [label]="('ADMIN.sharepoint.status.' + row['_source'].status) | translate"
@@ -447,14 +468,24 @@ const STATUS_VARIANTS: Record<SharePointStatus, BadgeVariant> = {
            convention as the other admin catalog pages. ═══════════════════════════ -->
       <ng-template #pathFormTpl>
         <div class="spa-form">
-          <daf-form-field
-            [options]="{ label: ('ADMIN.sharepoint.paths.paysId' | translate), type: 'number',
-                         disabled: !!editingPath(), fullWidth: true }"
-            [value]="formPaysId()"
-            (valueChange)="onFormPaysChange($event)" />
+          <!-- Plusieurs pays affichés : on choisit le pays du chemin parmi eux (figé en modification). -->
+          @if (multiPays()) {
+            <daf-select
+              [options]="paysOptions()"
+              [selected]="formPaysId() != null ? [formPaysId()!.toString()] : []"
+              [config]="{ label: ('ADMIN.multiPays.paysLabel' | translate), hint: ('ADMIN.multiPays.paysHint' | translate),
+                          disabled: !!editingPath(), searchable: true, fullWidth: true }"
+              (selectedChange)="onFormPaysChange($event[0] ?? null)" />
+          } @else {
+            <daf-form-field
+              [options]="{ label: ('ADMIN.sharepoint.paths.paysId' | translate), type: 'number',
+                           disabled: !!editingPath(), fullWidth: true }"
+              [value]="formPaysId()"
+              (valueChange)="onFormPaysChange($event)" />
+          }
 
           <daf-select
-            [options]="kindOptions()"
+            [options]="formKindOptions()"
             [config]="{ label: ('ADMIN.sharepoint.kindLabel' | translate),
                         disabled: !!editingPath(), fullWidth: true }"
             [selected]="[formKind()]"
@@ -555,6 +586,7 @@ const STATUS_VARIANTS: Record<SharePointStatus, BadgeVariant> = {
                 background:var(--color-surface-container);padding:2px 7px;border-radius:6px;word-break:break-all }
     .spa-manual { font-size:var(--text-label-sm);color:var(--color-warning);margin-left:7px;text-transform:uppercase;letter-spacing:.04em }
     .spa-detail { font-size:var(--text-body-sm);color:var(--color-on-surface-variant) }
+    .spa-pays { display:inline-flex;align-items:center;gap:6px;font-size:var(--text-body-sm);color:var(--color-on-surface);white-space:nowrap }
 
     .spa-problems { display:flex;flex-wrap:wrap;gap:6px;margin-top:6px }
     .spa-problem  { font-size:var(--text-body-sm);color:var(--color-danger) }
@@ -618,8 +650,70 @@ export class SharePointAdminComponent implements OnInit {
   private readonly i18n = inject(TranslateService);
   private readonly modal = inject(ModalService);
 
-  /** The admin shell's current country, used as the default when adding a path. */
-  @Input() paysId: number | null = null;
+  /** L'entité que passe /rh/admin (repli quand aucun pays n'est connu). */
+  readonly paysId = input<number | null>(null);
+
+  /** Pays affichés : drapeaux cochés, sinon tous ceux du sélecteur (voir `injectAdminViewPays`). */
+  private readonly view = injectAdminViewPays(() => this.paysId());
+  /** Drapeaux cochés (`undefined` = « Tous les pays ») : filtre des listes lues sur tout le périmètre. */
+  private readonly headerPays = injectHeaderPays();
+  private readonly countryPicker = inject(CountryPickerService);
+  readonly multiPays   = this.view.multi;
+  readonly paysLabel   = this.view.label;
+  readonly paysFlag    = this.view.flag;
+  readonly paysOptions = this.view.options;
+  readonly paysNames   = computed(() => this.view.ids().map(id => this.view.label(id)).join(', '));
+
+  paysList(ids: number[]): string {
+    return ids.map(id => this.paysLabel(id)).join(', ');
+  }
+
+  /** Libellé d'un pays : celui du sélecteur, sinon le code ISO lu avec la ligne. */
+  private paysName(paysId: number | null | undefined, iso?: string | null): string {
+    if (paysId != null && this.countryPicker.countries().some(c => Number(c.id) === paysId)) {
+      return this.paysLabel(paysId);
+    }
+    return iso || (paysId != null ? '#' + paysId : '—');
+  }
+
+  /** Code ISO (majuscules) → pays, pour les employés que le back ne renvoie qu'avec leur ISO. */
+  private readonly paysByIso = computed(() => {
+    const byIso = new Map<string, number>();
+    for (const l of this.locations()) {
+      if (l.isoCode) byIso.set(l.isoCode.toUpperCase(), l.paysId);
+    }
+    for (const c of this.countryPicker.countries()) {
+      if (c.code) byIso.set(c.code.toUpperCase(), Number(c.id));
+    }
+    return byIso;
+  });
+
+  paysOfEmployee(e: EmployeeFolderRow): number | null {
+    return e.paysIso ? this.paysByIso().get(e.paysIso.toUpperCase()) ?? null : null;
+  }
+
+  /**
+   * Recharge ce qui se lit pays par pays (types de document, documents requis) à chaque VRAI
+   * changement de pays affichés. Chemins et employés sont lus une fois sur tout le périmètre
+   * et filtrés ici.
+   */
+  private loadedKey: string | null = null;
+  private readonly followPays = effect(() => {
+    const key = this.view.key();
+    untracked(() => {
+      if (key === this.loadedKey) return;
+      // Premier passage : les pages restaurées (`memory`) doivent survivre.
+      const first = this.loadedKey === null;
+      this.loadedKey = key;
+      if (!first) {
+        this.pathsCurrentPage.set(0);
+        this.employeesCurrentPage.set(0);
+        this.error.set(null);
+      }
+      this.loadKinds();
+      this.loadDocTypes();
+    });
+  });
 
   /** Panneau « Activité » : chemins et types de document modifiés. */
   readonly activityLogOpen = signal(false);
@@ -659,7 +753,10 @@ export class SharePointAdminComponent implements OnInit {
     { id: 'diagnose',  label: this.i18n.instant('ADMIN.sharepoint.panel.diagnose'),  icon: 'troubleshoot' },
   ]);
 
+  /** Types des pays affichés (fusionnés par code) : liste de l'en-tête et libellés. */
   readonly kinds    = signal<DocKindInfo[]>([]);
+  /** Types du pays choisi dans le formulaire de chemin. */
+  readonly formKinds = signal<DocKindInfo[]>([]);
   readonly docKind  = signal('PHOTO');
   readonly error    = signal<string | null>(null);
 
@@ -720,11 +817,10 @@ export class SharePointAdminComponent implements OnInit {
   readonly diagnosis     = signal<Diagnosis | null>(null);
   readonly diagnosing    = signal(false);
 
-  // Panel 1b — required documents (V121)
-  readonly reqPaysId        = signal<number | null>(null);
-  readonly docTypes         = signal<DocumentTypeRow[]>([]);
+  // Panel 1b — required documents (V121), every displayed country
+  readonly docTypes         = signal<RequiredTypeView[]>([]);
   readonly loadingDocTypes  = signal(false);
-  /** Code being saved — its toggle is disabled until the server answers. */
+  /** `paysId|code` being saved — its toggle is disabled until the server answers. */
   readonly savingRequired   = signal<string | null>(null);
 
   // SharePoint → dossier sync (manual run + last run summary)
@@ -771,13 +867,9 @@ export class SharePointAdminComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
 
   ngOnInit(): void {
-    this.loadKinds();
+    // Types de document et documents requis : chargés par `followPays`.
     this.loadLocations();
     this.loadEmployees();
-    if (this.paysId != null) {
-      this.reqPaysId.set(this.paysId);
-      this.loadDocTypes();
-    }
     this.loadSyncStatus();
     this.destroyRef.onDestroy(() => this.stopSyncPoll());
   }
@@ -823,31 +915,31 @@ export class SharePointAdminComponent implements OnInit {
 
   // ── Panel 1b: required documents ──────────────────────────────────────────
 
-  /** Countries that have SharePoint paths (the ones a sync can read), plus the admin's own. */
-  readonly countryOptions = computed<SelectOption[]>(() => {
-    const byId = new Map<number, string>();
-    for (const l of this.locations()) {
-      if (!byId.has(l.paysId)) byId.set(l.paysId, l.isoCode || ('#' + l.paysId));
-    }
-    if (this.paysId != null && !byId.has(this.paysId)) byId.set(this.paysId, '#' + this.paysId);
-    return [...byId].map(([value, label]) => ({ value: String(value), label }))
-      .sort((a, b) => a.label.localeCompare(b.label));
-  });
+  /** Jeton du dernier chargement des documents requis : une réponse d'une ancienne sélection est ignorée. */
+  private docTypesSeq = 0;
 
-  onReqPaysChange(selected: string[]): void {
-    const id = selected[0] ? +selected[0] : null;
-    if (id === this.reqPaysId()) return;
-    this.reqPaysId.set(id);
-    this.loadDocTypes();
-  }
-
+  /**
+   * Un appel par pays affiché, fusionnés et rangés par pays (ordre des drapeaux). Chaque type
+   * garde le pays de l'appel qui l'a lu. Un pays refusé ne bloque pas les autres.
+   */
   private loadDocTypes(): void {
-    const paysId = this.reqPaysId();
-    if (paysId == null) { this.docTypes.set([]); return; }
+    const ids = this.view.ids();
+    const seq = ++this.docTypesSeq;
+    const failed: number[] = [];
+    if (!ids.length) { this.docTypes.set([]); return; }
     this.loadingDocTypes.set(true);
-    this.svc.listDocumentTypes(paysId).subscribe({
-      next: rows => { this.docTypes.set(rows); this.loadingDocTypes.set(false); },
-      error: () => { this.loadingDocTypes.set(false); this.fail('ADMIN.sharepoint.errors.load'); },
+    loadPerPays(ids, p => this.svc.listDocumentTypes(p).pipe(
+      map(rows => (rows ?? []).map(r => ({ ...r, paysId: p }) as RequiredTypeView)),
+      tap({ error: () => failed.push(p) }),
+    )).subscribe(({ items, allFailed }) => {
+      if (seq !== this.docTypesSeq) return;
+      this.docTypes.set([...items].sort((a, b) => this.view.rank(a.paysId) - this.view.rank(b.paysId)));
+      this.loadingDocTypes.set(false);
+      if (allFailed) {
+        this.fail('ADMIN.sharepoint.errors.load');
+      } else if (failed.length) {
+        this.error.set(this.i18n.instant('ADMIN.multiPays.loadErrorPays', { pays: this.paysList(failed) }));
+      }
     });
   }
 
@@ -860,29 +952,35 @@ export class SharePointAdminComponent implements OnInit {
 
   readonly requiredColumns = computed<TableColumn[]>(() => [
     { key: 'required', label: this.i18n.instant('ADMIN.sharepoint.required.colRequired'), width: '110px', type: 'custom' },
+    ...(this.multiPays()
+      ? [{ key: 'paysId', label: this.i18n.instant('ADMIN.multiPays.colPays'), width: '150px', type: 'custom' } as TableColumn]
+      : []),
     { key: 'label',    label: this.i18n.instant('ADMIN.sharepoint.kindLabel'),            width: '220px' },
     { key: 'code',     label: this.i18n.instant('ADMIN.sharepoint.required.colCode'),     width: '170px' },
     { key: 'folder',   label: this.i18n.instant('ADMIN.sharepoint.required.colFolder'),   type: 'custom' },
   ]);
 
   readonly requiredRows = computed<TableRow[]>(() => {
-    const paysId = this.reqPaysId();
-    if (paysId == null) return [];
     const active = this.docTypes().filter(t => t.active);
-    // Two REQUIRED types on one folder: the sync cannot tell which a file is, and skips it.
+    // Two REQUIRED types on one folder (same country): the sync cannot tell which a file is, and skips it.
     const requiredFolders = new Map<string, number>();
     for (const t of active) {
-      const f = t.requiredForCompletion ? this.folderFor(paysId, t.code) : null;
-      if (f) requiredFolders.set(f.toLowerCase(), (requiredFolders.get(f.toLowerCase()) ?? 0) + 1);
+      const f = t.requiredForCompletion ? this.folderFor(t.paysId, t.code) : null;
+      if (f) {
+        const k = t.paysId + '|' + f.toLowerCase();
+        requiredFolders.set(k, (requiredFolders.get(k) ?? 0) + 1);
+      }
     }
     return active.map(t => {
-      const folder = this.folderFor(paysId, t.code);
+      const folder = this.folderFor(t.paysId, t.code);
       return {
         id: t.id,
+        paysId: t.paysId,
         label: t.labelFr,
         code: t.code,
         _folder: folder,
-        _shared: !!folder && t.requiredForCompletion && (requiredFolders.get(folder.toLowerCase()) ?? 0) > 1,
+        _shared: !!folder && t.requiredForCompletion
+          && (requiredFolders.get(t.paysId + '|' + folder.toLowerCase()) ?? 0) > 1,
         _source: t,
       };
     });
@@ -892,19 +990,21 @@ export class SharePointAdminComponent implements OnInit {
     showHeader:   false,
     hoverable:    false,
     loading:      this.loadingDocTypes(),
-    emptyMessage: this.i18n.instant(this.reqPaysId() == null
+    emptyMessage: this.i18n.instant(!this.view.ids().length
       ? 'ADMIN.sharepoint.required.pickCountry' : 'ADMIN.sharepoint.required.empty'),
-    rowId: (row: TableRow) => (row['_source'] as DocumentTypeRow).id,
+    rowId: (row: TableRow) => (row['_source'] as RequiredTypeView).id,
   }));
 
-  toggleRequired(t: DocumentTypeRow, required: boolean): void {
-    const paysId = this.reqPaysId();
-    if (paysId == null || required === t.requiredForCompletion) return;
-    this.savingRequired.set(t.code);
+  /** Toujours le pays DE LA LIGNE. */
+  toggleRequired(t: RequiredTypeView, required: boolean): void {
+    const paysId = t.paysId;
+    if (required === t.requiredForCompletion) return;
+    this.savingRequired.set(paysId + '|' + t.code);
     this.svc.setRequired(paysId, t.code, required).subscribe({
       next: () => {
         this.savingRequired.set(null);
-        this.docTypes.update(rows => rows.map(r => r.code === t.code ? { ...r, requiredForCompletion: required } : r));
+        this.docTypes.update(rows => rows.map(r => r.paysId === paysId && r.code === t.code
+          ? { ...r, requiredForCompletion: required } : r));
       },
       error: err => {
         this.savingRequired.set(null);
@@ -923,30 +1023,63 @@ export class SharePointAdminComponent implements OnInit {
   }
 
   /**
-   * Loads the configurable kinds for the current country.
-   *
-   * Re-run whenever the country changes: document types are per-country ({@code document_types},
-   * V87), so the list of things a path can be configured for is not constant. Without the
-   * country the endpoint returns only the three built-in kinds — which is what made document
-   * folders unconfigurable from this screen.
-   */
-  /**
    * The country changed in the path form.
    *
-   * Reloads the kinds, because document types belong to a country: keeping the previous
+   * Reloads the form's kinds, because document types belong to a country: keeping the previous
    * country's list would offer a type this one does not have, and the save would then be
    * rejected as an unknown kind with no clue why.
    */
   protected onFormPaysChange(value: string | number | null): void {
     this.formPaysId.set(value === null || value === '' ? null : +value);
-    this.loadKinds();
+    this.loadFormKinds();
   }
 
+  /** Jeton du dernier chargement des types (en-tête / formulaire). */
+  private kindsSeq = 0;
+  private formKindsSeq = 0;
+
+  /**
+   * Loads the configurable kinds of the displayed countries (header dropdown, labels).
+   *
+   * Document types are per-country ({@code document_types}, V87): one call per displayed
+   * country, merged by code (the first country in flag order gives the label). Without any
+   * country the endpoint returns only the three built-in kinds.
+   */
   private loadKinds(): void {
-    this.svc.kinds(this.formPaysId() ?? this.paysId ?? undefined).subscribe({
-      next: k => {
+    const ids = this.view.ids();
+    const seq = ++this.kindsSeq;
+    const source = ids.length
+      ? loadPerPays(ids, p => this.svc.kinds(p)).pipe(map(r => ({ items: r.items, allFailed: r.allFailed })))
+      : this.svc.kinds().pipe(map(items => ({ items, allFailed: false })));
+    source.subscribe({
+      next: ({ items, allFailed }) => {
+        if (seq !== this.kindsSeq) return;
+        if (allFailed) { this.fail('ADMIN.sharepoint.errors.load'); return; }
+        const seen = new Set<string>();
+        const k = items.filter(x => !seen.has(x.code) && !!seen.add(x.code));
         this.kinds.set(k);
-        if (k.length && !k.some(x => x.code === this.docKind())) this.docKind.set(k[0].code);
+        if (k.length && !k.some(x => x.code === this.docKind())) {
+          // Le type affiché n'existe dans aucun des pays : on prend le premier et on relit les employés.
+          this.docKind.set(k[0].code);
+          this.diagnosis.set(null);
+          this.loadEmployees();
+        }
+      },
+      error: () => this.fail('ADMIN.sharepoint.errors.load'),
+    });
+  }
+
+  /** Types proposés dans le formulaire de chemin : ceux du pays du formulaire seulement. */
+  private loadFormKinds(): void {
+    const paysId = this.formPaysId();
+    const seq = ++this.formKindsSeq;
+    this.svc.kinds(paysId ?? undefined).subscribe({
+      next: k => {
+        if (seq !== this.formKindsSeq) return;
+        this.formKinds.set(k);
+        if (!this.editingPath() && k.length && !k.some(x => x.code === this.formKind())) {
+          this.formKind.set(k[0].code);
+        }
       },
       error: () => this.fail('ADMIN.sharepoint.errors.load'),
     });
@@ -971,7 +1104,7 @@ export class SharePointAdminComponent implements OnInit {
    */
   kindLabel(code: string | null | undefined): string {
     if (!code) return '—';
-    const known = this.kinds().find(k => k.code === code);
+    const known = this.kinds().find(k => k.code === code) ?? this.formKinds().find(k => k.code === code);
     if (known && !known.builtIn) return known.label;
 
     const key = 'ADMIN.sharepoint.kind.' + code;
@@ -985,8 +1118,11 @@ export class SharePointAdminComponent implements OnInit {
   readonly kindOptions = computed<SelectOption[]>(() =>
     this.kinds().map(k => ({ value: k.code, label: this.kindLabel(k.code) })));
 
+  readonly formKindOptions = computed<SelectOption[]>(() =>
+    this.formKinds().map(k => ({ value: k.code, label: this.kindLabel(k.code) })));
+
   readonly selectedKindYearScoped = computed(() =>
-    this.kinds().find(k => k.code === this.formKind())?.yearScoped ?? false);
+    this.formKinds().find(k => k.code === this.formKind())?.yearScoped ?? false);
 
   variantFor(status: SharePointStatus): BadgeVariant {
     return STATUS_VARIANTS[status] ?? 'neutral';
@@ -1020,7 +1156,7 @@ export class SharePointAdminComponent implements OnInit {
   }
 
   readonly pathColumns = computed<TableColumn[]>(() => [
-    { key: 'isoCode',      label: this.i18n.instant('ADMIN.sharepoint.paths.country'), width: '90px', sortable: true },
+    { key: 'isoCode',      label: this.i18n.instant('ADMIN.sharepoint.paths.country'), width: '150px', sortable: true, type: 'custom' },
     { key: 'docKind',      label: this.i18n.instant('ADMIN.sharepoint.kindLabel'),     width: '190px', sortable: true },
     { key: 'pathTemplate', label: this.i18n.instant('ADMIN.sharepoint.paths.template'), sortable: true },
   ]);
@@ -1076,14 +1212,33 @@ export class SharePointAdminComponent implements OnInit {
     this.pathsCurrentPage.set(0);
   }
 
-  /** Searches what the cells show: country, document type label, template, problems. */
+  /**
+   * Chemins des pays affichés : le back renvoie tout le périmètre ; avec des drapeaux cochés on
+   * ne garde que ces pays, rangés dans l'ordre des drapeaux (ordre du back gardé dans chaque pays).
+   */
+  readonly visibleLocations = computed(() => {
+    const pays = this.headerPays();
+    return this.locations()
+      .filter(l => inHeaderPays(pays, l.paysId))
+      .map((l, i) => ({ l, i }))
+      .sort((a, b) => (this.view.rank(a.l.paysId) - this.view.rank(b.l.paysId)) || (a.i - b.i))
+      .map(x => x.l);
+  });
+
+  /** Searches what the cells show: country (ISO and label), document type label, template, problems. */
   readonly filteredLocations = computed(() => {
     this.i18n.currentLang();
-    return searchRows(this.locations(), this.pathsSearch(), l => [
-      l.isoCode, this.kindLabel(l.docKind), l.pathTemplate,
+    return searchRows(this.visibleLocations(), this.pathsSearch(), l => [
+      l.isoCode, this.paysName(l.paysId, l.isoCode), this.kindLabel(l.docKind), l.pathTemplate,
       ...l.problems.map(p => this.i18n.instant(p)),
     ]);
   });
+
+  /** Tri : PATH_SORT, le pays par son libellé. */
+  private readonly pathSortAccessors: typeof PATH_SORT = {
+    ...PATH_SORT,
+    isoCode: l => this.paysName(l.paysId, l.isoCode) || null,
+  };
 
   readonly pathsTotalPages = computed(() =>
     Math.max(1, Math.ceil(this.filteredLocations().length / PAGE_SIZE)));
@@ -1094,12 +1249,12 @@ export class SharePointAdminComponent implements OnInit {
 
   private readonly pagedLocations = computed(() => {
     const start = this.pathsCurrentPage() * PAGE_SIZE;
-    return sortByColumn(this.filteredLocations(), this.pathsSort(), PATH_SORT).slice(start, start + PAGE_SIZE);
+    return sortByColumn(this.filteredLocations(), this.pathsSort(), this.pathSortAccessors).slice(start, start + PAGE_SIZE);
   });
 
   readonly pathRows = computed<TableRow[]>(() =>
     this.pagedLocations().map(l => ({
-      isoCode: l.isoCode ?? '—',
+      isoCode: this.paysName(l.paysId, l.isoCode),
       docKind: this.kindLabel(l.docKind),
       pathTemplate: l.pathTemplate,
       _source: l,
@@ -1114,9 +1269,13 @@ export class SharePointAdminComponent implements OnInit {
   openPathForm(existing: SharePointLocation | null): void {
     this.editingPath.set(existing);
     this.formProblems.set([]);
-    this.formPaysId.set(existing?.paysId ?? this.paysId ?? null);
+    // Modification : le pays DE LA LIGNE ; création : le pays principal des pays affichés.
+    this.formPaysId.set(existing?.paysId ?? this.view.main() ?? null);
     this.formKind.set(existing?.docKind ?? this.docKind());
     this.formTemplate.set(existing?.pathTemplate ?? '');
+    // Types intégrés en attendant ceux du pays du formulaire.
+    this.formKinds.set(this.kinds().filter(k => k.builtIn));
+    this.loadFormKinds();
     this.pathModalRef = this.modal.open({
       minWidth:    '360px',
       minHeight:   '260px',
@@ -1192,6 +1351,9 @@ export class SharePointAdminComponent implements OnInit {
 
   readonly employeeColumns = computed<TableColumn[]>(() => [
     { key: 'fullName',      label: this.i18n.instant('ADMIN.sharepoint.employees.name'), sortable: true },
+    ...(this.multiPays()
+      ? [{ key: 'paysId', label: this.i18n.instant('ADMIN.multiPays.colPays'), width: '150px', sortable: true, type: 'custom' } as TableColumn]
+      : []),
     { key: 'status',        label: this.i18n.instant('ADMIN.sharepoint.employees.status'), width: '150px', sortable: true },
     { key: 'folderSegment', label: this.i18n.instant('ADMIN.sharepoint.employees.folder'), sortable: true },
   ]);
@@ -1273,14 +1435,36 @@ export class SharePointAdminComponent implements OnInit {
     this.employeesCurrentPage.set(0);
   }
 
-  /** Searches what the cells show: name, status badge, folder (or the last error). */
+  /**
+   * Employés des pays affichés : le back renvoie tout le périmètre (avec le seul code ISO du
+   * pays) ; avec des drapeaux cochés on ne garde que ces pays, rangés dans l'ordre des drapeaux.
+   */
+  readonly visibleEmployees = computed(() => {
+    const pays = this.headerPays();
+    return this.employees()
+      .map((e, i) => ({ e, i, p: this.paysOfEmployee(e) }))
+      .filter(x => inHeaderPays(pays, x.p))
+      .sort((a, b) => (this.view.rank(a.p) - this.view.rank(b.p)) || (a.i - b.i))
+      .map(x => x.e);
+  });
+
+  /** Tri : EMPLOYEE_FOLDER_SORT, le pays par son libellé. */
+  private readonly employeeSortAccessors: typeof EMPLOYEE_FOLDER_SORT = {
+    ...EMPLOYEE_FOLDER_SORT,
+    paysId: e => this.paysName(this.paysOfEmployee(e), e.paysIso) || null,
+  };
+
+  /** Searches what the cells show: name, country, status badge, folder (or the last error). */
   readonly filteredEmployees = computed(() => {
     this.i18n.currentLang();
     const t = (k: string) => this.i18n.instant(k);
     const status = this.employeesStatusFilter();
-    const list = status ? this.employees().filter(e => (e.status ?? 'NEVER') === status) : this.employees();
+    const multi = this.multiPays();
+    const all = this.visibleEmployees();
+    const list = status ? all.filter(e => (e.status ?? 'NEVER') === status) : all;
     return searchRows(list, this.employeesSearch(), e => [
       e.fullName,
+      multi ? this.paysName(this.paysOfEmployee(e), e.paysIso) : null,
       t('ADMIN.sharepoint.status.' + (e.status ?? 'NEVER')),
       e.folderSegment ?? e.lastError,
       e.folderSegment && e.source === 'MANUAL' ? t('ADMIN.sharepoint.employees.manual') : null,
@@ -1296,21 +1480,23 @@ export class SharePointAdminComponent implements OnInit {
 
   private readonly pagedEmployees = computed(() => {
     const start = this.employeesCurrentPage() * PAGE_SIZE;
-    return sortByColumn(this.filteredEmployees(), this.employeesSort(), EMPLOYEE_FOLDER_SORT).slice(start, start + PAGE_SIZE);
+    return sortByColumn(this.filteredEmployees(), this.employeesSort(), this.employeeSortAccessors).slice(start, start + PAGE_SIZE);
   });
 
   readonly employeeRows = computed<TableRow[]>(() =>
     this.pagedEmployees().map(e => ({
       fullName: e.fullName,
+      paysId: this.paysOfEmployee(e),
+      _paysName: this.paysName(this.paysOfEmployee(e), e.paysIso),
       status: e.status ?? '',
       folderSegment: e.folderSegment ?? '',
       _source: e,
     })));
 
-  /** Counts per status, worst first — the failures are what the operator is here for. */
+  /** Counts per status (displayed countries), worst first — the failures are what the operator is here for. */
   readonly tally = computed(() => {
     const counts = new Map<string, number>();
-    for (const e of this.employees()) {
+    for (const e of this.visibleEmployees()) {
       const key = e.status ?? 'NEVER';
       counts.set(key, (counts.get(key) ?? 0) + 1);
     }

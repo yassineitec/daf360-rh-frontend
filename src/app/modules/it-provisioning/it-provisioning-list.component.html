@@ -1,11 +1,12 @@
 <!-- /rh/it-provisioning — canonical page shape (UI-PLAYBOOK §1). `daf-page` owns
      the 32px rhythm, so there is no `space-y-8` wrapper and no gap between
      sections. `kpis="4"` matches the four tiles. -->
-<daf-page [loading]="firstLoad()" [kpis]="4">
+<daf-page [loading]="firstLoad()" [kpis]="4" [breadcrumbs]="true">
 
   <daf-page-header
     [title]="'IT_PROVISIONING.LIST.TITLE' | translate"
-    [subtitle]="'IT_PROVISIONING.LIST.SUBTITLE' | translate:{ count: stats().pending }" />
+    [subtitle]="'IT_PROVISIONING.LIST.SUBTITLE' | translate:{ count: stats().pending }"
+    [breadcrumbs]="breadcrumbs()" />
 
   <!-- The page's KPIs, ABOVE the tab strip: the same row on both tabs. -->
   <rh-it-provisioning-kpis [items]="items()" />

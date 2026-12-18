@@ -1,13 +1,13 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnInit, computed, inject } from '@angular/core';
 import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { filter, map, startWith } from 'rxjs';
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
   ButtonComponent, DafHasPermissionDirective, PageComponent, PageHeaderComponent,
 } from '@khalilrebhiitec/daf360';
 
-import { CandidatesTabsComponent, CandidatesTab } from './components/candidates-tabs.component';
+import { CandidatesTabsComponent, CandidatesTab, candidatesBreadcrumbs } from './components/candidates-tabs.component';
 import { CandidatesKpisComponent } from './components/candidates-kpis.component';
 import { CandidatesPageState } from './candidates-page.state';
 
@@ -33,11 +33,12 @@ import { CandidatesPageState } from './candidates-page.state';
     CandidatesTabsComponent, CandidatesKpisComponent, RouterOutlet, TranslatePipe,
   ],
   template: `
-    <daf-page [loading]="!state.loaded()" [kpis]="3">
+    <daf-page [loading]="!state.loaded()" [kpis]="3" [breadcrumbs]="true">
 
       <daf-page-header
         [title]="'PIPELINE.TITLE' | translate"
-        [subtitle]="'PIPELINE.SUBTITLE' | translate">
+        [subtitle]="'PIPELINE.SUBTITLE' | translate"
+        [breadcrumbs]="breadcrumbs()">
         <ng-container pageActions>
           <daf-button *dafHasPermission="'CREATE_CANDIDATE'"
             [options]="{ variant: 'teal', label: ('PIPELINE.NEW_CANDIDATE' | translate), iconStart: 'add' }"
@@ -56,6 +57,7 @@ import { CandidatesPageState } from './candidates-page.state';
 })
 export class CandidatesPageComponent implements OnInit {
   private readonly router = inject(Router);
+  private readonly translate = inject(TranslateService);
   protected readonly state = inject(CandidatesPageState);
 
   /** The tab of the current URL — the strip follows the route, back/forward included. */
@@ -67,6 +69,12 @@ export class CandidatesPageComponent implements OnInit {
     ),
     { initialValue: CandidatesPageComponent.tabOf(this.router.url) },
   );
+
+  /** Candidats › onglet actif (« Candidats » = lien vers le Kanban). */
+  protected readonly breadcrumbs = computed(() => {
+    this.translate.currentLang();
+    return candidatesBreadcrumbs(this.translate, this.activeTab());
+  });
 
   ngOnInit(): void {
     this.state.reload();

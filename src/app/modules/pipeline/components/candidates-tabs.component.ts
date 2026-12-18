@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
-import { TabItem, TabsComponent } from '@khalilrebhiitec/daf360';
+import { BreadcrumbItem, TabItem, TabsComponent } from '@khalilrebhiitec/daf360';
 
 export type CandidatesTab = 'board' | 'history' | 'archived';
 
@@ -11,6 +11,21 @@ const TAB_URL: Record<CandidatesTab, string[]> = {
   history: ['/rh/candidates', 'historique'],
   archived: ['/rh/candidates', 'archives'],
 };
+
+/** Each tab's label key — shared by the strip and the page breadcrumb. */
+const TAB_LABEL: Record<CandidatesTab, string> = {
+  board:    'CANDIDATES.TABS.BOARD',
+  history:  'CANDIDATES.TABS.HISTORY',
+  archived: 'CANDIDATES.TABS.ARCHIVED',
+};
+
+/** Candidats › onglet actif. « Candidats » links to the first tab (route-backed tabs). */
+export function candidatesBreadcrumbs(translate: TranslateService, active: CandidatesTab): BreadcrumbItem[] {
+  return [
+    { label: translate.instant('PIPELINE.TITLE'), link: TAB_URL.board },
+    { label: translate.instant(TAB_LABEL[active]) },
+  ];
+}
 
 /**
  * The tabs of « Candidats » — the recruitment board, « Historique » (every action on
@@ -47,9 +62,9 @@ export class CandidatesTabsComponent {
   protected readonly tabs = computed<TabItem[]>(() => {
     this.translate.currentLang();
     return [
-      { id: 'board',   label: this.translate.instant('CANDIDATES.TABS.BOARD'),   icon: 'view_kanban' },
-      { id: 'history', label: this.translate.instant('CANDIDATES.TABS.HISTORY'), icon: 'history' },
-      { id: 'archived', label: this.translate.instant('CANDIDATES.TABS.ARCHIVED'), icon: 'inventory_2' },
+      { id: 'board',    label: this.translate.instant(TAB_LABEL.board),    icon: 'view_kanban' },
+      { id: 'history',  label: this.translate.instant(TAB_LABEL.history),  icon: 'history' },
+      { id: 'archived', label: this.translate.instant(TAB_LABEL.archived), icon: 'inventory_2' },
     ];
   });
 

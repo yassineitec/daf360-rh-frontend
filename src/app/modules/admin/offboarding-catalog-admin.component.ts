@@ -1,10 +1,12 @@
 import {
-  Component, TemplateRef, computed, inject, input, OnChanges, signal, viewChild,
+  Component, TemplateRef, computed, effect, inject, input, signal, untracked, viewChild,
 } from '@angular/core';
-import { catchError, forkJoin, Observable, of } from 'rxjs';
+import { catchError, forkJoin, map, Observable, of, tap } from 'rxjs';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import { AdminService } from './admin.service';
+import { injectAdminViewPays, loadPerPays } from './admin-view-pays';
+import type { HistoryEntry } from '../../shared/history/history-table.component';
 import { BodyPortalDirective } from '../../shared/body-portal.directive';
 import { ActivityFeedComponent } from '../../shared/history/activity-feed.component';
 import { DrawerComponent, type DrawerConfig } from '@khalilrebhiitec/daf360';
@@ -71,11 +73,15 @@ const GUIDE_STEPS: GuideStep[] = [
     <div class="cat-header">
       <h3 class="section-title">{{ 'ADMIN.docs.offboarding.title' | translate }}</h3>
       <p class="section-sub">{{ 'ADMIN.docs.offboarding.subtitle' | translate }}</p>
+      @if (multiPays()) {
+        <p class="section-sub">{{ 'ADMIN.multiPays.subtitle' | translate:{ pays: paysNames() } }}</p>
+      }
     </div>
 
     <!-- Validator role for this country (V66) — kept in this tab rather than in one of its
          own: it is offboarding configuration for the same pays the catalog below is scoped to,
-         and a whole tab for a single select would be harder to find, not easier. -->
+         and a whole tab for a single select would be harder to find, not easier.
+         Plusieurs pays affichés : un réglage par pays, chacun avec son bouton. -->
     <div class="validator-card" data-guide="offboarding-catalog-validator">
       <div class="validator-head">
         <span class="material-symbols-outlined">verified_user</span>
@@ -84,27 +90,39 @@ const GUIDE_STEPS: GuideStep[] = [
           <p class="validator-sub">{{ 'ADMIN.docs.offboarding.validatorSubtitle' | translate }}</p>
         </div>
       </div>
-      <div class="validator-row">
-        <div class="validator-select">
-          <daf-select
-            [selected]="validatorSelected()"
-            [options]="validatorOptions()"
-            [config]="{ disabled: savingValidator() }"
-            (selectedChange)="onValidatorChange($event)" />
+      @for (p of paysIds(); track p) {
+        <div class="validator-block">
+          <div class="validator-row">
+            @if (multiPays()) {
+              <span class="validator-pays">
+                @if (paysFlag(p); as flag) { <span [class]="flag"></span> }
+                {{ paysLabel(p) }}
+              </span>
+            }
+            <div class="validator-select">
+              <daf-select
+                [selected]="validatorSelected(p)"
+                [options]="validatorOptions()"
+                [config]="{ disabled: savingValidator() === p }"
+                (selectedChange)="onValidatorChange(p, $event)" />
+            </div>
+            <daf-button
+              [label]="'ADMIN.docs.offboarding.validatorSave' | translate"
+              variant="teal"
+              [options]="{ size: 'sm', loading: savingValidator() === p }"
+              (onClick)="saveValidator(p)" />
+          </div>
+          @if (validatorOf(p) === null) {
+            <p class="validator-hint">{{ 'ADMIN.docs.offboarding.validatorFallback' | translate }}</p>
+          }
+          @if (validatorErrors()[p]; as err) {
+            <div class="error-banner">{{ err }}</div>
+          }
         </div>
-        <daf-button
-          [label]="'ADMIN.docs.offboarding.validatorSave' | translate"
-          variant="teal"
-          [options]="{ size: 'sm', loading: savingValidator() }"
-          (onClick)="saveValidator()" />
-      </div>
-      @if (validatorRoleId === null) {
-        <p class="validator-hint">{{ 'ADMIN.docs.offboarding.validatorFallback' | translate }}</p>
-      }
-      @if (validatorError()) {
-        <div class="error-banner">{{ validatorError() }}</div>
       }
     </div>
+
+    @if (loadError()) { <div class="error-banner load-error">{{ loadError() }}</div> }
 
     <!-- Contract-type tabs, same convention as "Listes configurables": one window per
          type, shown one after another, instead of a dropdown filter + grouped view. -->
@@ -157,6 +175,13 @@ const GUIDE_STEPS: GuideStep[] = [
       <!-- Real daf-data-table, same convention as the other admin catalog pages. -->
       <div class="table-scroll" data-guide="offboarding-catalog-table">
       <daf-data-table #catTable [columns]="columns()" [rows]="tableRows()" [config]="tableConfig()">
+        <ng-template dafCell="paysId" let-row>
+          <span class="cat-pays">
+            @if (paysFlag(row['paysId']); as flag) { <span [class]="flag"></span> }
+            {{ paysLabel(row['paysId']) }}
+          </span>
+        </ng-template>
+
         <ng-template dafCell="taskCode" let-row>
           <code class="code-chip">{{ row['_source'].taskCode }}</code>
         </ng-template>
@@ -187,9 +212,20 @@ const GUIDE_STEPS: GuideStep[] = [
          same convention as the other admin catalog pages, instead of a hand-rolled overlay. -->
     <ng-template #bodyTpl>
       <div class="form-grid">
+        <!-- Plusieurs pays affichés : on choisit le pays de la nouvelle tâche. -->
+        @if (multiPays() && !editingId()) {
+          <div class="field-full">
+            <daf-select
+              [options]="paysOptions()"
+              [selected]="formPaysId() != null ? [formPaysId() + ''] : []"
+              [config]="{ label: ('ADMIN.multiPays.paysLabel' | translate), hint: ('ADMIN.multiPays.paysHint' | translate), searchable: true, fullWidth: true }"
+              (selectedChange)="onFormPaysChange($event[0])" />
+          </div>
+        }
+
         <daf-select
           [selected]="formContractTypeSelected()"
-          [options]="contractTypeOptions()"
+          [options]="formContractTypeOptions()"
           [config]="{ label: ('ADMIN.docs.offboarding.contractTypeLabel' | translate), placeholder: ('ADMIN.docs.offboarding.selectPlaceholder' | translate), disabled: !!editingId(), fullWidth: true }"
           (selectedChange)="onFormContractTypeChange($event)" />
 
@@ -259,6 +295,11 @@ const GUIDE_STEPS: GuideStep[] = [
     .validator-row   { display:flex;align-items:center;gap:10px;flex-wrap:wrap }
     .validator-select { min-width:240px;flex:0 1 320px }
     .validator-hint  { font-size:11px;font-style:italic;color:var(--color-text-muted);margin:0 }
+    .validator-block { display:flex;flex-direction:column;gap:6px }
+    .validator-pays  { display:inline-flex;align-items:center;gap:6px;min-width:140px;font-size:13px;font-weight:600;color:var(--color-text) }
+    .validator-block .error-banner { margin-top:0 }
+    .load-error      { margin:0 0 12px }
+    .cat-pays        { display:inline-flex;align-items:center;gap:6px;font-size:13px;white-space:nowrap }
     .skeleton-wrap { display:flex;flex-direction:column;gap:8px }
     .skeleton-row  { height:44px;background:var(--color-bg-secondary,#F5F7F9);border-radius:6px;animation:pulse 1.4s ease-in-out infinite }
     @keyframes pulse { 0%,100%{opacity:1}50%{opacity:.5} }
@@ -283,7 +324,7 @@ const GUIDE_STEPS: GuideStep[] = [
     @media(max-width:500px) { .form-grid { grid-template-columns:1fr } }
   `],
 })
-export class OffboardingCatalogAdminComponent implements OnChanges {
+export class OffboardingCatalogAdminComponent {
   private svc = inject(AdminService);
   private lists = inject(ConfigurableListService);
   private translate = inject(TranslateService);
@@ -291,7 +332,33 @@ export class OffboardingCatalogAdminComponent implements OnChanges {
   private modalRef?: ModalRef;
   bodyTpl = viewChild.required<TemplateRef<unknown>>('bodyTpl');
 
-  paysId = input.required<number>();
+  /** L'entité que passe /rh/admin (repli quand aucun pays n'est connu) — le catalogue est par pays. */
+  readonly paysId = input<number | null>(null);
+
+  /** Pays affichés : drapeaux cochés, sinon tous ceux du sélecteur (voir `injectAdminViewPays`). */
+  private readonly view = injectAdminViewPays(() => this.paysId());
+  /** Plusieurs pays affichés → colonne Pays, un valideur par pays, choix du pays à la création. */
+  readonly multiPays   = this.view.multi;
+  readonly paysIds     = this.view.ids;
+  readonly paysLabel   = this.view.label;
+  readonly paysFlag    = this.view.flag;
+  readonly paysOptions = this.view.options;
+  readonly paysNames   = computed(() => this.view.ids().map(id => this.view.label(id)).join(', '));
+
+  /** Recharge à chaque VRAI changement de pays affichés (drapeaux ou entité). */
+  private loadedKey: string | null = null;
+  private readonly followPays = effect(() => {
+    const key = this.view.key();
+    untracked(() => {
+      if (key === this.loadedKey) return;
+      this.loadedKey = key;
+      this.loadContractTypes();
+      this.loadValidators();
+    });
+  });
+
+  /** Pays dont le chargement des tâches a échoué (les autres restent affichés). */
+  readonly loadError = signal<string | null>(null);
 
   /** Panneau « Activité » du catalogue affiché (pays, type de contrat de l'onglet). */
   readonly activityLogOpen = signal(false);
@@ -311,11 +378,26 @@ export class OffboardingCatalogAdminComponent implements OnChanges {
   });
   readonly activityBadges = { AJOUT: 'success', MODIFICATION: 'info', STATUT: 'warning', SUPPRESSION: 'danger' } as const;
   readonly activityOrder  = ['AJOUT', 'MODIFICATION', 'STATUT', 'SUPPRESSION'];
-  readonly loadActivity = () => this.svc.catalogActivity(this.paysId(), this.filterContractType || undefined);
+  /**
+   * Fil de chaque pays affiché, fusionné du plus récent au plus ancien. En multi-pays, la
+   * référence de chaque ligne est préfixée du pays. Un pays en échec ne donne rien.
+   */
+  readonly loadActivity = (): Observable<HistoryEntry[]> => {
+    const ct = this.filterContractType || undefined;
+    const multi = this.multiPays();
+    return loadPerPays(this.view.ids(), p => this.svc.catalogActivity(p, ct).pipe(
+      map(list => multi
+        ? (list ?? []).map(e => ({ ...e, reference: e.reference ? `${this.paysLabel(p)} · ${e.reference}` : this.paysLabel(p) }))
+        : (list ?? [])),
+    )).pipe(map(({ items }) => [...items].sort((a, b) => (b.performedAt ?? '').localeCompare(a.performedAt ?? ''))));
+  };
 
   readonly guideSteps = GUIDE_STEPS;
 
+  /** Onglets : réunion des types de contrat des pays affichés (ordre des pays, puis de la liste). */
   readonly contractTypes = signal<CatalogContractType[]>([]);
+  /** Codes de type de contrat de chaque pays (liste du pays + codes déjà dans son catalogue). */
+  private readonly contractCodesByPays = signal<Map<number, string[]>>(new Map());
 
   // Empty until the first ngOnChanges resolves contractTypes() for this pays — see
   // loadContractTypes(), which picks the first available code once the fetch lands.
@@ -323,20 +405,27 @@ export class OffboardingCatalogAdminComponent implements OnChanges {
   loading  = signal(false);
   rows     = signal<OffboardingCatalogTask[]>([]);
 
-  // ── Validator role for this pays (V66) ─────────────────────────────────────
+  // ── Validator role per pays (V66) ──────────────────────────────────────────
   roles           = signal<RoleOption[]>([]);
-  /** null = no row configured, i.e. the pays falls back to the RH permission. */
-  validatorRoleId: number | null = null;
-  savingValidator = signal(false);
-  validatorError  = signal<string | null>(null);
+  /** Choix en cours par pays ; null = no row configured, i.e. the pays falls back to the RH permission. */
+  readonly validators      = signal<Record<number, number | null>>({});
+  /** Pays dont le valideur est en cours d'enregistrement. */
+  readonly savingValidator = signal<number | null>(null);
+  readonly validatorErrors = signal<Record<number, string>>({});
 
   editingId = signal<number | null>(null);
   saving    = signal(false);
   formError = signal<string | null>(null);
+  /** Pays de la tâche du formulaire : choisi à la création (multi-pays), celui de la ligne en modification. */
+  readonly formPaysId = signal<number | null>(null);
 
-  readonly contractTypeOptions = computed<SelectOption[]>(() => {
+  /** Types de contrat proposés dans le formulaire : ceux du pays de la tâche. */
+  readonly formContractTypeOptions = computed<SelectOption[]>(() => {
     this.translate.currentLang();
-    return this.contractTypes().map(ct => ({ value: ct.code, label: this.contractTypeLabel(ct.code) }));
+    const pays = this.formPaysId();
+    const codes = (pays != null ? this.contractCodesByPays().get(pays) : undefined)
+      ?? this.contractTypes().map(ct => ct.code);
+    return codes.map(code => ({ value: code, label: this.contractTypeLabel(code) }));
   });
 
   readonly validatorOptions = computed<SelectOption[]>(() => {
@@ -356,6 +445,10 @@ export class OffboardingCatalogAdminComponent implements OnChanges {
     this.translate.currentLang();
     const task = (row: TableRow) => row['_source'] as OffboardingCatalogTask;
     return [
+      ...(this.multiPays()
+        ? [{ key: 'paysId', label: this.translate.instant('ADMIN.multiPays.colPays'), width: '150px', sortable: true,
+             sortAccessor: (row: TableRow) => this.paysLabel(task(row).paysId) || null } as TableColumn]
+        : []),
       { key: 'orderIndex',     label: '#', width: '50px', sortable: true,
         sortAccessor: (row) => task(row).orderIndex ?? null },
       { key: 'taskLabel',      label: this.translate.instant('ADMIN.docs.offboarding.colLabel'), sortable: true },
@@ -423,14 +516,17 @@ export class OffboardingCatalogAdminComponent implements OnChanges {
     const tr = (k: string) => this.translate.instant(k);
     const role   = this.roleFilter();
     const active = this.activeFilter();
+    const multi  = this.multiPays();
     const filtered = this.rows().filter(t => (!role || t.ownerRole === role) && matchesBool(t.isActive, active));
     const visible = searchRows(filtered, this.searchQuery(), task => [
+      multi ? this.paysLabel(task.paysId) : null,
       task.orderIndex, task.taskLabel, task.taskCode, task.ownerRole, task.slaWorkingDays,
       task.isMandatory ? tr('ADMIN.docs.offboarding.mandatory') : null,
       task.isBlocking ? tr('ADMIN.docs.offboarding.blocking') : null,
       tr(task.isActive ? 'ADMIN.docs.offboarding.active' : 'ADMIN.docs.offboarding.inactive'),
     ]);
     return visible.map(t => ({
+      paysId:         t.paysId,
       orderIndex:     t.orderIndex,
       taskLabel:      t.taskLabel,
       taskCode:       t.taskCode,
@@ -484,8 +580,14 @@ export class OffboardingCatalogAdminComponent implements OnChanges {
     this.load();
   }
 
-  validatorSelected(): string[] { return [this.validatorRoleId !== null ? String(this.validatorRoleId) : '']; }
-  onValidatorChange(v: string[]): void { this.validatorRoleId = v[0] ? Number(v[0]) : null; }
+  validatorOf(paysId: number): number | null { return this.validators()[paysId] ?? null; }
+  validatorSelected(paysId: number): string[] {
+    const id = this.validatorOf(paysId);
+    return [id !== null ? String(id) : ''];
+  }
+  onValidatorChange(paysId: number, v: string[]): void {
+    this.validators.update(m => ({ ...m, [paysId]: v[0] ? Number(v[0]) : null }));
+  }
 
   formContractTypeSelected(): string[] { return [this.form.contractType]; }
   onFormContractTypeChange(v: string[]): void { this.form.contractType = v[0] ?? ''; }
@@ -502,10 +604,10 @@ export class OffboardingCatalogAdminComponent implements OnChanges {
     orderIndex:     0,
   };
 
-  ngOnChanges() {
-    this.loadContractTypes();
-    this.loadValidator();
-  }
+  /** Jetons des derniers chargements : une réponse d'une ancienne sélection de pays est ignorée. */
+  private typesSeq = 0;
+  private loadSeq = 0;
+  private validatorSeq = 0;
 
   /**
    * Les types de contrat viennent de la liste configurable CONTRACT_TYPE du pays
@@ -522,20 +624,39 @@ export class OffboardingCatalogAdminComponent implements OnChanges {
    *
    * Rechargé à chaque changement de pays ; load() n'est lancé qu'une fois la liste connue,
    * parce qu'il dépend d'un filterContractType valide pour CE pays.
+   *
+   * Plusieurs pays affichés : la même chose pour chacun, et les onglets sont la réunion de
+   * leurs codes (ordre des pays, puis de la liste) ; le libellé vient du premier pays qui l'a.
    */
   private loadContractTypes(): void {
-    const paysId = this.paysId();
-    forkJoin({
+    const ids = this.view.ids();
+    const seq = ++this.typesSeq;
+    const perPays = ids.map(paysId => forkJoin({
       values: this.lists.getListValues('CONTRACT_TYPE', paysId)
         .pipe(catchError(() => of([] as ListValue[]))),
       tasks:  this.svc.listCatalogTasks(paysId)
         .pipe(catchError(() => of([] as OffboardingCatalogTask[]))),
-    }).subscribe(({ values, tasks }) => {
-      if (paysId !== this.paysId()) return;   // réponse d'un pays qui n'est plus affiché
-      const types: CatalogContractType[] = values.map(v => ({ code: v.valueCode, value: v }));
-      for (const code of new Set(tasks.map(t => t.contractType))) {
-        if (code && !types.some(t => t.code === code)) types.push({ code });
+    }));
+    (perPays.length ? forkJoin(perPays) : of([])).subscribe(results => {
+      if (seq !== this.typesSeq) return;   // réponse d'une sélection de pays qui n'est plus affichée
+      const types: CatalogContractType[] = [];
+      const byPays = new Map<number, string[]>();
+      results.forEach(({ values, tasks }, i) => {
+        const codes = values.map(v => v.valueCode);
+        for (const code of new Set(tasks.map(t => t.contractType))) {
+          if (code && !codes.includes(code)) codes.push(code);
+        }
+        byPays.set(ids[i], codes);
+        for (const v of values) {
+          if (!types.some(t => t.code === v.valueCode)) types.push({ code: v.valueCode, value: v });
+        }
+      });
+      for (const codes of byPays.values()) {
+        for (const code of codes) {
+          if (!types.some(t => t.code === code)) types.push({ code });
+        }
       }
+      this.contractCodesByPays.set(byPays);
       this.contractTypes.set(types);
       if (!types.some(t => t.code === this.filterContractType)) {
         this.filterContractType = types[0]?.code ?? '';
@@ -547,48 +668,82 @@ export class OffboardingCatalogAdminComponent implements OnChanges {
   /**
    * The role list is the full `Roles` table on purpose: the validator is chosen freely rather
    * than picked from a hardcoded shortlist, because role naming is per-deployment.
+   * Un valideur par pays affiché.
    */
-  private loadValidator() {
-    this.svc.listRoles().pipe(catchError(() => of([] as RoleOption[])))
-      .subscribe(list => this.roles.set(list));
+  private loadValidators() {
+    if (!this.roles().length) {
+      this.svc.listRoles().pipe(catchError(() => of([] as RoleOption[])))
+        .subscribe(list => this.roles.set(list));
+    }
 
-    this.svc.getOffboardingValidator(this.paysId())
-      .pipe(catchError(() => of(null)))
-      .subscribe(v => { this.validatorRoleId = v?.roleId ?? null; });
+    const ids = this.view.ids();
+    const seq = ++this.validatorSeq;
+    this.validatorErrors.set({});
+    if (!ids.length) { this.validators.set({}); return; }
+    forkJoin(ids.map(p => this.svc.getOffboardingValidator(p).pipe(catchError(() => of(null)))))
+      .subscribe(list => {
+        if (seq !== this.validatorSeq) return;
+        const m: Record<number, number | null> = {};
+        ids.forEach((p, i) => { m[p] = list[i]?.roleId ?? null; });
+        this.validators.set(m);
+      });
   }
 
-  saveValidator() {
-    if (this.savingValidator()) return;
-    this.savingValidator.set(true);
-    this.validatorError.set(null);
+  saveValidator(paysId: number) {
+    if (this.savingValidator() !== null) return;
+    this.savingValidator.set(paysId);
+    this.validatorErrors.update(m => { const rest = { ...m }; delete rest[paysId]; return rest; });
+    const roleId = this.validatorOf(paysId);
 
     // Clearing the select is a real operation, not a no-op: it removes the row and puts the
     // pays back on the permission-only rule. Widened to `unknown` so the two branches share
     // one observable type — DELETE answers void, PUT answers the saved row, and neither
     // payload is used here.
-    const req$: Observable<unknown> = this.validatorRoleId === null
-      ? this.svc.clearOffboardingValidator(this.paysId())
-      : this.svc.setOffboardingValidator(this.paysId(), this.validatorRoleId);
+    const req$: Observable<unknown> = roleId === null
+      ? this.svc.clearOffboardingValidator(paysId)
+      : this.svc.setOffboardingValidator(paysId, roleId);
 
     req$.pipe(catchError(err => {
-      this.validatorError.set(err?.error?.message
-        ?? this.translate.instant('ADMIN.docs.offboarding.validatorError'));
-      this.savingValidator.set(false);
+      const msg = err?.error?.message ?? this.translate.instant('ADMIN.docs.offboarding.validatorError');
+      this.validatorErrors.update(m => ({ ...m, [paysId]: msg }));
+      this.savingValidator.set(null);
       return of(null);
-    })).subscribe(() => this.savingValidator.set(false));
+    })).subscribe(() => this.savingValidator.set(null));
   }
 
+  /**
+   * Un appel par pays affiché pour le type de contrat de l'onglet, fusionnés et rangés par
+   * pays (ordre des drapeaux), ordre du back gardé dans chaque pays.
+   */
   load() {
+    const ids = this.view.ids();
+    const seq = ++this.loadSeq;
+    const failed: number[] = [];
+    const ct = this.filterContractType || undefined;
     this.loading.set(true);
-    this.svc.listCatalogTasks(this.paysId(), this.filterContractType || undefined)
-      .pipe(catchError(() => of([])))
-      .subscribe(list => { this.rows.set(list); this.loading.set(false); });
+    loadPerPays(ids, p => this.svc.listCatalogTasks(p, ct).pipe(
+      tap({ error: () => failed.push(p) }),
+    )).subscribe(({ items }) => {
+      if (seq !== this.loadSeq) return;
+      this.rows.set([...items].sort((a, b) => this.view.rank(a.paysId) - this.view.rank(b.paysId)));
+      this.loadError.set(failed.length
+        ? this.translate.instant('ADMIN.multiPays.loadErrorPays', { pays: failed.map(p => this.paysLabel(p)).join(', ') })
+        : null);
+      this.loading.set(false);
+    });
+  }
+
+  /** Ordre proposé à une nouvelle tâche : à la fin de celles de son pays (onglet affiché). */
+  private nextOrderIndex(paysId: number | null): number {
+    return this.rows().filter(t => t.paysId === paysId).length;
   }
 
   openAdd() {
     this.editingId.set(null);
+    const pays = this.view.main();
+    this.formPaysId.set(pays);
     this.form = {
-      paysId:         this.paysId(),
+      paysId:         pays ?? 0,
       contractType:   this.filterContractType,
       taskCode:       '',
       taskLabel:      '',
@@ -596,14 +751,29 @@ export class OffboardingCatalogAdminComponent implements OnChanges {
       isMandatory:    true,
       isBlocking:     false,
       slaWorkingDays: 5,
-      orderIndex:     this.rows().length,
+      orderIndex:     this.nextOrderIndex(pays),
     };
+    // L'onglet affiché peut venir d'un autre pays : on reprend alors un type de CE pays.
+    const codes = pays != null ? this.contractCodesByPays().get(pays) : undefined;
+    if (codes && !codes.includes(this.form.contractType)) this.form.contractType = codes[0] ?? '';
     this.formError.set(null);
     this.openModal(this.translate.instant('ADMIN.docs.offboarding.addTask'));
   }
 
+  /** Autre pays choisi à la création : type de contrat et ordre suivent ce pays. */
+  onFormPaysChange(value: string | undefined): void {
+    const id = Number(value);
+    if (!Number.isInteger(id) || id <= 0) return;
+    this.formPaysId.set(id);
+    this.form.paysId = id;
+    const codes = this.contractCodesByPays().get(id);
+    if (codes && !codes.includes(this.form.contractType)) this.form.contractType = codes[0] ?? '';
+    this.form.orderIndex = this.nextOrderIndex(id);
+  }
+
   openEdit(task: OffboardingCatalogTask) {
     this.editingId.set(task.id);
+    this.formPaysId.set(task.paysId);
     this.form = {
       paysId:         task.paysId,
       contractType:   task.contractType,
@@ -628,7 +798,7 @@ export class OffboardingCatalogAdminComponent implements OnChanges {
   }
 
   isFormValid(): boolean {
-    return !!(this.form.contractType && this.form.taskCode.trim() &&
+    return !!(this.form.paysId && this.form.contractType && this.form.taskCode.trim() &&
               this.form.taskLabel.trim() && this.form.ownerRole.trim() &&
               this.form.slaWorkingDays >= 1);
   }

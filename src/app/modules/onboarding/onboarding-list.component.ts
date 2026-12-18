@@ -16,6 +16,7 @@ import {
   SearchToolbarComponent,
   SearchToolbarFilterConfig,
   TabItem,
+  BreadcrumbItem,
   TabsComponent,
   ToolbarToggleOption,
   tabParam,
@@ -148,6 +149,20 @@ export class OnboardingListComponent implements OnInit {
       { id: 'history', label: this.translate.instant('HISTORY.TAB'),              icon: 'history' },
     ];
   });
+
+  /** Onboarding › onglet actif. The title crumb carries no link: the lib renders it as a
+   *  button and onCrumb() goes back to the first tab. */
+  readonly breadcrumbs = computed<BreadcrumbItem[]>(() => {
+    const tab = this.tabs().find(t => t.id === this.activeTab());
+    return [
+      { label: this.translate.instant('ONBOARDING.LIST.TITLE') },
+      ...(tab ? [{ label: tab.label }] : []),
+    ];
+  });
+
+  onCrumb(crumb: BreadcrumbItem): void {
+    if (!crumb.link) this.activeTab.set('files');
+  }
 
   /** The onboarding lines for the shared history table. */
   readonly historySource = (from: string | null, to: string | null) => this.service.getHistory(from, to);

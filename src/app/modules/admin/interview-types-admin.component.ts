@@ -1,8 +1,10 @@
-import { Component, Input, OnChanges, TemplateRef, computed, inject, signal, untracked, viewChild } from '@angular/core';
+import { Component, TemplateRef, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
+import { forkJoin, of, catchError } from 'rxjs';
+import { injectAdminViewPays } from './admin-view-pays';
 import {
   ButtonComponent, FormFieldComponent, StatusBadgeComponent, PaginationComponent,
   DataTableComponent, DafCellDirective, SortDirection, TableColumn, TableConfig, TableRow,
-  ModalService, ModalRef, SearchToolbarComponent,
+  ModalService, ModalRef, SearchToolbarComponent, SelectComponent,
   FilterField, FilterResult, SearchToolbarFilterConfig,
 } from '@khalilrebhiitec/daf360';
 import { adminFilterConfig, filterValue, seedSelect, matchesBool } from './admin-filters';
@@ -30,7 +32,8 @@ const GUIDE_STEPS: GuideStep[] = [
 /** What each interview-type column sorts on. No sort = the stored order (`orderIndex`). */
 const INTERVIEW_TYPE_SORT: Record<string, (t: InterviewType) => string | number | null> = {
   orderIndex: t => t.orderIndex ?? null,
-  name:       t => t.name || null,
+  paysId:     t => t.paysId ?? null,
+  name:      t => t.name || null,
   nameEn:     t => t.nameEn || null,
   isActive:   t => (t.isActive ? 1 : 0),   // inactive first on an ascending sort
 };
@@ -41,7 +44,7 @@ const INTERVIEW_TYPE_SORT: Record<string, (t: InterviewType) => string | number 
   imports: [
     ButtonComponent, FormFieldComponent,
     StatusBadgeComponent, PaginationComponent, DataTableComponent, DafCellDirective,
-    SearchToolbarComponent, TranslatePipe, PageGuideComponent,
+    SearchToolbarComponent, SelectComponent, TranslatePipe, PageGuideComponent,
     InterviewQuestionsAdminComponent,
   ],
   template: `
@@ -52,7 +55,7 @@ const INTERVIEW_TYPE_SORT: Record<string, (t: InterviewType) => string | number 
       <!-- Header -->
       <div class="ita-header">
         <h2 class="ita-title">{{ 'ADMIN.docs.interviews.title' | translate }}</h2>
-        <p class="ita-sub">{{ 'ADMIN.docs.interviews.subtitle' | translate:{ count: types().length } }}</p>
+        <p class="ita-sub">{{ (multiPays() ? 'ADMIN.docs.interviews.subtitleMulti' : 'ADMIN.docs.interviews.subtitle') | translate:{ count: types().length } }}</p>
       </div>
 
       <!-- Same bar as the other lists: search, "Nouveau type", and [table] puts the
@@ -81,6 +84,16 @@ const INTERVIEW_TYPE_SORT: Record<string, (t: InterviewType) => string | number 
       <!-- Add / Edit modal body — projected into the real daf-modal-host via ModalService. -->
       <ng-template #bodyTpl>
         <div class="ita-form-grid">
+          <!-- Plusieurs pays affichés : on choisit celui du nouveau type (un type appartient à un pays). -->
+          @if (multiPays() && !editTarget()) {
+            <div style="grid-column:1/-1">
+              <daf-select
+                [options]="paysOptions()"
+                [selected]="formPaysId() ? [formPaysId()] : []"
+                [config]="{ label: ('ADMIN.docs.interviews.paysLabel' | translate), required: true, searchable: true, fullWidth: true }"
+                (selectedChange)="onFormPaysChange($any($event))" />
+            </div>
+          }
           <daf-form-field
             [options]="{ label: ('ADMIN.docs.interviews.nameLabel' | translate), placeholder: ('ADMIN.docs.interviews.namePlaceholder' | translate), maxLength: 150, fullWidth: true }"
             [value]="form.name"
@@ -135,6 +148,12 @@ const INTERVIEW_TYPE_SORT: Record<string, (t: InterviewType) => string | number 
             @if (row['description']) {
               <div class="ita-row-desc">{{ row['description'] }}</div>
             }
+          </ng-template>
+          <ng-template dafCell="paysId" let-row>
+            <span class="ita-pays">
+              @if (paysFlag(row['paysId']); as flag) { <span [class]="flag"></span> }
+              {{ paysLabel(row['paysId']) }}
+            </span>
           </ng-template>
           <ng-template dafCell="nameEn" let-row>
             @if (row['nameEn']) {
@@ -191,14 +210,52 @@ const INTERVIEW_TYPE_SORT: Record<string, (t: InterviewType) => string | number 
     .table-scroll { overflow-x:auto }
     .ita-q-link { display:inline-flex;align-items:center;gap:4px;font-size:var(--text-body-sm);font-weight:600;color:var(--color-primary);background:none;border:0;cursor:pointer;padding:2px 6px;border-radius:6px }
     .ita-q-link:hover { background:var(--color-surface-container) }
+    .ita-pays { display:inline-flex;align-items:center;gap:6px;font-size:var(--text-body-sm);color:var(--color-on-surface);white-space:nowrap }
 
     @media (max-width: 480px) {
       .ita-form-grid { grid-template-columns:1fr }
     }
   `],
 })
-export class InterviewTypesAdminComponent implements OnChanges {
-  @Input() paysId!: number;
+export class InterviewTypesAdminComponent {
+  /** L'entité que passe /rh/admin (repli quand aucun pays n'est connu). */
+  readonly paysId = input<number | null>(null);
+
+  /** Pays affichés : drapeaux cochés, sinon tous ceux du sélecteur (voir `injectAdminViewPays`). */
+  private readonly view = injectAdminViewPays(() => this.paysId());
+  readonly viewPaysIds = this.view.ids;
+  /** Plusieurs pays affichés → colonne Pays + choix du pays à la création. */
+  readonly multiPays = this.view.multi;
+  /** Pays proposé par défaut à la création. */
+  private readonly mainPaysId = this.view.main;
+  readonly paysLabel = this.view.label;
+  readonly paysFlag = this.view.flag;
+  /** Pays proposés à la création : ceux affichés. */
+  readonly paysOptions = this.view.options;
+
+  /** Pays choisi dans la fenêtre de création (id en chaîne, pour `daf-select`). */
+  readonly formPaysId = signal<string>('');
+
+  onFormPaysChange(value: string | string[] | null): void {
+    const v = Array.isArray(value) ? value[0] : value;
+    this.formPaysId.set(v ?? '');
+    // Ordre proposé = suivant dans CE pays.
+    const pays = Number(v);
+    this.form.orderIndex = this.types().filter(t => t.paysId === pays)
+      .reduce((m, t) => Math.max(m, t.orderIndex), 0) + 1;
+  }
+
+  /** Recharge à chaque VRAI changement de pays affichés (drapeaux ou entité). */
+  private loadedKey: string | null = null;
+  private readonly followPays = effect(() => {
+    const key = this.view.key();
+    untracked(() => {
+      if (key === this.loadedKey) return;
+      this.loadedKey = key;
+      this.load();
+      this.loadCounts();
+    });
+  });
 
   private svc = inject(InterviewService);
   private translate = inject(TranslateService);
@@ -275,6 +332,7 @@ export class InterviewTypesAdminComponent implements OnChanges {
     const list = this.types().filter(t => matchesBool(t.isActive, active));
     return searchRows(list, this.searchQuery(), t => [
       t.orderIndex, t.name, t.nameEn, t.description,
+      this.multiPays() ? this.paysLabel(t.paysId) : null,
       this.translate.instant(t.isActive ? 'ADMIN.docs.interviews.active' : 'ADMIN.docs.interviews.inactive'),
     ]);
   });
@@ -300,6 +358,9 @@ export class InterviewTypesAdminComponent implements OnChanges {
     this.translate.currentLang();
     return [
       { key: 'orderIndex', label: this.translate.instant('ADMIN.docs.interviews.colOrder'), align: 'center', width: '70px', sortable: true },
+      ...(this.multiPays()
+        ? [{ key: 'paysId', label: this.translate.instant('ADMIN.docs.interviews.colPays'), width: '150px', sortable: true } as TableColumn]
+        : []),
       { key: 'name', label: this.translate.instant('ADMIN.docs.interviews.colNameFr'), sortable: true },
       { key: 'nameEn', label: this.translate.instant('ADMIN.docs.interviews.colNameEn'), sortable: true },
       { key: 'questionCount', label: this.translate.instant('ADMIN.docs.interviews.colQuestions'), align: 'center', width: '110px' },
@@ -359,6 +420,7 @@ export class InterviewTypesAdminComponent implements OnChanges {
   readonly rows = computed<TableRow[]>(() =>
     this.pagedTypes().map(t => ({
       orderIndex: t.orderIndex,
+      paysId: t.paysId,
       name: t.name,
       nameEn: t.nameEn,
       description: t.description,
@@ -368,8 +430,6 @@ export class InterviewTypesAdminComponent implements OnChanges {
     })),
   );
 
-  ngOnChanges(): void { this.load(); this.loadCounts(); }
-
   // ── Questionnaire (V135) ───────────────────────────────────────────────────
   /** typeId → active question count. */
   readonly questionCounts = signal<Record<number, number>>({});
@@ -377,12 +437,12 @@ export class InterviewTypesAdminComponent implements OnChanges {
   readonly questionsTarget = signal<InterviewType | null>(null);
   questionsTpl = viewChild.required<TemplateRef<unknown>>('questionsTpl');
 
+  /** Un appel par pays affiché (le back ne lit qu'un pays), fusionnés : les ids de type sont uniques. */
   loadCounts(): void {
-    if (this.paysId == null) return;
-    this.svc.getQuestionCounts(this.paysId).subscribe({
-      next: c => this.questionCounts.set(c ?? {}),
-      error: () => this.questionCounts.set({}),
-    });
+    const ids = this.viewPaysIds();
+    if (!ids.length) { this.questionCounts.set({}); return; }
+    forkJoin(ids.map(p => this.svc.getQuestionCounts(p).pipe(catchError(() => of({} as Record<number, number>)))))
+      .subscribe(all => this.questionCounts.set(Object.assign({}, ...all.map(c => c ?? {}))));
   }
 
   openQuestions(t: InterviewType): void {
@@ -406,12 +466,33 @@ export class InterviewTypesAdminComponent implements OnChanges {
   /** Premier chargement déjà fait — le tout premier garde la page restaurée par `memory`. */
   private loadedOnce = false;
 
+  /** Jeton du dernier chargement : une réponse d'une ancienne sélection de pays est ignorée. */
+  private loadSeq = 0;
+
+  /**
+   * Un appel par pays affiché, fusionnés et rangés par pays (ordre des drapeaux) puis par ordre.
+   * Un pays refusé (hors périmètre) ne bloque pas les autres : il ne donne aucun type.
+   */
   private load(): void {
+    const ids = this.viewPaysIds();
+    const seq = ++this.loadSeq;
     this.loading.set(true);
+    this.error.set(null);
     if (this.loadedOnce) this.currentPage.set(0);
     this.loadedOnce = true;
-    this.svc.getTypes(this.paysId).subscribe({
-      next:  t  => {
+    if (!ids.length) { this.types.set([]); this.loading.set(false); return; }
+    let failed = 0;
+    forkJoin(ids.map(p => this.svc.getTypes(p).pipe(
+      catchError(() => { failed++; return of([] as InterviewType[]); }),
+    ))).subscribe({
+      next:  lists => {
+        if (seq !== this.loadSeq) return;
+        if (failed === ids.length) {
+          this.error.set(this.translate.instant('ADMIN.docs.interviews.loadError'));
+        }
+        const rank = new Map(ids.map((p, i) => [p, i] as const));
+        const t = lists.flat().sort((a, b) =>
+          ((rank.get(a.paysId) ?? 0) - (rank.get(b.paysId) ?? 0)) || (a.orderIndex - b.orderIndex));
         this.types.set(t); this.loading.set(false);
         // Page restaurée au-delà de la liste rechargée → dernière page existante.
         const last = Math.max(0, this.totalPages() - 1);
@@ -422,8 +503,11 @@ export class InterviewTypesAdminComponent implements OnChanges {
   }
 
   openAdd(): void {
-    const maxOrder = this.types().reduce((m, t) => Math.max(m, t.orderIndex), 0);
+    const pays = this.mainPaysId();
+    const maxOrder = this.types().filter(t => pays == null || t.paysId === pays)
+      .reduce((m, t) => Math.max(m, t.orderIndex), 0);
     this.editTarget.set(null);
+    this.formPaysId.set(pays != null ? String(pays) : '');
     this.form = { name: '', nameEn: '', description: '', orderIndex: maxOrder + 1 };
     this.modalError.set(null);
     this.openModal(this.translate.instant('ADMIN.docs.interviews.newTypeTitle'));
@@ -446,10 +530,12 @@ export class InterviewTypesAdminComponent implements OnChanges {
 
   save(): void {
     if (!this.form.name.trim()) { this.modalError.set(this.translate.instant('ADMIN.docs.interviews.nameRequired')); return; }
+    const target = this.editTarget();
+    const createPays = Number(this.formPaysId()) || this.mainPaysId();
+    if (!target && createPays == null) { this.modalError.set(this.translate.instant('ADMIN.docs.interviews.saveError')); return; }
     this.saving.set(true);
     this.modalError.set(null);
 
-    const target = this.editTarget();
     const dto = {
       name: this.form.name.trim(),
       // Chaîne vide (et non undefined) pour qu'une modification puisse effacer le libellé.
@@ -460,10 +546,10 @@ export class InterviewTypesAdminComponent implements OnChanges {
 
     const obs = target
       ? this.svc.updateType(target.id, dto)
-      : this.svc.createType({ paysId: this.paysId, ...dto });
+      : this.svc.createType({ paysId: createPays!, ...dto });
 
     obs.subscribe({
-      next:  () => { this.saving.set(false); this.modalRef?.close(); this.load(); },
+      next:  () => { this.saving.set(false); this.modalRef?.close(); this.load(); this.loadCounts(); },
       error: err => {
         this.saving.set(false);
         this.modalError.set(err?.error?.detail ?? this.translate.instant('ADMIN.docs.interviews.saveError'));

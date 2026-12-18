@@ -3,21 +3,26 @@ import {
 } from '@angular/core';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
-  ButtonComponent, FormFieldComponent, MultiDatePickerComponent, SelectComponent,
+  AmountFieldComponent, ButtonComponent, CardComponent, FileUploadComponent, FormFieldComponent,
+  MultiDatePickerComponent, SelectComponent,
 } from '@khalilrebhiitec/daf360';
-import type { SelectOption } from '@khalilrebhiitec/daf360';
+import type { SelectOption, UploadedFile } from '@khalilrebhiitec/daf360';
 
 import { DafModalComponent } from '../../../shared/daf-modal.component';
 import { dateToIso } from '../../../shared/date-picker.utils';
 import { NotificationService } from '../../../core/notification.service';
 import {
-  Mission, MissionExpenseCategory, MissionExpenseLinePayload, MISSION_CURRENCIES, MISSION_EXPENSE_CATEGORIES,
+  Mission, MissionExpenseCategory, MissionExpenseLinePayload, MISSION_CURRENCIES,
 } from '../mission.model';
 import { MissionService } from '../mission.service';
+import { RefDataService } from '../../../core/ref/ref-data.service';
+import { MissionExpenseType } from '../../../core/ref/ref-data.model';
 import {
-  blobErrorMessage, categoryKey, destination, errorMessage, expensesEditable, formatAmount, localeDate, localeOf,
+  blobErrorMessage, categoryLabel, destination, errorMessage, expensesEditable, formatAmount, localeDate, localeOf,
   parseIsoDate, sumLines,
 } from '../mission-display';
+import { NoticeComponent } from '../../../shared/notice.component';
+import { EmptyStateComponent } from '../../../shared/empty-state.component';
 
 /** One editable line; `key` tracks it before the server gives it an id. */
 interface EditLine extends MissionExpenseLinePayload {
@@ -54,8 +59,8 @@ const nextKey = () => `l${++keySeq}`;
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    DafModalComponent, ButtonComponent, FormFieldComponent, MultiDatePickerComponent, SelectComponent,
-    TranslatePipe,
+    EmptyStateComponent, NoticeComponent, DafModalComponent, AmountFieldComponent, ButtonComponent, CardComponent, FileUploadComponent,
+    FormFieldComponent, MultiDatePickerComponent, SelectComponent, TranslatePipe,
   ],
   template: `
     <app-daf-modal
@@ -77,30 +82,18 @@ const nextKey = () => `l${++keySeq}`;
           </div>
 
           @if (m.expenseStatus === 'PENDING_FINANCE') {
-            <div class="flex items-start gap-2 rounded-xl bg-warning/10 px-4 py-3 text-sm text-on-surface">
-              <span class="material-symbols-outlined text-[18px] text-warning">hourglass_top</span>
-              {{ 'MISSIONS.EXPENSES.PENDING_FINANCE_BANNER' | translate }}
-            </div>
+            <rh-notice tone="warning" icon="hourglass_top">{{ 'MISSIONS.EXPENSES.PENDING_FINANCE_BANNER' | translate }}</rh-notice>
           }
           @if (m.expenseStatus === 'FINANCE_VALIDATED') {
-            <div class="flex items-start gap-2 rounded-xl bg-success/10 px-4 py-3 text-sm text-on-surface">
-              <span class="material-symbols-outlined text-[18px] text-success">verified</span>
-              {{ 'MISSIONS.EXPENSES.VALIDATED_BANNER' | translate }}
-            </div>
+            <rh-notice tone="success" icon="verified">{{ 'MISSIONS.EXPENSES.VALIDATED_BANNER' | translate }}</rh-notice>
           }
           @if (m.lastFinanceRefusal && m.expenseStatus === 'DRAFT') {
-            <div class="flex items-start gap-2 rounded-xl bg-danger/10 px-4 py-3 text-sm text-danger">
-              <span class="material-symbols-outlined text-[18px]">report</span>
-              {{ 'MISSIONS.EXPENSES.LAST_REFUSAL' | translate:{ reason: m.lastFinanceRefusal } }}
-            </div>
+            <rh-notice tone="danger" icon="report">{{ 'MISSIONS.EXPENSES.LAST_REFUSAL' | translate:{ reason: m.lastFinanceRefusal } }}</rh-notice>
           }
         }
 
         @if (error()) {
-          <div class="flex items-center gap-2 rounded-xl bg-danger/10 px-4 py-3 text-sm text-danger">
-            <span class="material-symbols-outlined text-[18px]">error</span>
-            {{ error() }}
-          </div>
+          <rh-notice tone="danger">{{ error() }}</rh-notice>
         }
 
         <div class="grid grid-cols-1 items-end gap-4 sm:grid-cols-2">
@@ -121,7 +114,8 @@ const nextKey = () => `l${++keySeq}`;
         <!-- Lines -->
         <div class="flex flex-col gap-3">
           @for (line of lines(); track line.key; let i = $index) {
-            <div class="flex flex-col gap-3 rounded-xl border border-outline-variant/40 p-4">
+            <daf-card [options]="{ variant: 'outlined', padding: 'md', radius: 'xl' }">
+            <div class="flex flex-col gap-3">
               <div class="flex items-center justify-between gap-2">
                 <span class="text-label-caps text-outline">{{ 'MISSIONS.EXPENSES.LINE' | translate:{ n: i + 1 } }}</span>
                 @if (!readOnly()) {
@@ -132,48 +126,66 @@ const nextKey = () => `l${++keySeq}`;
               </div>
               <div class="grid grid-cols-1 gap-4 sm:grid-cols-4">
                 <daf-select
-                  [options]="categoryOptions()"
+                  [options]="optionsFor(line.category)"
                   [config]="{ label: ('MISSIONS.EXPENSES.COL_CATEGORY' | translate), required: true, disabled: readOnly() }"
                   [selected]="[line.category]"
-                  (selectedChange)="patchLine(line.key, { category: $any($event[0] || line.category) })" />
+                  (selectedChange)="onCategory(line, $any($event[0]))" />
+                <!-- Sub-expense (V157): only the chosen type's, optional; disabled when the type has none. -->
+                <daf-select
+                  [options]="subOptionsFor(line.category, line.subcategoryId ?? null)"
+                  [config]="{ label: ('MISSIONS.EXPENSES.COL_SUBCATEGORY' | translate),
+                              placeholder: ('MISSIONS.EXPENSES.SUBCATEGORY_NONE' | translate),
+                              disabled: readOnly() || subOptionsFor(line.category, line.subcategoryId ?? null).length <= 1 }"
+                  [selected]="line.subcategoryId ? ['' + line.subcategoryId] : []"
+                  (selectedChange)="patchLine(line.key, { subcategoryId: asId($event[0]) })" />
+                @if (readOnly()) {
+                  <daf-amount-field
+                    [options]="{ value: line.amount, label: ('MISSIONS.EXPENSES.COL_AMOUNT' | translate),
+                                 currency: currency() ?? undefined, currencyPosition: 'end', locale: locale(),
+                                 minimumFractionDigits: 2, maximumFractionDigits: 3, placeholder: '—' }" />
+                } @else {
+                  <daf-form-field
+                    [value]="line.amount || null"
+                    [options]="{ type: 'number', align: 'end', label: amountLabel(), required: true, fullWidth: true }"
+                    (valueChange)="patchLine(line.key, { amount: asNumber($event) })" />
+                }
+                <daf-multi-date-picker
+                  [value]="toDate(line.expenseDate)"
+                  [config]="{ label: ('MISSIONS.EXPENSES.COL_DATE' | translate), required: true, selectionMode: 'single', disabled: readOnly() }"
+                  (valueChange)="patchLine(line.key, { expenseDate: dateToIso($event) })" />
+              </div>
+              <div class="grid grid-cols-1 gap-4 sm:grid-cols-4">
                 <daf-form-field class="sm:col-span-2"
                   [value]="line.description"
                   [options]="{ label: ('MISSIONS.EXPENSES.COL_DESCRIPTION' | translate), maxLength: 500, fullWidth: true, disabled: readOnly() }"
                   (valueChange)="patchLine(line.key, { description: asText($event) })" />
                 <daf-form-field
-                  [value]="line.amount || null"
-                  [options]="{ type: 'number', align: 'end', label: amountLabel(), required: true, fullWidth: true, disabled: readOnly() }"
-                  (valueChange)="patchLine(line.key, { amount: asNumber($event) })" />
-              </div>
-              <div class="grid grid-cols-1 gap-4 sm:grid-cols-4">
-                <daf-multi-date-picker
-                  [value]="toDate(line.expenseDate)"
-                  [config]="{ label: ('MISSIONS.EXPENSES.COL_DATE' | translate), required: true, selectionMode: 'single', disabled: readOnly() }"
-                  (valueChange)="patchLine(line.key, { expenseDate: dateToIso($event) })" />
-                <daf-form-field class="sm:col-span-2"
                   [value]="line.comment"
                   [options]="{ label: ('MISSIONS.EXPENSES.COL_COMMENT' | translate), maxLength: 1000, fullWidth: true, disabled: readOnly() }"
                   (valueChange)="patchLine(line.key, { comment: asText($event) })" />
                 <div class="flex flex-col gap-1">
                   <span class="text-body-sm font-medium text-on-surface-variant">{{ 'MISSIONS.EXPENSES.COL_RECEIPT' | translate }}</span>
                   @if (line.hasAttachment) {
-                    <button type="button" class="flex items-center gap-1 truncate text-left text-body-md text-primary underline"
-                            (click)="openAttachment(line)">
-                      <span class="material-symbols-outlined text-[18px]">attach_file</span>
-                      <span class="truncate">{{ line.attachmentName || ('MISSIONS.EXPENSES.RECEIPT' | translate) }}</span>
-                    </button>
+                    <daf-button
+                      [options]="{
+                        variant: 'ghost', size: 'sm', iconStart: 'attach_file',
+                        label: line.attachmentName || ('MISSIONS.EXPENSES.RECEIPT' | translate),
+                        title: line.attachmentName || ('MISSIONS.EXPENSES.RECEIPT' | translate)
+                      }"
+                      (onClick)="openAttachment(line)" />
                   }
                   @if (!readOnly()) {
                     @if (line.id) {
+                      <!-- The drop zone opens on demand: one per line would make the editor very long. -->
                       <daf-button
                         [options]="{
-                          variant: 'secondary', size: 'sm', iconStart: 'upload_file',
-                          label: ((line.hasAttachment ? 'MISSIONS.EXPENSES.REPLACE_RECEIPT' : 'MISSIONS.EXPENSES.ATTACH') | translate),
+                          variant: 'secondary', size: 'sm',
+                          iconStart: dropZoneKey() === line.key ? 'close' : 'upload_file',
+                          label: ((dropZoneKey() === line.key ? 'MISSIONS.COMMON.CANCEL'
+                                  : (line.hasAttachment ? 'MISSIONS.EXPENSES.REPLACE_RECEIPT' : 'MISSIONS.EXPENSES.ATTACH')) | translate),
                           loading: uploadingKey() === line.key, disabled: !!uploadingKey()
                         }"
-                        (onClick)="fileInput.click()" />
-                      <input #fileInput type="file" class="hidden" accept=".pdf,.jpg,.jpeg,.png"
-                             (change)="onFile(line, fileInput)" />
+                        (onClick)="toggleDropZone(line.key)" />
                     } @else {
                       <span class="text-body-sm italic text-outline">{{ 'MISSIONS.EXPENSES.ATTACH_AFTER_SAVE' | translate }}</span>
                     }
@@ -182,11 +194,17 @@ const nextKey = () => `l${++keySeq}`;
                   }
                 </div>
               </div>
+              @if (dropZoneKey() === line.key && !readOnly()) {
+                <daf-file-upload
+                  [files]="[]"
+                  [config]="{ accept: '.pdf,.jpg,.jpeg,.png', maxSizeMb: 10, locale: locale(),
+                              disabled: uploadingKey() === line.key }"
+                  (filesChange)="onReceiptFiles(line, $event)" />
+              }
             </div>
+            </daf-card>
           } @empty {
-            <p class="rounded-xl border border-dashed border-outline-variant/50 px-6 py-8 text-center text-body-md text-on-surface-variant">
-              {{ 'MISSIONS.EXPENSES.NO_LINES' | translate }}
-            </p>
+            <rh-empty-state compact icon="receipt_long" [message]="'MISSIONS.EXPENSES.NO_LINES' | translate" />
           }
 
           @if (!readOnly()) {
@@ -201,10 +219,12 @@ const nextKey = () => `l${++keySeq}`;
           }
         </div>
 
-        <div class="flex items-center justify-between gap-4 rounded-xl bg-teal/10 px-4 py-3">
-          <span class="text-label-caps text-outline">{{ 'MISSIONS.EXPENSES.TOTAL' | translate }}</span>
-          <span class="text-title-md font-semibold text-teal">{{ formatAmount(total(), currency()) }}</span>
-        </div>
+        <daf-card [options]="{ variant: 'flat', padding: 'sm', radius: 'xl', accent: 'teal' }">
+          <div class="flex items-center justify-between gap-4">
+            <span class="text-label-caps text-outline">{{ 'MISSIONS.EXPENSES.TOTAL' | translate }}</span>
+            <span class="text-title-md font-semibold text-teal">{{ formatAmount(total(), currency()) }}</span>
+          </div>
+        </daf-card>
       </div>
 
       <div slot="footer">
@@ -233,6 +253,18 @@ export class MissionExpenseEditorComponent {
   private svc = inject(MissionService);
   private translate = inject(TranslateService);
   private notify = inject(NotificationService);
+  private refData = inject(RefDataService);
+
+  /**
+   * Every expense type, deactivated ones included (an older line may use one). Loaded when the
+   * editor opens, so a type added in Admin › Listes de référence shows up without a reload.
+   */
+  private readonly categories = signal<MissionExpenseType[]>([]);
+  private readonly loadCategories = effect(() => {
+    if (!this.mission()) return;
+    untracked(() => this.refData.getMissionExpenseCategories(true)
+      .subscribe(list => this.categories.set(list ?? [])));
+  });
 
   /** The mission WITH its detail (expense lines); null = closed. */
   readonly mission = input<Mission | null>(null);
@@ -249,6 +281,8 @@ export class MissionExpenseEditorComponent {
   protected readonly lines = signal<EditLine[]>([]);
   protected readonly busy = signal<'save' | 'submit' | null>(null);
   protected readonly uploadingKey = signal<string | null>(null);
+  /** The line whose receipt drop zone is open (one at a time). */
+  protected readonly dropZoneKey = signal<string | null>(null);
   protected readonly error = signal<string | null>(null);
 
   constructor() {
@@ -258,13 +292,14 @@ export class MissionExpenseEditorComponent {
         this.error.set(null);
         this.busy.set(null);
         this.uploadingKey.set(null);
+        this.dropZoneKey.set(null);
         this.current.set(m);
         if (m) this.seed(m);
       });
     });
   }
 
-  private readonly locale = computed(() => localeOf(this.translate.currentLang()));
+  protected readonly locale = computed(() => localeOf(this.translate.currentLang()));
   protected readonly destination = destination;
   protected readonly dateToIso = dateToIso;
   protected readonly localeDate = (iso: string | null) => localeDate(iso, this.locale());
@@ -273,10 +308,72 @@ export class MissionExpenseEditorComponent {
 
   protected readonly currencyOptions: SelectOption[] = MISSION_CURRENCIES.map(c => ({ value: c, label: c }));
 
+  /** The active types: the choice of a new line. */
   protected readonly categoryOptions = computed<SelectOption[]>(() => {
-    this.translate.currentLang();
-    return MISSION_EXPENSE_CATEGORIES.map(c => ({ value: c, label: this.translate.instant(categoryKey(c)) }));
+    const lang = this.translate.currentLang();
+    return this.categories().filter(c => c.isActive && c.code)
+      .map(c => ({ value: c.code!, label: categoryLabel(c.code, c, lang) }));
   });
+
+  /**
+   * A line whose type was deactivated keeps it in its own list (marked), so it still shows
+   * and saves; it can switch to an active type but not come back. One array per such type,
+   * built once, so the select does not see a new list on every check.
+   */
+  private readonly inactiveOptions = computed(() => {
+    const lang = this.translate.currentLang();
+    const active = this.categoryOptions();
+    const suffix = this.translate.instant('MISSIONS.EXPENSES.CATEGORY_INACTIVE');
+    const out = new Map<string, SelectOption[]>();
+    for (const c of this.categories()) {
+      if (c.isActive || !c.code) continue;
+      out.set(c.code, [...active, { value: c.code, label: `${categoryLabel(c.code, c, lang)} (${suffix})` }]);
+    }
+    return out;
+  });
+
+  protected optionsFor(code: MissionExpenseCategory): SelectOption[] {
+    return this.inactiveOptions().get(code) ?? this.categoryOptions();
+  }
+
+  /**
+   * Sub-expense choice per type: « Aucune » then the type's active sub-expenses. A line whose
+   * sub-expense was deactivated gets it appended (marked), like the types. Built once per
+   * type (and per such line), so the select keeps the same array between checks.
+   */
+  private readonly subOptions = computed(() => {
+    const lang = this.translate.currentLang();
+    const none: SelectOption = { value: '', label: this.translate.instant('MISSIONS.EXPENSES.SUBCATEGORY_NONE') };
+    const suffix = this.translate.instant('MISSIONS.EXPENSES.CATEGORY_INACTIVE');
+    const byType = new Map<string, SelectOption[]>();
+    const inactive = new Map<number, SelectOption[]>();
+    for (const t of this.categories()) {
+      if (!t.code) continue;
+      const active = [none, ...(t.subcategories ?? []).filter(s => s.isActive)
+        .map(s => ({ value: String(s.id), label: categoryLabel(s.code, s, lang) }))];
+      byType.set(t.code, active);
+      for (const s of t.subcategories ?? []) {
+        if (!s.isActive) inactive.set(s.id, [...active, { value: String(s.id), label: `${categoryLabel(s.code, s, lang)} (${suffix})` }]);
+      }
+    }
+    return { byType, inactive, empty: [none] };
+  });
+
+  protected subOptionsFor(code: MissionExpenseCategory, subId: number | null): SelectOption[] {
+    const o = this.subOptions();
+    return (subId != null ? o.inactive.get(subId) : undefined) ?? o.byType.get(code) ?? o.empty;
+  }
+
+  /** A new type empties the sub-expense: those of the previous type do not apply. */
+  protected onCategory(line: EditLine, code: MissionExpenseCategory | undefined): void {
+    const next = code || line.category;
+    this.patchLine(line.key, { category: next, subcategoryId: next === line.category ? line.subcategoryId ?? null : null });
+  }
+
+  protected asId(v: unknown): number | null {
+    const n = Number(v);
+    return v === '' || v === null || v === undefined || !Number.isFinite(n) || n <= 0 ? null : n;
+  }
 
   protected readonly amountLabel = computed(() => {
     this.translate.currentLang();
@@ -300,7 +397,7 @@ export class MissionExpenseEditorComponent {
     this.current.set(m);
     this.currency.set(m.expenseCurrency);
     this.lines.set((m.expenseLines ?? []).map(l => ({
-      key: nextKey(), id: l.id, category: l.category, description: l.description, amount: Number(l.amount),
+      key: nextKey(), id: l.id, category: l.category, subcategoryId: l.subcategoryId ?? null, description: l.description, amount: Number(l.amount),
       expenseDate: l.expenseDate, comment: l.comment, attachmentName: l.attachmentName, hasAttachment: l.hasAttachment,
     })));
   }
@@ -308,7 +405,7 @@ export class MissionExpenseEditorComponent {
   protected addLine(): void {
     const m = this.mission();
     this.lines.update(list => [...list, {
-      key: nextKey(), id: null, category: 'TRANSPORT' as MissionExpenseCategory, description: null, amount: 0,
+      key: nextKey(), id: null, category: (this.categoryOptions()[0]?.value as MissionExpenseCategory) ?? '', subcategoryId: null, description: null, amount: 0,
       expenseDate: m?.startDate ?? '', comment: null, attachmentName: null, hasAttachment: false,
     }]);
   }
@@ -330,7 +427,7 @@ export class MissionExpenseEditorComponent {
     const payload = {
       currency,
       lines: this.lines().map(l => ({
-        id: l.id, category: l.category, description: l.description, amount: l.amount,
+        id: l.id, category: l.category, subcategoryId: l.subcategoryId ?? null, description: l.description, amount: l.amount,
         expenseDate: l.expenseDate, comment: l.comment,
       })),
     };
@@ -366,11 +463,19 @@ export class MissionExpenseEditorComponent {
     });
   }
 
-  protected onFile(line: EditLine, inputEl: HTMLInputElement): void {
-    const file = inputEl.files?.[0];
-    inputEl.value = '';
+  protected toggleDropZone(key: string): void {
+    this.dropZoneKey.set(this.dropZoneKey() === key ? null : key);
+  }
+
+  /** daf-file-upload emits its whole list; the first dropped / picked file is the receipt. */
+  protected onReceiptFiles(line: EditLine, files: UploadedFile[]): void {
+    const file = files[0]?.file;
+    if (file) this.uploadReceipt(line, file);
+  }
+
+  private uploadReceipt(line: EditLine, file: File): void {
     const m = this.mission();
-    if (!file || !m || !line.id) return;
+    if (!m || !line.id) return;
     if (!ALLOWED_EXT.test(file.name)) {
       this.error.set(this.translate.instant('MISSIONS.EXPENSES.RECEIPT_TYPE'));
       return;
@@ -384,6 +489,7 @@ export class MissionExpenseEditorComponent {
     this.svc.uploadAttachment(m.id, line.id, file).subscribe({
       next: saved => {
         this.uploadingKey.set(null);
+        this.dropZoneKey.set(null);
         // Only this line's receipt changes: unsaved edits of the other lines stay.
         this.current.set(saved);
         const fresh = saved.expenseLines?.find(l => l.id === line.id);

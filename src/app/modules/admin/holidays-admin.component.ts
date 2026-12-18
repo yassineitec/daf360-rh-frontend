@@ -1,6 +1,7 @@
-import { Component, TemplateRef, computed, effect, inject, input, OnChanges, signal, untracked, viewChild } from '@angular/core';
-import { catchError, of } from 'rxjs';
+import { Component, TemplateRef, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
+import { catchError, of, tap } from 'rxjs';
 import { AdminService }     from './admin.service';
+import { injectAdminViewPays, loadPerPays } from './admin-view-pays';
 import { DEFAULT_HOLIDAY_CALENDAR_CONFIG, Holiday, HolidayCalendarConfig } from './models/admin.model';
 import { HolidayPaysOption, HolidayScopeService } from './holiday-scope.service';
 import { FLAG_SVGS, flagDataUri } from './flag-svgs';
@@ -44,8 +45,8 @@ const GUIDE_STEPS: GuideStep[] = [
 ];
 
 /**
- * What each holiday column sorts on. No entry for "Pays": the table always shows one
- * entity's calendar, so every row carries the same country.
+ * What each holiday column sorts on. "Pays" is added in the component (it needs the
+ * country names); no sort = the loaded order (pays des drapeaux, puis date).
  */
 const HOLIDAY_SORT: Record<string, (h: Holiday) => string | number | null> = {
   dateHoliday: h => h.dateHoliday?.slice(0, 10) || null, // ISO: string order = date order
@@ -74,8 +75,8 @@ const DEFAULT_BADGE_COLOR = '#b45309';
         <h3 class="col-title">{{ 'ADMIN.catalog.holidays.title' | translate }}</h3>
         <p class="col-sub">{{ 'ADMIN.catalog.holidays.subtitle' | translate }}</p>
       </div>
-      <!-- No pays picker here any more: the entity comes from the navbar flags, through
-           /rh/admin's [paysId] (the shell rebuilds this tab when it changes). -->
+      <!-- Pays affichés = drapeaux de la barre (voir injectAdminViewPays) : plusieurs pays →
+           liste fusionnée avec la colonne Pays, et un pays choisi pour le calendrier. -->
     </div>
 
     <!-- Same bar as the other lists (daf-search-toolbar): search, the Table / Calendar view
@@ -103,15 +104,28 @@ const DEFAULT_BADGE_COLOR = '#b45309';
       }
     </daf-search-toolbar>
 
+    @if (error()) { <div class="error-banner list-error" role="alert">{{ error() }}</div> }
+
     @if (loading()) { <div class="center"><app-spinner /></div> }
     @else if (viewMode() === 'calendar') {
+      <!-- Un jour n'a qu'un férié par calendrier : en multi-pays on en montre un pays à la
+           fois (celui choisi ici) ; un ajout depuis le calendrier va à ce pays. -->
+      @if (multiPays()) {
+        <div class="calendar-pays-pick">
+          <daf-select
+            [options]="viewPaysOptions()"
+            [selected]="calendarPaysId() != null ? [calendarPaysId() + ''] : []"
+            [config]="{ label: ('ADMIN.multiPays.colPays' | translate), searchable: true, fullWidth: true }"
+            (selectedChange)="onCalendarPaysPick($event[0])" />
+        </div>
+      }
       <!-- Calendar view — month-grid, same visual language as the portal's /home calendar.
            Clicking an empty date opens "Ajouter" prefilled with that date; clicking an
            already-marked day opens it directly for editing. -->
       <div class="calendar-wrap" data-guide="holidays-calendar">
         <app-holiday-calendar
-          [holidays]="holidays()"
-          [paysIsoCode]="paysIsoCode()"
+          [holidays]="calendarHolidays()"
+          [paysIsoCode]="calendarIsoCode()"
           [config]="calendarConfig()"
           (dayClick)="onCalendarDayClick($event)"
           (holidayClick)="openEdit($event)"
@@ -129,6 +143,14 @@ const DEFAULT_BADGE_COLOR = '#b45309';
                         (resetClick)="onSortChange('', null)">
           <ng-template dafCell="dateHoliday" let-row>
             <span class="date-td">{{ fmtDate(row['_source'].dateHoliday) }}</span>
+          </ng-template>
+
+          <ng-template dafCell="pays" let-row>
+            <span class="pays-cell">
+              @if (paysFlag(row['_source'].paysId); as flag) { <span [class]="flag"></span> }
+              @else if (flagUri(row['_source'].paysId); as uri) { <img class="pays-img" [src]="uri" alt="" /> }
+              {{ row['pays'] }}
+            </span>
           </ng-template>
 
           <ng-template dafCell="isRecurring" let-row>
@@ -157,14 +179,14 @@ const DEFAULT_BADGE_COLOR = '#b45309';
          Footer lives in here too since ModalConfig.buttons can't react to saving() / form. -->
     <ng-template #bodyTpl>
       <div class="modal-form">
-        @if (canPickPays()) {
-          <!-- Pick which country this holiday belongs to when the role's perimeter covers
-               several entities (review RH-050 — was RH_SUPER_ADMIN, which the server ignores). -->
+        @if (showPaysPick()) {
+          <!-- Pays du jour férié : le super admin peut viser tout pays de son périmètre ; en
+               multi-pays, à la création, on choisit parmi les pays affichés. -->
           <div class="field-row">
             <daf-select
               [selected]="selectedPaysSelected()"
               [options]="paysOptions()"
-              [config]="{ label: ('ADMIN.catalog.holidays.colCountry' | translate), required: true, fullWidth: true, searchable: true }"
+              [config]="{ label: ('ADMIN.multiPays.paysLabel' | translate), fullWidth: true, searchable: true }"
               (selectedChange)="onPaysChange($event)"
             />
           </div>
@@ -202,7 +224,7 @@ const DEFAULT_BADGE_COLOR = '#b45309';
         <daf-button
           [label]="(editTarget() ? 'ADMIN.catalog.holidays.save' : 'ADMIN.catalog.holidays.create') | translate"
           variant="teal"
-          [options]="{ disabled: !form.dateHoliday || !form.frenchLabel || saving() || (canPickPays() && !selectedPaysId()), loading: saving() }"
+          [options]="{ disabled: !form.dateHoliday || !form.frenchLabel || saving() || (showPaysPick() && !selectedPaysId()), loading: saving() }"
           (onClick)="save()"
         />
       </div>
@@ -228,13 +250,17 @@ const DEFAULT_BADGE_COLOR = '#b45309';
     .error-banner { margin-top:8px;padding:8px 12px;border-radius:8px;background:var(--color-error-container);color:var(--color-on-error-container);font-size:12px }
     .modal-footer { display:flex;justify-content:flex-end;gap:12px;margin-top:16px;padding-top:16px;border-top:1px solid var(--color-outline-variant) }
     .footer-left  { margin-right:auto }
+    .list-error     { margin:0 0 12px }
+    .calendar-pays-pick { max-width:320px;margin:0 0 8px }
+    .pays-cell      { display:inline-flex;align-items:center;gap:6px;white-space:nowrap }
+    .pays-img       { width:16px;height:12px;border-radius:2px;object-fit:cover }
 
     .color-row      { display:flex;align-items:center;gap:10px }
     .color-input    { width:44px;height:32px;padding:2px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-surface);cursor:pointer }
     .warning-banner { padding:8px 12px;border-radius:8px;background:rgba(217,119,6,.12);color:#92400e;font-size:12px;line-height:1.45 }
   `],
 })
-export class HolidaysAdminComponent implements OnChanges {
+export class HolidaysAdminComponent {
   private svc      = inject(AdminService);
   private modal    = inject(ModalService);
   private translate = inject(TranslateService);
@@ -243,32 +269,88 @@ export class HolidaysAdminComponent implements OnChanges {
   /** Scoped entity list — see the constructor. */
   private holidayScopeSvc = inject(HolidayScopeService);
 
-  paysId    = input(179);
+  /** L'entité que passe /rh/admin (repli quand aucun pays n'est connu). */
+  paysId    = input<number | null>(179);
+  /** Nom / ISO de cette entité : repli quand le sélecteur ne connaît pas le pays. */
   paysLabel = input('—');
   paysIsoCode = input('');
 
   availablePays = signal<HolidayPaysOption[]>([]);
-  /**
-   * Country picker of the modal: shown when the scoped list (GET /admin/holidays/pays, already
-   * bounded to the caller's perimeter) has several entities — no code (review RH-050). The
-   * server refuses an entity outside the perimeter (HolidayService.assertInScope).
-   */
-  readonly canPickPays = computed(() => this.availablePays().length > 1);
-
   /** Ajouter / Modifier / Suppr. = what HolidayController checks (review RH-050). */
   readonly canCreate = computed(() => this.userStore.hasPermission('CREATE_HOLIDAY'));
   readonly canUpdate = computed(() => this.userStore.hasPermission('UPDATE_HOLIDAY'));
   readonly canDelete = computed(() => this.userStore.hasPermission('DELETE_HOLIDAY'));
+
+  /** Périmètre reçu (même vide) : le premier chargement l'attend. */
+  private readonly scopeLoaded = signal(false);
   selectedPaysId = signal<number | null>(null);
+
+  /** Pays affichés : drapeaux cochés, sinon tous ceux du sélecteur (voir `injectAdminViewPays`). */
+  private readonly view = injectAdminViewPays(() => this.paysId());
+  readonly paysFlag = this.view.flag;
+
+  /**
+   * Pays réellement listés : ceux affichés qui sont dans le périmètre des jours fériés.
+   * Aucun dans le périmètre → la première entité permise (comme avant).
+   */
+  readonly listPaysIds = computed<number[]>(() => {
+    const ids = this.view.ids();
+    const scoped = this.availablePays();
+    if (!scoped.length) return ids;
+    const inScope = ids.filter(id => scoped.some(p => p.id === id));
+    return inScope.length ? inScope : [scoped[0].id];
+  });
+
+  /** Plusieurs pays listés → colonne Pays renseignée par ligne, choix du pays à la création. */
+  readonly multiPays = computed(() => this.listPaysIds().length > 1);
+
+  /** Pays par défaut : l'entité si elle est listée, sinon le premier listé. */
+  private readonly mainPaysId = computed<number | null>(() => {
+    const ids = this.listPaysIds();
+    const main = this.view.main();
+    return main != null && ids.includes(main) ? main : (ids[0] ?? main);
+  });
+
+  paysName(id: number | null | undefined): string {
+    if (id == null) return '';
+    if (!this.multiPays() && id === this.paysId() && this.paysLabel() && this.paysLabel() !== '—') return this.paysLabel();
+    return this.availablePays().find(p => p.id === id)?.frenchLabel || this.view.label(id);
+  }
+
+  paysIso(id: number | null | undefined): string {
+    if (id == null) return '';
+    return this.availablePays().find(p => p.id === id)?.isoCode
+      ?? (id === this.paysId() ? this.paysIsoCode() : '');
+  }
+
+  /** Drapeau image (flag-svgs) quand le sélecteur ne donne pas de classe CSS. */
+  flagUri(id: number | null | undefined): string {
+    return flagDataUri(this.paysIso(id));
+  }
 
   // imageUrl draws the country's flag on the option row AND on the trigger's selected
   // value — daf-select renders it at 20x15, the 4x3 ratio flag-svgs.ts is cut to.
+  private toOption = (id: number): SelectOption => ({
+    value: String(id), label: this.paysName(id), imageUrl: flagDataUri(this.paysIso(id)),
+  });
+
+  /** Pays listés, pour le choix du calendrier. */
+  readonly viewPaysOptions = computed<SelectOption[]>(() => this.listPaysIds().map(this.toOption));
+
+  /**
+   * Périmètre sur plusieurs entités (liste GET /admin/holidays/pays, déjà bornée au périmètre) —
+   * remplace le test super admin (review RH-050 : le serveur ignore RH_SUPER_ADMIN).
+   */
+  readonly widePerimeter = computed(() => this.availablePays().length > 1);
+
+  /** Pays de la fenêtre : tout le périmètre s'il couvre plusieurs entités, sinon les pays listés. */
   readonly paysOptions = computed<SelectOption[]>(() =>
-    this.availablePays().map(p => ({
-      value: String(p.id),
-      label: p.frenchLabel,
-      imageUrl: flagDataUri(p.isoCode),
-    })));
+    this.widePerimeter()
+      ? this.availablePays().map(p => this.toOption(p.id))
+      : this.viewPaysOptions());
+
+  /** Champ Pays de la fenêtre : périmètre multi-entités, ou création en multi-pays. */
+  readonly showPaysPick = computed(() => this.widePerimeter() || (this.multiPays() && !this.editTarget()));
 
   selectedPaysSelected(): string[] {
     return this.selectedPaysId() ? [String(this.selectedPaysId())] : [];
@@ -280,6 +362,8 @@ export class HolidaysAdminComponent implements OnChanges {
 
   loading    = signal(false);
   saving     = signal(false);
+  /** Bandeau d'erreur de chargement (tous les pays en échec, ou certains nommés). */
+  error      = signal<string | null>(null);
   holidays   = signal<Holiday[]>([]);
   editTarget = signal<Holiday | null>(null);
   modalError = signal<string | null>(null);
@@ -302,6 +386,28 @@ export class HolidaysAdminComponent implements OnChanges {
   yearFilter      = signal('');   // 'YYYY'
   selectedYear = new Date().getFullYear();
   viewMode = signal<'table' | 'calendar'>('table');
+
+  /** Pays choisi pour le calendrier en multi-pays. */
+  readonly pickedCalendarPaysId = signal<number | null>(null);
+
+  /** Pays montré par le calendrier : le choix s'il est listé, sinon le pays par défaut. */
+  readonly calendarPaysId = computed<number | null>(() => {
+    const picked = this.pickedCalendarPaysId();
+    return picked != null && this.listPaysIds().includes(picked) ? picked : this.mainPaysId();
+  });
+
+  readonly calendarHolidays = computed(() => {
+    if (!this.multiPays()) return this.holidays();
+    const pays = this.calendarPaysId();
+    return this.holidays().filter(h => h.paysId === pays);
+  });
+
+  readonly calendarIsoCode = computed(() => this.paysIso(this.calendarPaysId()) || this.paysIsoCode());
+
+  onCalendarPaysPick(value: string | undefined): void {
+    const id = Number(value);
+    if (Number.isInteger(id) && id > 0) this.pickedCalendarPaysId.set(id);
+  }
 
   /** Steps of the card's page guide. */
   readonly guideSteps = GUIDE_STEPS;
@@ -370,7 +476,10 @@ export class HolidaysAdminComponent implements OnChanges {
     const year = this.holidayYears().length > 1 ? this.yearFilter() : '';
     const list = this.holidays().filter(h =>
       matchesBool(h.isRecurring, recurring) && (!year || h.dateHoliday?.startsWith(year)));
-    return searchRows(list, this.searchQuery(), h => [this.fmtDate(h.dateHoliday), h.frenchLabel, h.englishLabel]);
+    return searchRows(list, this.searchQuery(), h => [
+      this.fmtDate(h.dateHoliday), h.frenchLabel, h.englishLabel,
+      this.multiPays() ? this.paysName(h.paysId) : null,
+    ]);
   });
 
   currentPage = signal(0);
@@ -382,13 +491,20 @@ export class HolidaysAdminComponent implements OnChanges {
   private readonly memory = rememberAdminState('holidays', {
     viewMode: this.viewMode, searchQuery: this.searchQuery, sort: this.sort, currentPage: this.currentPage,
     recurringFilter: this.recurringFilter, yearFilter: this.yearFilter,
+    pickedCalendarPaysId: this.pickedCalendarPaysId,
   });
+
+  /** Tri des colonnes : celles de `HOLIDAY_SORT` + le pays (par nom). */
+  private readonly holidaySort: Record<string, (h: Holiday) => string | number | null> = {
+    ...HOLIDAY_SORT,
+    pays: h => this.paysName(h.paysId) || null,
+  };
 
   readonly totalPages = computed(() => Math.max(1, Math.ceil(this.filteredHolidays().length / PAGE_SIZE)));
 
   readonly pagedHolidays = computed(() => {
     const start = this.currentPage() * PAGE_SIZE;
-    return sortByColumn(this.filteredHolidays(), this.sort(), HOLIDAY_SORT).slice(start, start + PAGE_SIZE);
+    return sortByColumn(this.filteredHolidays(), this.sort(), this.holidaySort).slice(start, start + PAGE_SIZE);
   });
 
   readonly paginationConfig: PaginationConfig = {
@@ -403,7 +519,7 @@ export class HolidaysAdminComponent implements OnChanges {
     return [
       { key: 'dateHoliday', label: this.translate.instant('ADMIN.catalog.holidays.colDate'), sortable: true },
       { key: 'frenchLabel', label: this.translate.instant('ADMIN.catalog.holidays.colName'), sortable: true },
-      { key: 'pays',        label: this.translate.instant('ADMIN.catalog.holidays.colCountry') },
+      { key: 'pays',        label: this.translate.instant('ADMIN.catalog.holidays.colCountry'), sortable: true },
       { key: 'isRecurring', label: this.translate.instant('ADMIN.catalog.holidays.colRecurring'), sortable: true },
     ];
   });
@@ -412,7 +528,7 @@ export class HolidaysAdminComponent implements OnChanges {
     this.pagedHolidays().map(h => ({
       dateHoliday: h.dateHoliday,
       frenchLabel: h.frenchLabel,
-      pays:        this.paysLabel(),
+      pays:        this.paysName(h.paysId),
       isRecurring: h.isRecurring,
       _source:     h,
     })),
@@ -474,16 +590,17 @@ export class HolidaysAdminComponent implements OnChanges {
     this.currentPage.set(0);
   });
 
-  /** Set only when the `paysId` passed in is outside the caller's scope (see constructor). */
-  private readonly scopeFallback = signal<number | null>(null);
-
-  /**
-   * The entity whose holidays are listed: the one /rh/admin passes (from the navbar flags),
-   * unless it is outside the caller's scope — then the first entity they do have.
-   * The add/edit modal's own country field (super admin) only decides where a holiday is
-   * SAVED (`selectedPaysId`); it no longer moves the list.
-   */
-  readonly activePaysId = computed(() => this.scopeFallback() ?? this.paysId());
+  /** Recharge à chaque VRAI changement des pays listés, une fois le périmètre reçu. */
+  private loadedKey: string | null = null;
+  private readonly followPays = effect(() => {
+    const key = this.listPaysIds().join(',');
+    const ready = this.scopeLoaded();
+    untracked(() => {
+      if (!ready || key === this.loadedKey) return;
+      this.loadedKey = key;
+      this.load();
+    });
+  });
 
   constructor() {
     // Scoped server-side to the caller's role perimeter, and loaded for EVERYONE rather than
@@ -491,16 +608,8 @@ export class HolidaysAdminComponent implements OnChanges {
     // reach only the one on their own profile. The endpoint decides what is offered, so the
     // picker can never show an entity the save would refuse.
     this.holidayScopeSvc.scopedPays().subscribe({
-      next: list => {
-        this.availablePays.set(list);
-        // Default to the caller's own entity when it is in scope; otherwise the first one
-        // they do have, so the screen is never pointed at something they cannot read.
-        if (!list.some(p => p.id === this.paysId()) && list.length) {
-          this.scopeFallback.set(list[0].id);
-        }
-        this.load();
-      },
-      error: () => this.availablePays.set([]),
+      next: list => { this.availablePays.set(list); this.scopeLoaded.set(true); },
+      error: () => { this.availablePays.set([]); this.scopeLoaded.set(true); },
     });
   }
 
@@ -518,17 +627,33 @@ export class HolidaysAdminComponent implements OnChanges {
 
   form = { dateHoliday: '', frenchLabel: '', englishLabel: '', isRecurring: false };
 
-  ngOnChanges() {
-    this.load();
-  }
+  /** Jeton du dernier chargement : une réponse d'une ancienne sélection de pays est ignorée. */
+  private loadSeq = 0;
 
-
+  /**
+   * Un appel par pays listé, fusionnés et rangés par pays (ordre des drapeaux) puis par date.
+   * Un pays refusé ne bloque pas les autres ; il est nommé dans le bandeau d'erreur.
+   */
   load() {
+    const ids = this.listPaysIds();
+    const seq = ++this.loadSeq;
+    const failed: number[] = [];
     this.loading.set(true);
-    this.svc.listHolidays(this.activePaysId(), this.selectedYear).pipe(catchError(() => of([]))).subscribe(hs => {
-      this.holidays.set(hs);
-      this.loading.set(false);
-    });
+    this.error.set(null);
+    loadPerPays(ids, p => this.svc.listHolidays(p, this.selectedYear).pipe(tap({ error: () => failed.push(p) })))
+      .subscribe(({ items, allFailed }) => {
+        if (seq !== this.loadSeq) return;
+        const rank = (id: number) => { const i = ids.indexOf(id); return i < 0 ? Number.MAX_SAFE_INTEGER : i; };
+        this.holidays.set([...items].sort((a, b) =>
+          (rank(a.paysId) - rank(b.paysId)) || (a.dateHoliday ?? '').localeCompare(b.dateHoliday ?? '')));
+        if (allFailed && ids.length) {
+          this.error.set(this.translate.instant('ADMIN.catalog.holidays.error'));
+        } else if (failed.length) {
+          this.error.set(this.translate.instant('ADMIN.multiPays.loadErrorPays',
+            { pays: failed.map(id => this.paysName(id)).join(', ') }));
+        }
+        this.loading.set(false);
+      });
   }
 
   fmtDate(iso: string): string {
@@ -550,17 +675,18 @@ export class HolidaysAdminComponent implements OnChanges {
     this.form.dateHoliday = v instanceof Date ? this.toLocalIso(v) : '';
   }
 
-  openAdd(prefillDate?: string) {
+  openAdd(prefillDate?: string, paysId?: number | null) {
     this.editTarget.set(null);
     this.form = { dateHoliday: prefillDate ?? '', frenchLabel: '', englishLabel: '', isRecurring: false };
-    this.selectedPaysId.set(this.activePaysId());
+    this.selectedPaysId.set(paysId ?? this.mainPaysId());
     this.modalError.set(null);
     this.openModal(this.translate.instant('ADMIN.catalog.holidays.modalTitleNew'));
   }
 
   onCalendarDayClick(date: Date): void {
     if (!this.canCreate()) return;   // RH-050: a reader clicks a day without opening the form
-    this.openAdd(this.toLocalIso(date));
+    // Le jour cliqué appartient au calendrier du pays montré.
+    this.openAdd(this.toLocalIso(date), this.calendarPaysId());
   }
 
   openEdit(h: Holiday) {
@@ -582,8 +708,9 @@ export class HolidaysAdminComponent implements OnChanges {
 
   save() {
     this.saving.set(true);
-    // The modal's country (super admin may pick another one), else the listed entity.
-    const paysId = this.selectedPaysId() ?? this.activePaysId();
+    // Le pays de la fenêtre (celui de la ligne en modification), sinon le pays par défaut.
+    const paysId = this.selectedPaysId() ?? this.editTarget()?.paysId ?? this.mainPaysId();
+    if (paysId == null) { this.saving.set(false); this.modalError.set(this.translate.instant('ADMIN.catalog.holidays.error')); return; }
     const dto = { paysId, ...this.form };
     const obs = this.editTarget()
       ? this.svc.updateHoliday(this.editTarget()!.id, dto)

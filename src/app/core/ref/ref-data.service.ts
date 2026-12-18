@@ -3,7 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { Observable, of } from 'rxjs';
 import { catchError, shareReplay } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
-import { RefDataItem, CreateRefDataRequest, TimezoneOption, PaysTimezone } from './ref-data.model';
+import { RefDataItem, CreateRefDataRequest, TimezoneOption, PaysTimezone, MissionExpenseType, SaveMissionExpenseTypeRequest } from './ref-data.model';
 
 @Injectable({ providedIn: 'root' })
 export class RefDataService {
@@ -56,6 +56,26 @@ export class RefDataService {
   delete(type: string, id: number, paysId?: number): Observable<void> {
     this.invalidate(type, paysId);
     return this.http.delete<void>(`${this.base}/${type}/${id}`);
+  }
+
+  /**
+   * Mission expense types (Admin › Listes de référence, V156). Active ones for the editor's
+   * choice; `includeInactive` also returns the deactivated ones (labels of older lines).
+   */
+  getMissionExpenseCategories(includeInactive = false): Observable<MissionExpenseType[]> {
+    const key = includeInactive ? 'mission-expense-categories_all' : 'mission-expense-categories';
+    return this.cached(key, this.http.get<MissionExpenseType[]>(
+      `${this.base}/mission-expense-categories${includeInactive ? '?includeInactive=true' : ''}`,
+    ).pipe(catchError(() => of([])))) as Observable<MissionExpenseType[]>;
+  }
+
+  /** Adds (`id` null) or edits a mission expense type with its sub-expenses (V157). */
+  saveMissionExpenseType(id: number | null, req: SaveMissionExpenseTypeRequest): Observable<MissionExpenseType> {
+    this.invalidate('mission-expense-categories');
+    const url = `${this.base}/mission-expense-categories`;
+    return id == null
+      ? this.http.post<MissionExpenseType>(url, req)
+      : this.http.put<MissionExpenseType>(`${url}/${id}`, req);
   }
 
   getItAssetTypes(): Observable<RefDataItem[]> {
@@ -112,5 +132,6 @@ export class RefDataService {
   private invalidate(type: string, paysId?: number): void {
     const key = paysId ? `${type.replace('-','_').replace('-','_')}_${paysId}` : type;
     this.cache.delete(key);
+    this.cache.delete(`${key}_all`);
   }
 }

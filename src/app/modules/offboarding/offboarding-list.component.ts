@@ -18,6 +18,7 @@ import {
   SearchToolbarComponent,
   SearchToolbarFilterConfig,
   TabItem,
+  BreadcrumbItem,
   TabsComponent,
   ToolbarToggleOption,
   tabParam,
@@ -126,6 +127,20 @@ export class OffboardingListComponent implements OnInit {
       { id: 'history', label: this.translate.instant('HISTORY.TAB'),              icon: 'history' },
     ];
   });
+
+  /** Offboarding (— motif) › onglet actif. The title crumb carries no link: the lib renders
+   *  it as a button and onCrumb() goes back to the first tab. */
+  readonly breadcrumbs = computed<BreadcrumbItem[]>(() => {
+    const tab = this.tabs().find(t => t.id === this.activeTab());
+    return [
+      { label: this.pageTitle() },
+      ...(tab ? [{ label: tab.label }] : []),
+    ];
+  });
+
+  onCrumb(crumb: BreadcrumbItem): void {
+    if (!crumb.link) this.activeTab.set('files');
+  }
 
   /**
    * The history of this page's population — one departure reason on a /type/:reason page.

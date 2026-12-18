@@ -1,6 +1,8 @@
 import {
-  Component, OnChanges, SimpleChanges, inject, input, signal, computed, viewChild,
+  Component, effect, inject, input, signal, computed, untracked, viewChild,
 } from '@angular/core';
+import { forkJoin } from 'rxjs';
+import { injectAdminViewPays, loadPerPays } from './admin-view-pays';
 import {
   ButtonComponent, FormFieldComponent, SelectComponent, SelectOption, CardComponent,
   StatusBadgeComponent, BadgeOptions, DataTableComponent, DafCellDirective,
@@ -16,7 +18,6 @@ import {
   BreakTemplateDto, CreateBreakTemplateRequest,
 } from './breaks/break.model';
 import { WorkingTimeRegime } from './regimes/regime.model';
-import { CountryPickerService } from '../../core/country-picker.service';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { rankIn, searchRows } from '../../shared/table-sort.utils';
 import { adminLabel } from '../../shared/utils/admin-label.utils';
@@ -71,7 +72,7 @@ const GUIDE_STEPS: GuideStep[] = [
         <p style="font-size:var(--text-body-sm);color:var(--color-on-surface-variant);margin:3px 0 0;">{{ 'ADMIN.regimes.breaks.subtitle' | translate }}</p>
       </div>
 
-      <!-- Same bar as the other lists: search, the Régime (and, super admin, Pays) filter
+      <!-- Same bar as the other lists: search, the Régime (and, en multi-pays, Pays) filter
            panel — one régime's table shown at a time instead of every régime stacked —
            "Nouveau modèle" (ADMIN_BREAKS only), and [table] puts the table's reset +
            column picker right of Filtres. -->
@@ -99,10 +100,20 @@ const GUIDE_STEPS: GuideStep[] = [
           <p style="font-size:var(--text-body-sm);font-weight:700;text-transform:uppercase;letter-spacing:.4px;color:var(--color-on-surface-variant);margin:0 0 14px;">{{ 'ADMIN.regimes.breaks.formTitle' | translate }}</p>
           @if (formError()) { <div style="background:var(--color-error-container);border-radius:8px;padding:10px;font-size:var(--text-body-sm);color:var(--color-on-error-container);margin-bottom:12px;">{{ formError() }}</div> }
           <div class="ba-form-grid">
+            <!-- Plusieurs pays affichés : on choisit d'abord le pays, puis un régime DE ce pays. -->
+            @if (multiPays()) {
+              <div class="ba-form-span2">
+                <daf-select
+                  [options]="paysOptions()"
+                  [selected]="formPaysId() ? [formPaysId()] : []"
+                  [config]="{ label: ('ADMIN.multiPays.paysLabel' | translate), hint: ('ADMIN.multiPays.paysHint' | translate), searchable: true, fullWidth: true }"
+                  (selectedChange)="onFormPaysChange($event[0])" />
+              </div>
+            }
             <div class="ba-form-span2">
               <daf-select
                 [selected]="formRegimeId ? [String(formRegimeId)] : []"
-                [options]="regimeOptions()"
+                [options]="formRegimeOptions()"
                 [config]="{ label: ('ADMIN.regimes.breaks.regime' | translate), placeholder: ('ADMIN.regimes.breaks.regimePlaceholder' | translate), fullWidth: true }"
                 (selectedChange)="formRegimeId = $event[0] ? Number($event[0]) : 0" />
             </div>
@@ -186,6 +197,12 @@ const GUIDE_STEPS: GuideStep[] = [
         } @else {
           <div class="table-scroll" data-guide="breaks-table">
           <daf-data-table #breaksTable [columns]="columns()" [rows]="filteredRows()" [config]="tableConfig()">
+            <ng-template dafCell="pays" let-row>
+              <span class="ba-pays">
+                @if (paysFlag(row['_source'].paysId); as flag) { <span [class]="flag"></span> }
+                {{ row['pays'] }}
+              </span>
+            </ng-template>
             <ng-template dafCell="deductionType" let-row>
               <daf-badge [label]="row['deductionType']" [options]="deductionBadgeOptions(row['deductionType'])" />
             </ng-template>
@@ -201,7 +218,7 @@ const GUIDE_STEPS: GuideStep[] = [
 
   <!-- Legal rules tab -->
   @if (activeTab() === 'legal-rules') {
-    <app-legal-rules-admin [paysId]="effectivePaysId()" />
+    <app-legal-rules-admin [paysId]="paysId()" />
   }
 </div>
   `,
@@ -216,6 +233,7 @@ const GUIDE_STEPS: GuideStep[] = [
     .ba-form-grid { display:grid;grid-template-columns:1fr 1fr;gap:12px }
     .ba-form-span2 { grid-column:span 2 }
     .table-scroll { overflow-x:auto }
+    .ba-pays { display:inline-flex;align-items:center;gap:6px;white-space:nowrap }
 
     @media (max-width: 560px) {
       .ba-form-grid { grid-template-columns:1fr }
@@ -223,29 +241,41 @@ const GUIDE_STEPS: GuideStep[] = [
     }
   `],
 })
-export class BreaksAdminComponent implements OnChanges {
+export class BreaksAdminComponent {
   private breakSvc  = inject(BreakService);
   private statusSvc = inject(PointageStatusService);
   private regimeSvc = inject(RegimeService);
   private modal     = inject(ModalService);
   private translate = inject(TranslateService);
   protected perms   = inject(PermissionService);
-  private countryPicker = inject(CountryPickerService);
 
-  readonly paysId = input<number>(179);
+  /** L'entité que passe /rh/admin (repli quand aucun pays n'est connu). */
+  readonly paysId = input<number | null>(179);
 
   /**
-   * « Pays » filter shown when the role's perimeter covers several entities (the
-   * /api/hr/ref/pays/header list, the same as the sidebar picker) — no code (review RH-050;
-   * was RH_SUPER_ADMIN, which the server ignores). The server refuses an entity outside it.
+   * Pays affichés : drapeaux cochés, sinon tous ceux du sélecteur (voir `injectAdminViewPays`).
+   * Remplace l'ancien champ « Pays » réservé au super admin : on choisit les pays par les drapeaux.
    */
-  readonly canPickPays = computed(() => this.countryPicker.multiCountry());
-  /** The pick from the "Pays" filter field — null falls back to the input. */
-  overridePaysId = signal<number | null>(null);
-  readonly effectivePaysId = computed(() => this.overridePaysId() ?? this.paysId());
+  private readonly view = injectAdminViewPays(() => this.paysId());
+  readonly multiPays   = this.view.multi;
+  readonly paysOptions = this.view.options;
+  readonly paysFlag    = this.view.flag;
+  readonly paysLabel   = this.view.label;
 
-  readonly paysOptions = computed<SelectOption[]>(() =>
-    this.countryPicker.countries().map(p => ({ value: String(p.id), label: p.label })));
+  /** Filtre « Pays » du panneau (multi-pays) : null = tous les pays affichés. */
+  filterPaysId = signal<number | null>(null);
+
+  /** Pays d'un régime (le DTO le porte ; sinon celui de l'appel qui l'a renvoyé). */
+  private regimePays = new Map<number, number>();
+  regimePaysId(r: WorkingTimeRegime): number | null {
+    return this.regimePays.get(r.id) ?? r.paysId ?? null;
+  }
+
+  /** Régimes du filtre Pays (tous en vue mono-pays). */
+  readonly visibleRegimes = computed(() => {
+    const pays = this.multiPays() ? this.filterPaysId() : null;
+    return pays == null ? this.regimes() : this.regimes().filter(r => this.regimePaysId(r) === pays);
+  });
 
   activeTab     = signal<BreakTab>('templates');
 
@@ -278,14 +308,15 @@ export class BreaksAdminComponent implements OnChanges {
         placeholder: this.translate.instant('ADMIN.regimes.breaks.regimePlaceholder'),
       },
     ];
-    // Several entities in the perimeter: browse another one's break configuration.
-    if (this.canPickPays()) {
+    // Plusieurs pays affichés : resserrer les régimes proposés sur un pays.
+    if (this.multiPays()) {
       fields.push({
         name: 'paysId',
-        label: this.translate.instant('ADMIN.catalog.holidays.colCountry'),
+        label: this.translate.instant('ADMIN.multiPays.colPays'),
         type: 'select',
         options: this.paysOptions(),
         searchable: true,
+        placeholder: this.translate.instant('ADMIN.filters.all'),
       });
     }
     return fields;
@@ -297,7 +328,7 @@ export class BreaksAdminComponent implements OnChanges {
     showReset: false,
     initialValues: {
       regimeId: this.filterRegimeId() ? String(this.filterRegimeId()) : null,
-      paysId: this.overridePaysId() ? String(this.overridePaysId()) : null,
+      paysId: this.filterPaysId() ? String(this.filterPaysId()) : null,
     },
   }));
 
@@ -308,11 +339,11 @@ export class BreaksAdminComponent implements OnChanges {
   readonly searchQuery = signal('');
 
   // ── Mémoire de la section ──────────────────────────────────────────────────
-  /** Onglet, régime, pays (super admin) et recherche gardés tant qu'on reste dans /rh/admin
+  /** Onglet, régime, filtre pays et recherche gardés tant qu'on reste dans /rh/admin
    *  (voir `rememberAdminState`). */
   private readonly memory = rememberAdminState('breaks', {
     activeTab: this.activeTab, filterRegimeId: this.filterRegimeId,
-    overridePaysId: this.overridePaysId, searchQuery: this.searchQuery,
+    filterPaysId: this.filterPaysId, searchQuery: this.searchQuery,
   });
 
   onSearch(value: string): void {
@@ -323,14 +354,20 @@ export class BreaksAdminComponent implements OnChanges {
     const regime = result['regimeId'];
     this.filterRegimeId.set(typeof regime === 'string' && regime ? Number(regime) : null);
 
-    if (this.canPickPays()) {
+    if (this.multiPays()) {
       const pays = result['paysId'];
-      const nextPaysId = typeof pays === 'string' && pays ? Number(pays) : null;
-      if (nextPaysId !== this.overridePaysId()) {
-        this.overridePaysId.set(nextPaysId);
-        this.loadAll();
-      }
+      this.filterPaysId.set(typeof pays === 'string' && pays ? Number(pays) : null);
+      // Régime d'un autre pays que celui filtré → premier régime du pays filtré.
+      this.ensureRegimeVisible();
     }
+  }
+
+  /** Le régime montré doit faire partie des régimes visibles ; sinon le premier d'entre eux. */
+  private ensureRegimeVisible(): void {
+    const visible = this.visibleRegimes();
+    const current = this.filterRegimeId();
+    if (current !== null && visible.some(r => r.id === current)) return;
+    this.filterRegimeId.set(visible.length ? visible[0].id : null);
   }
 
   readonly typeOptions = computed<SelectOption[]>(() => {
@@ -350,10 +387,36 @@ export class BreaksAdminComponent implements OnChanges {
     ];
   });
 
+  /** Libellé d'un régime ; en multi-pays, préfixé de son pays (deux pays ont souvent les mêmes noms). */
+  private regimeOptionLabel(r: WorkingTimeRegime, withPays: boolean): string {
+    const base = `${adminLabel(r, this.translate)} ·${r.hoursPerWeek}${this.translate.instant('ADMIN.regimes.common.hoursPerWeekShort')}`;
+    return withPays ? `${this.paysLabel(this.regimePaysId(r))} · ${base}` : base;
+  }
+
   regimeOptions = computed<SelectOption[]>(() => {
     this.translate.currentLang();
-    return this.regimes().map(r => ({ value: String(r.id), label: `${adminLabel(r, this.translate)} ·${r.hoursPerWeek}${this.translate.instant('ADMIN.regimes.common.hoursPerWeekShort')}` }));
+    const withPays = this.multiPays() && this.filterPaysId() == null;
+    return this.visibleRegimes().map(r => ({ value: String(r.id), label: this.regimeOptionLabel(r, withPays) }));
   });
+
+  /** Pays choisi dans le formulaire de création (id en chaîne, pour `daf-select`). */
+  readonly formPaysId = signal<string>('');
+
+  /** Régimes proposés à la création : ceux DU pays choisi (tous en vue mono-pays). */
+  readonly formRegimeOptions = computed<SelectOption[]>(() => {
+    this.translate.currentLang();
+    if (!this.multiPays()) return this.regimes().map(r => ({ value: String(r.id), label: this.regimeOptionLabel(r, false) }));
+    const pays = Number(this.formPaysId());
+    return this.regimes().filter(r => this.regimePaysId(r) === pays)
+      .map(r => ({ value: String(r.id), label: this.regimeOptionLabel(r, false) }));
+  });
+
+  onFormPaysChange(value: string | undefined): void {
+    if ((value ?? '') === this.formPaysId()) return;
+    this.formPaysId.set(value ?? '');
+    // Le régime choisi appartenait à l'ancien pays : on le retire.
+    this.formRegimeId = 0;
+  }
 
   /**
    * Library table tools are on, same as the other RH tables. **No `manualSort`**: the break
@@ -365,6 +428,9 @@ export class BreaksAdminComponent implements OnChanges {
     this.translate.currentLang();
     const b = (row: TableRow) => row['_source'] as BreakTemplateDto;
     return [
+      ...(this.multiPays()
+        ? [{ key: 'pays', label: this.translate.instant('ADMIN.multiPays.colPays'), sortable: true, width: '150px' } as TableColumn]
+        : []),
       { key: 'labelFr', label: this.translate.instant('ADMIN.regimes.breaks.columns.label'), sortable: true },
       // Most binding first: mandatory → automatic → optional.
       { key: 'deductionType', label: this.translate.instant('ADMIN.regimes.breaks.columns.type'), sortable: true,
@@ -409,6 +475,7 @@ export class BreaksAdminComponent implements OnChanges {
 
   rowsFor(templates: BreakTemplateDto[]): TableRow[] {
     return templates.map(t => ({
+      pays: this.paysLabel(t.paysId),
       labelFr: adminLabel(t, this.translate),
       deductionType: t.deductionType,
       durationMin: t.durationMin,
@@ -462,8 +529,9 @@ export class BreaksAdminComponent implements OnChanges {
 
   readonly filteredTemplates = computed(() => {
     const regimeId = this.filterRegimeId();
-    if (regimeId === null) return this.templates();
-    return this.templates().filter(t => t.regimeId === regimeId);
+    if (regimeId !== null) return this.templates().filter(t => t.regimeId === regimeId);
+    const pays = this.multiPays() ? this.filterPaysId() : null;
+    return pays == null ? this.templates() : this.templates().filter(t => t.paysId === pays);
   });
 
   /** Not paginated: the search simply narrows the selected régime's rows. */
@@ -473,32 +541,51 @@ export class BreaksAdminComponent implements OnChanges {
     return searchRows(this.rowsFor(this.filteredTemplates()), this.searchQuery(), r => [
       r['labelFr'], r['deductionType'], `${r['durationMin']} ${min}`,
       r['appliesToDays'], r['schedule'], r['trigger'], r['statusCode'],
+      this.multiPays() ? r['pays'] : null,
     ]);
   });
 
-  constructor() {
-    this.countryPicker.load();
-  }
+  /**
+   * Recharge à chaque VRAI changement de pays affichés (drapeaux ou entité). Premier passage :
+   * on garde le régime et le filtre pays restaurés (`rememberAdminState`) s'ils existent encore.
+   */
+  private loadedKey: string | null = null;
+  private readonly followPays = effect(() => {
+    const key = this.view.key();
+    untracked(() => {
+      if (key === this.loadedKey) return;
+      const first = this.loadedKey === null;
+      this.loadedKey = key;
+      this.loadAll(first);
+    });
+  });
 
-  ngOnChanges(changes: SimpleChanges): void {
-    // Premier passage : on garde le régime restauré (`rememberAdminState`) s'il existe encore.
-    if (changes['paysId']) this.loadAll(changes['paysId'].firstChange);
-  }
+  /** Jeton du dernier chargement : une réponse d'une ancienne sélection de pays est ignorée. */
+  private loadSeq = 0;
 
+  /** Un appel par pays affiché (régimes et modèles), fusionnés et rangés par pays. */
   loadAll(keepRegime = false): void {
+    const ids = this.view.ids();
+    const seq = ++this.loadSeq;
     this.isLoading.set(true);
     const kept = keepRegime ? this.filterRegimeId() : null;
     if (!keepRegime) this.filterRegimeId.set(null);
-    this.regimeSvc.getRegimes(this.effectivePaysId()).subscribe({
-      next: rs => {
-        this.regimes.set(rs);
-        if (kept !== null && rs.some(r => r.id === kept)) return;
-        this.filterRegimeId.set(rs.length ? rs[0].id : null);
-      },
-    });
-    this.breakSvc.getTemplatesForPays(this.effectivePaysId()).subscribe({
-      next: ts => { this.templates.set(ts); this.isLoading.set(false); },
-      error: () => this.isLoading.set(false),
+    // Filtre pays restauré qui n'est plus affiché → tous.
+    const fp = this.filterPaysId();
+    if (fp != null && !ids.includes(fp)) this.filterPaysId.set(null);
+    forkJoin([
+      loadPerPays(ids, p => this.regimeSvc.getRegimes(p)),
+      loadPerPays(ids, p => this.breakSvc.getTemplatesForPays(p)),
+    ]).subscribe(([regimes, templates]) => {
+      if (seq !== this.loadSeq) return;
+      this.regimePays = new Map();
+      regimes.byPays.forEach((list, p) => list.forEach(r => this.regimePays.set(r.id, p)));
+      const rank = (r: WorkingTimeRegime) => this.view.rank(this.regimePaysId(r));
+      this.regimes.set([...regimes.items].sort((a, b) => rank(a) - rank(b)));
+      this.templates.set([...templates.items].sort((a, b) => this.view.rank(a.paysId) - this.view.rank(b.paysId)));
+      if (kept !== null) this.filterRegimeId.set(kept);
+      this.ensureRegimeVisible();
+      this.isLoading.set(false);
     });
   }
 
@@ -506,8 +593,14 @@ export class BreaksAdminComponent implements OnChanges {
     const opening = !this.showCreateForm();
     this.showCreateForm.set(opening);
     // Defaults the create form to whichever régime is currently filtered, since that's
-    // the table the new row will actually show up in.
-    if (opening) this.formRegimeId = this.filterRegimeId() ?? 0;
+    // the table the new row will actually show up in — et donc à son pays.
+    if (opening) {
+      const regimeId = this.filterRegimeId();
+      const regime = this.regimes().find(r => r.id === regimeId);
+      const pays = (regime ? this.regimePaysId(regime) : null) ?? this.filterPaysId() ?? this.view.main();
+      this.formPaysId.set(pays != null ? String(pays) : '');
+      this.formRegimeId = regimeId ?? 0;
+    }
   }
 
   saveTemplate(): void {
@@ -515,10 +608,17 @@ export class BreaksAdminComponent implements OnChanges {
       this.formError.set(this.translate.instant('ADMIN.regimes.breaks.errorRequired'));
       return;
     }
+    // Le pays DU régime choisi (un modèle de pause appartient au pays de son régime).
+    const regime = this.regimes().find(r => r.id === this.formRegimeId);
+    const paysId = (regime ? this.regimePaysId(regime) : null) ?? (Number(this.formPaysId()) || this.view.main());
+    if (paysId == null) {
+      this.formError.set(this.translate.instant('ADMIN.regimes.breaks.errorRequired'));
+      return;
+    }
     this.isSaving.set(true);
     this.formError.set(null);
     const req: CreateBreakTemplateRequest = {
-      paysId: this.effectivePaysId(),
+      paysId,
       regimeId: this.formRegimeId,
       labelFr: this.formLabelFr,
       labelEn: this.formLabelEn || undefined,

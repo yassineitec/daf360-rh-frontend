@@ -3,7 +3,7 @@ import { injectHeaderPays } from '../../core/header-pays';
 import { Router } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { PageGuideComponent } from '../../shared/guide/page-guide.component';
-import { ItProvisioningTabsComponent } from './it-provisioning-tabs.component';
+import { ItProvisioningTabsComponent, itProvisioningBreadcrumbs } from './it-provisioning-tabs.component';
 import { ItProvisioningKpisComponent } from './it-provisioning-kpis.component';
 import { GuideStep } from '../../shared/guide/page-guide.types';
 import {
@@ -128,6 +128,12 @@ export class ItProvisioningHistoryComponent implements OnInit {
   private service   = inject(ItProvisioningService);
   private router    = inject(Router);
   private translate = inject(TranslateService);
+
+  /** Provisioning IT › Historique (le titre ramène à « Dossiers en cours »). */
+  readonly breadcrumbs = computed(() => {
+    this.translate.currentLang();
+    return itProvisioningBreadcrumbs(this.translate, 'history');
+  });
 
   // ── Data ───────────────────────────────────────────────────────────────────
   readonly items     = signal<ProvisioningListItem[]>([]);

@@ -1,3 +1,6 @@
+import { ExcelExportButtonComponent } from '../../shared/excel-export-button.component';
+import { saveBlob } from '../../shared/utils/file-download.utils';
+import { missionExportRequest } from './mission-export';
 import { Component, computed, effect, inject, OnInit, signal, untracked, viewChild } from '@angular/core';
 import { catchError, of, Subscription } from 'rxjs';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -28,6 +31,7 @@ import { MissionDetailDrawerComponent } from './mission-detail-drawer.component'
 import { employeeOptions, errorMessage, matchesPeriod } from './mission-display';
 import { MissionsCardsSectionComponent } from './sections/missions-cards-section.component';
 import { MissionSort, MissionsTableSectionComponent, sortMissions } from './sections/missions-table-section.component';
+import { NoticeComponent } from '../../shared/notice.component';
 
 const PAGE_SIZE = 10;
 const PAGE_SIZE_OPTIONS = [10, 20, 50, 100];
@@ -52,7 +56,8 @@ const GUIDE_STEPS: GuideStep[] = [
   selector: 'rh-missions-history',
   standalone: true,
   imports: [
-    MetricCardComponent, PageComponent, PageHeaderComponent, PaginationComponent,
+    ExcelExportButtonComponent,
+    NoticeComponent, MetricCardComponent, PageComponent, PageHeaderComponent, PaginationComponent,
     SearchToolbarComponent, MissionsCardsSectionComponent, MissionsTableSectionComponent,
     MissionDetailDrawerComponent, TranslatePipe, PageGuideComponent,
   ],
@@ -65,6 +70,24 @@ export class MissionsHistoryComponent implements OnInit {
   private svc = inject(MissionService);
   private translate = inject(TranslateService);
   private notify = inject(NotificationService);
+
+  /** Excel export in progress: the button's spinner, and a guard against a double click. */
+  readonly exporting = signal(false);
+
+  /** Every mission the screen lists (filters, search, sort; all pages) as an Excel file. */
+  exportExcel(): void {
+    const items = this.sortedItems();
+    if (!items.length || this.exporting()) return;
+    const request = missionExportRequest('history', items, k => this.translate.instant(k));
+    this.exporting.set(true);
+    this.svc.exportXlsx(request).subscribe({
+      next: blob => { saveBlob(blob, request.fileName); this.exporting.set(false); },
+      error: () => {
+        this.exporting.set(false);
+        this.notify.error(this.translate.instant('COMMON.exportError'));
+      },
+    });
+  }
   private userStore = inject(UserStore);
 
   readonly missions = signal<Mission[]>([]);
@@ -88,7 +111,7 @@ export class MissionsHistoryComponent implements OnInit {
   readonly loading = signal(false);
   readonly error = signal<string | null>(null);
 
-  readonly viewMode = signal<ViewMode>('list');
+  readonly viewMode = signal<ViewMode>('grid');
   readonly search = signal('');
   readonly statusFilter = signal<string[]>([]);
   readonly periodFilter = signal<Date[] | null>(null);

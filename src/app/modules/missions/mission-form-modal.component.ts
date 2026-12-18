@@ -8,11 +8,13 @@ import {
 import type { SelectOption } from '@khalilrebhiitec/daf360';
 
 import { DafModalComponent } from '../../shared/daf-modal.component';
+import { CityAutocompleteComponent } from './city-autocomplete.component';
 import { dateToIso } from '../../shared/date-picker.utils';
 import {
   Mission, MissionEligibleEmployee, MissionPayload, MissionPaysOption, MissionScope, MISSION_SCOPES,
 } from './mission.model';
 import { durationDays, parseIsoDate } from './mission-display';
+import { NoticeComponent } from '../../shared/notice.component';
 
 /** Select value of the « other country » choice (free text `countryLabel`). */
 const OTHER_COUNTRY = '__OTHER__';
@@ -35,8 +37,8 @@ const OTHER_COUNTRY = '__OTHER__';
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    DafModalComponent, ButtonComponent, FormFieldComponent, MultiDatePickerComponent,
-    SelectComponent, TranslatePipe,
+    NoticeComponent, DafModalComponent, ButtonComponent, FormFieldComponent, MultiDatePickerComponent,
+    SelectComponent, TranslatePipe, CityAutocompleteComponent,
   ],
   template: `
     <app-daf-modal
@@ -48,22 +50,13 @@ const OTHER_COUNTRY = '__OTHER__';
       <div class="flex flex-col gap-5">
 
         @if (error()) {
-          <div class="flex items-center gap-2 rounded-xl bg-danger/10 px-4 py-3 text-sm text-danger">
-            <span class="material-symbols-outlined text-[18px]">error</span>
-            {{ error() }}
-          </div>
+          <rh-notice tone="danger">{{ error() }}</rh-notice>
         }
 
         @if (locked()) {
-          <div class="flex items-start gap-2 rounded-xl bg-primary/5 px-4 py-3 text-sm text-on-surface-variant">
-            <span class="material-symbols-outlined text-[18px] text-primary">info</span>
-            {{ 'MISSIONS.FORM.LOCKED_HINT' | translate }}
-          </div>
+          <rh-notice tone="info">{{ 'MISSIONS.FORM.LOCKED_HINT' | translate }}</rh-notice>
         } @else if (employeeLocked()) {
-          <div class="flex items-start gap-2 rounded-xl bg-primary/5 px-4 py-3 text-sm text-on-surface-variant">
-            <span class="material-symbols-outlined text-[18px] text-primary">info</span>
-            {{ 'MISSIONS.FORM.EMPLOYEE_LOCKED_EXPENSES' | translate }}
-          </div>
+          <rh-notice tone="info">{{ 'MISSIONS.FORM.EMPLOYEE_LOCKED_EXPENSES' | translate }}</rh-notice>
         }
 
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -114,13 +107,12 @@ const OTHER_COUNTRY = '__OTHER__';
               [selected]="selectedCountry()"
               (selectedChange)="onCountryChange($event)" />
           }
-          <daf-form-field
+          <!-- Suggestions of the destination country's cities; free text stays allowed. -->
+          <rh-city-autocomplete
             [value]="form().city"
-            [options]="{
-              label: ('MISSIONS.FORM.CITY' | translate),
-              placeholder: ('MISSIONS.FORM.CITY_PLACEHOLDER' | translate),
-              required: true, maxLength: 120, fullWidth: true
-            }"
+            [country]="cityCountry()"
+            [label]="'MISSIONS.FORM.CITY' | translate"
+            [placeholder]="'MISSIONS.FORM.CITY_PLACEHOLDER' | translate"
             (valueChange)="patch({ city: asText($event) ?? '' })" />
         </div>
 
@@ -297,6 +289,18 @@ export class MissionFormModalComponent {
     ];
   });
 
+  /**
+   * ISO code the city suggestions are restricted to: the employee's pays for a national
+   * mission, the chosen pays for an international one, none for « Autre pays » (free text).
+   */
+  protected readonly cityCountry = computed<string | null>(() => {
+    const f = this.form();
+    if (f.scope === 'INTERNATIONAL' && this.otherCountry()) return null;
+    const id = f.scope === 'NATIONAL' ? this.homePaysId() : f.destinationPaysId;
+    const iso = id ? this.pays().find(p => p.id === id)?.isoCode : null;
+    return iso && /^[A-Za-z]{2}$/.test(iso) ? iso.toUpperCase() : null;
+  });
+
   protected readonly selectedEmployee = computed(() =>
     this.form().employeeUserId ? [String(this.form().employeeUserId)] : []);
 
@@ -324,19 +328,25 @@ export class MissionFormModalComponent {
     const scope = (values[0] as MissionScope) ?? 'NATIONAL';
     if (scope === this.form().scope) return;
     this.otherCountry.set(false);
+    // The city belonged to the previous destination: it is dropped with it.
     this.patch(scope === 'NATIONAL'
-      ? { scope, countryLabel: null, destinationPaysId: this.homePaysIdFor(this.form().employeeUserId) }
-      : { scope, countryLabel: null, destinationPaysId: null });
+      ? { scope, countryLabel: null, destinationPaysId: this.homePaysIdFor(this.form().employeeUserId), city: '' }
+      : { scope, countryLabel: null, destinationPaysId: null, city: '' });
   }
 
   protected onCountryChange(values: string[]): void {
     const raw = values[0] ?? '';
+    // Only a REAL change of country empties the city (a re-emitted selection keeps it).
+    const changed = raw === OTHER_COUNTRY
+      ? !this.otherCountry()
+      : this.otherCountry() || (raw ? Number(raw) : null) !== this.form().destinationPaysId;
+    const city = changed ? { city: '' } : {};
     if (raw === OTHER_COUNTRY) {
       this.otherCountry.set(true);
-      this.patch({ destinationPaysId: null });
+      this.patch({ destinationPaysId: null, ...city });
     } else {
       this.otherCountry.set(false);
-      this.patch({ destinationPaysId: raw ? Number(raw) : null, countryLabel: null });
+      this.patch({ destinationPaysId: raw ? Number(raw) : null, countryLabel: null, ...city });
     }
   }
 
@@ -348,9 +358,14 @@ export class MissionFormModalComponent {
   protected onEmployeeChange(values: string[]): void {
     const id = values[0] ? Number(values[0]) : 0;
     if (id === this.form().employeeUserId) return;
-    this.patch(this.form().scope === 'NATIONAL'
-      ? { employeeUserId: id, destinationPaysId: this.homePaysIdFor(id) }
-      : { employeeUserId: id });
+    if (this.form().scope !== 'NATIONAL') {
+      this.patch({ employeeUserId: id });
+      return;
+    }
+    // National: the destination follows the employee's pays; a city of another pays is dropped.
+    const paysId = this.homePaysIdFor(id);
+    const city = paysId !== this.form().destinationPaysId && this.form().destinationPaysId != null ? { city: '' } : {};
+    this.patch({ employeeUserId: id, destinationPaysId: paysId, ...city });
   }
 
   private homePaysIdFor(employeeId: number): number | null {

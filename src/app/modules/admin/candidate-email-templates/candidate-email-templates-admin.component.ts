@@ -1,5 +1,7 @@
-import { Component, Input, OnChanges, TemplateRef, computed, inject, signal, viewChild } from '@angular/core';
+import { Component, TemplateRef, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
+import { tap } from 'rxjs';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { injectAdminViewPays, loadPerPays } from '../admin-view-pays';
 import {
   ButtonComponent, DafCellDirective, DataTableComponent, FormFieldComponent, FormFieldOptions,
   ModalRef, ModalService, SelectComponent, StatusBadgeComponent, TableColumn, TableConfig, TableRow,
@@ -32,11 +34,14 @@ const CODES: CandidateEmailCode[] = ['OFFER', 'OFFER_REVISED'];
         <div>
           <h2 class="cet-title">{{ 'ADMIN.CANDIDATE_EMAILS.TITLE' | translate }}</h2>
           <p class="cet-sub">{{ 'ADMIN.CANDIDATE_EMAILS.INTRO' | translate }}</p>
+          @if (multiPays()) {
+            <p class="cet-sub">{{ 'ADMIN.multiPays.subtitle' | translate:{ pays: paysNames() } }}</p>
+          }
         </div>
         <daf-button
           [label]="'ADMIN.CANDIDATE_EMAILS.ADD' | translate"
           variant="teal"
-          [options]="{ iconStart: 'add', disabled: !freeCodes().length }"
+          [options]="{ iconStart: 'add', disabled: !freeByPays().length }"
           (onClick)="openCreate()" />
       </div>
 
@@ -45,6 +50,12 @@ const CODES: CandidateEmailCode[] = ['OFFER', 'OFFER_REVISED'];
       }
 
       <daf-data-table [columns]="columns()" [rows]="rows()" [config]="config()">
+        <ng-template dafCell="paysId" let-row>
+          <span class="cet-pays">
+            @if (paysFlag(row['paysId']); as flag) { <span [class]="flag"></span> }
+            {{ paysLabel(row['paysId']) }}
+          </span>
+        </ng-template>
         <ng-template dafCell="state" let-row>
           <daf-badge
             [label]="(row['active'] ? 'ADMIN.CANDIDATE_EMAILS.ACTIVE' : 'ADMIN.CANDIDATE_EMAILS.INACTIVE') | translate"
@@ -52,11 +63,18 @@ const CODES: CandidateEmailCode[] = ['OFFER', 'OFFER_REVISED'];
         </ng-template>
       </daf-data-table>
 
-      <!-- Emails with no template of this entity: the default text is what goes out. -->
-      @if (freeCodes().length) {
+      <!-- Emails with no template of this entity: the default text is what goes out.
+           Plusieurs pays affichés : une ligne par pays concerné. -->
+      @for (f of freeByPays(); track f.paysId) {
         <p class="cet-note">
+          @if (multiPays()) {
+            <span class="cet-pays">
+              @if (paysFlag(f.paysId); as flag) { <span [class]="flag"></span> }
+              <strong>{{ paysLabel(f.paysId) }}</strong>
+            </span> —
+          }
           {{ 'ADMIN.CANDIDATE_EMAILS.DEFAULT_USED' | translate }}
-          @for (c of freeCodes(); track c; let last = $last) {
+          @for (c of f.codes; track c; let last = $last) {
             <strong>{{ ('ADMIN.CANDIDATE_EMAILS.CODE_' + c) | translate }}</strong>@if (!last) {, }
           }
         </p>
@@ -67,6 +85,15 @@ const CODES: CandidateEmailCode[] = ['OFFER', 'OFFER_REVISED'];
       <div class="cet-form">
         @if (formError()) {
           <div class="cet-error">{{ formError() }}</div>
+        }
+
+        <!-- Plusieurs pays affichés : on choisit le pays du nouveau modèle (parmi ceux qui ont un e-mail sans modèle). -->
+        @if (multiPays() && editing() === null) {
+          <daf-select
+            [options]="createPaysOptions()"
+            [selected]="formPaysId() != null ? [formPaysId() + ''] : []"
+            [config]="{ label: ('ADMIN.multiPays.paysLabel' | translate), hint: ('ADMIN.multiPays.paysHint' | translate), searchable: true, fullWidth: true }"
+            (selectedChange)="onFormPaysChange($event[0])" />
         }
 
         <daf-select
@@ -128,6 +155,7 @@ const CODES: CandidateEmailCode[] = ['OFFER', 'OFFER_REVISED'];
     .cet-title  { margin:0; font-size:var(--text-headline-md); font-weight:600; color:var(--color-on-surface); }
     .cet-sub    { margin:3px 0 0; max-width:720px; font-size:var(--text-body-sm); color:var(--color-on-surface-variant); }
     .cet-note   { margin:0; font-size:var(--text-body-sm); color:var(--color-on-surface-variant); }
+    .cet-pays   { display:inline-flex; align-items:center; gap:6px; white-space:nowrap; }
     .cet-error  { padding:10px 14px; border-radius:8px; font-size:var(--text-body-sm); color:var(--color-danger);
                   background:color-mix(in srgb, var(--color-danger) 10%, transparent); }
     .cet-form   { display:flex; flex-direction:column; gap:16px; padding:4px; }
@@ -144,8 +172,31 @@ const CODES: CandidateEmailCode[] = ['OFFER', 'OFFER_REVISED'];
     .cet-actions-right { display:flex; gap:10px; }
   `],
 })
-export class CandidateEmailTemplatesAdminComponent implements OnChanges {
-  @Input() paysId!: number;
+export class CandidateEmailTemplatesAdminComponent {
+  /** L'entité que passe /rh/admin (repli quand aucun pays n'est connu) — un modèle est propre à un pays. */
+  readonly paysId = input<number | null>(null);
+
+  /** Pays affichés : drapeaux cochés, sinon tous ceux du sélecteur (voir `injectAdminViewPays`). */
+  private readonly view = injectAdminViewPays(() => this.paysId());
+  /** Plusieurs pays affichés → colonne Pays + choix du pays à la création. */
+  readonly multiPays = this.view.multi;
+  readonly paysLabel = this.view.label;
+  readonly paysFlag  = this.view.flag;
+  readonly paysNames = computed(() => this.view.ids().map(id => this.view.label(id)).join(', '));
+
+  /** Recharge à chaque VRAI changement de pays affichés (drapeaux ou entité). */
+  private loadedKey: string | null = null;
+  private readonly followPays = effect(() => {
+    const key = this.view.key();
+    untracked(() => {
+      if (key === this.loadedKey) return;
+      this.loadedKey = key;
+      this.load();
+      if (!this.defaults().length) {
+        this.svc.defaults().subscribe({ next: d => this.defaults.set(d), error: () => this.defaults.set([]) });
+      }
+    });
+  });
 
   private readonly svc       = inject(CandidateEmailTemplateService);
   private readonly translate = inject(TranslateService);
@@ -166,20 +217,38 @@ export class CandidateEmailTemplatesAdminComponent implements OnChanges {
   readonly body      = signal('');
   readonly active    = signal(true);
 
-  /** Emails of this entity without a template — the only codes « Nouveau modèle » offers. */
-  readonly freeCodes = computed(() => {
-    const used = new Set(this.templates().map(t => t.code));
+  /** Pays dont la liste a bien été lue (un pays en échec n'a pas « tous ses e-mails sans modèle »). */
+  private readonly loadedPays = signal<number[]>([]);
+  /** Pays du nouveau modèle (multi-pays) ; en modification, c'est celui de la ligne. */
+  readonly formPaysId = signal<number | null>(null);
+
+  /** Emails of a country without a template — the only codes « Nouveau modèle » offers there. */
+  private freeCodesOf(paysId: number | null): CandidateEmailCode[] {
+    const used = new Set(this.templates().filter(t => t.paysId === paysId).map(t => t.code));
     return CODES.filter(c => !used.has(c));
+  }
+
+  /** Par pays lu, les e-mails sans modèle (texte par défaut envoyé). */
+  readonly freeByPays = computed(() =>
+    this.loadedPays()
+      .map(paysId => ({ paysId, codes: this.freeCodesOf(paysId) }))
+      .filter(f => f.codes.length));
+
+  /** À la création : seulement les pays qui ont encore un e-mail sans modèle. */
+  readonly createPaysOptions = computed<SelectOption[]>(() => {
+    const free = new Set(this.freeByPays().map(f => f.paysId));
+    return this.view.options().filter(o => free.has(Number(o.value)));
   });
 
   readonly codeOptions = computed<SelectOption[]>(() => {
     this.translate.currentLang();
-    const allowed = this.editing() ? CODES : this.freeCodes();
+    const allowed = this.editing() ? CODES : this.freeCodesOf(this.formPaysId());
     return allowed.map(c => ({ value: c, label: this.translate.instant('ADMIN.CANDIDATE_EMAILS.CODE_' + c) }));
   });
 
   readonly tokens = computed(() => this.defaults()[0]?.tokens ?? []);
-  readonly canSave = computed(() => !!this.subject().trim() && !!this.body().trim());
+  readonly canSave = computed(() => !!this.subject().trim() && !!this.body().trim()
+    && (!!this.editing() || this.freeCodesOf(this.formPaysId()).includes(this.code())));
 
   readonly subjectOpts = computed<FormFieldOptions>(() => {
     this.translate.currentLang();
@@ -194,6 +263,10 @@ export class CandidateEmailTemplatesAdminComponent implements OnChanges {
     this.translate.currentLang();
     const t = (k: string) => this.translate.instant(k);
     return [
+      ...(this.multiPays()
+        ? [{ key: 'paysId', label: t('ADMIN.multiPays.colPays'), width: '150px', sortable: true,
+             sortAccessor: (row: TableRow) => this.paysLabel(row['paysId'] as number) || null } as TableColumn]
+        : []),
       { key: 'codeLabel', label: t('ADMIN.CANDIDATE_EMAILS.COL_CODE') },
       { key: 'subject',   label: t('ADMIN.CANDIDATE_EMAILS.COL_SUBJECT') },
       { key: 'state',     label: t('ADMIN.CANDIDATE_EMAILS.COL_STATE'), align: 'center', width: '120px' },
@@ -203,6 +276,7 @@ export class CandidateEmailTemplatesAdminComponent implements OnChanges {
   readonly rows = computed<TableRow[]>(() => {
     this.translate.currentLang();
     return this.templates().map(tpl => ({
+      paysId:    tpl.paysId,
       codeLabel: this.translate.instant('ADMIN.CANDIDATE_EMAILS.CODE_' + tpl.code),
       subject:   tpl.subject,
       active:    tpl.active,
@@ -228,37 +302,62 @@ export class CandidateEmailTemplatesAdminComponent implements OnChanges {
     };
   });
 
-  ngOnChanges(): void {
-    this.load();
-    if (!this.defaults().length) {
-      this.svc.defaults().subscribe({ next: d => this.defaults.set(d), error: () => this.defaults.set([]) });
-    }
-  }
+  /** Jeton du dernier chargement : une réponse d'une ancienne sélection de pays est ignorée. */
+  private loadSeq = 0;
 
+  /**
+   * Un appel par pays affiché, fusionnés et rangés par pays (ordre des drapeaux), ordre du
+   * back gardé dans chaque pays. Un pays en échec ne bloque pas les autres.
+   */
   private load(): void {
-    if (!this.paysId) return;
+    const ids = this.view.ids();
+    if (!ids.length) return;
+    const seq = ++this.loadSeq;
+    const failed: number[] = [];
+    let detail: string | undefined;
     this.loading.set(true);
     this.error.set(null);
-    this.svc.list(this.paysId).subscribe({
-      next: list => { this.templates.set(list); this.loading.set(false); },
-      error: err => {
-        this.loading.set(false);
-        this.error.set(err?.error?.detail ?? this.translate.instant('ADMIN.CANDIDATE_EMAILS.ERROR_LOAD'));
-      },
+    loadPerPays(ids, p => this.svc.list(p).pipe(
+      tap({ error: err => { failed.push(p); detail ??= err?.error?.detail; } }),
+    )).subscribe(({ items, allFailed }) => {
+      if (seq !== this.loadSeq) return;
+      this.templates.set([...items].sort((a, b) => this.view.rank(a.paysId) - this.view.rank(b.paysId)));
+      this.loadedPays.set(ids.filter(p => !failed.includes(p)));
+      this.loading.set(false);
+      if (allFailed) {
+        this.error.set(detail ?? this.translate.instant('ADMIN.CANDIDATE_EMAILS.ERROR_LOAD'));
+      } else if (failed.length) {
+        this.error.set(this.translate.instant('ADMIN.multiPays.loadErrorPays',
+          { pays: failed.map(p => this.paysLabel(p)).join(', ') }));
+      }
     });
   }
 
   openCreate(): void {
-    const first = this.freeCodes()[0];
-    if (!first) return;
+    // Pays par défaut : l'entité si elle a encore un e-mail sans modèle, sinon le premier qui en a.
+    const free = this.freeByPays();
+    const main = this.view.main();
+    const target = free.find(f => f.paysId === main) ?? free[0];
+    if (!target) return;
     this.editing.set(null);
+    this.formPaysId.set(target.paysId);
     this.active.set(true);
-    this.applyDefault(first);
+    this.applyDefault(target.codes[0]);
     this.openModal('ADMIN.CANDIDATE_EMAILS.NEW_TITLE');
+  }
+
+  /** Autre pays choisi à la création : l'e-mail proposé doit être libre dans ce pays. */
+  onFormPaysChange(value: string | undefined): void {
+    const id = Number(value);
+    if (!Number.isInteger(id) || id <= 0) return;
+    this.formPaysId.set(id);
+    const free = this.freeCodesOf(id);
+    if (free.length && !free.includes(this.code())) this.applyDefault(free[0]);
   }
 
   openEdit(tpl: CandidateEmailTemplate): void {
     this.editing.set(tpl);
+    this.formPaysId.set(tpl.paysId);
     this.code.set(tpl.code);
     this.subject.set(tpl.subject);
     this.body.set(tpl.body);
@@ -309,13 +408,16 @@ export class CandidateEmailTemplatesAdminComponent implements OnChanges {
 
   save(): void {
     if (this.saving() || !this.canSave()) return;
+    const editing = this.editing();
+    // Modification : le pays DE LA LIGNE ; création : le pays choisi.
+    const paysId = editing?.paysId ?? this.formPaysId();
+    if (paysId == null) return;
     this.saving.set(true);
     this.formError.set(null);
     const dto = {
-      code: this.code(), paysId: this.paysId,
+      code: this.code(), paysId,
       subject: this.subject().trim(), body: this.body(), active: this.active(),
     };
-    const editing = this.editing();
     (editing ? this.svc.update(editing.id, dto) : this.svc.create(dto)).subscribe({
       next: () => { this.saving.set(false); this.modalRef?.close(); this.load(); },
       error: err => {

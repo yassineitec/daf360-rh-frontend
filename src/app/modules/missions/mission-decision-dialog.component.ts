@@ -9,6 +9,7 @@ import { dateToIso } from '../../shared/date-picker.utils';
 import { Mission } from './mission.model';
 import { MissionService } from './mission.service';
 import { destination, durationDays, errorMessage, localeDate, localeOf, parseIsoDate } from './mission-display';
+import { NoticeComponent } from '../../shared/notice.component';
 
 /** rh-service's limit on a refusal / postponement reason. */
 const REASON_MAX = 900;
@@ -27,7 +28,7 @@ export type MissionDecisionMode = 'refuse' | 'postpone';
   selector: 'rh-mission-decision-dialog',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DafModalComponent, ButtonComponent, FormFieldComponent, MultiDatePickerComponent, TranslatePipe],
+  imports: [NoticeComponent, DafModalComponent, ButtonComponent, FormFieldComponent, MultiDatePickerComponent, TranslatePipe],
   template: `
     <app-daf-modal
       [title]="(mode() === 'refuse' ? 'MISSIONS.DECISION.REFUSE_TITLE' : 'MISSIONS.DECISION.POSTPONE_TITLE') | translate"
@@ -46,24 +47,15 @@ export type MissionDecisionMode = 'refuse' | 'postpone';
           </div>
 
           @if (mode() === 'postpone' && m.status === 'VALIDATED') {
-            <div class="flex items-start gap-2 rounded-xl bg-warning/10 px-4 py-3 text-sm text-on-surface">
-              <span class="material-symbols-outlined text-[18px] text-warning">info</span>
-              {{ 'MISSIONS.DECISION.POSTPONE_REVALIDATE' | translate }}
-            </div>
+            <rh-notice tone="warning" icon="info">{{ 'MISSIONS.DECISION.POSTPONE_REVALIDATE' | translate }}</rh-notice>
           }
           @if (mode() === 'postpone' && m.expenseStatus === 'PENDING_FINANCE') {
-            <div class="flex items-start gap-2 rounded-xl bg-warning/10 px-4 py-3 text-sm text-on-surface">
-              <span class="material-symbols-outlined text-[18px] text-warning">info</span>
-              {{ 'MISSIONS.DECISION.POSTPONE_EXPENSES_BACK' | translate }}
-            </div>
+            <rh-notice tone="warning" icon="info">{{ 'MISSIONS.DECISION.POSTPONE_EXPENSES_BACK' | translate }}</rh-notice>
           }
         }
 
         @if (error()) {
-          <div class="flex items-center gap-2 rounded-xl bg-danger/10 px-4 py-3 text-sm text-danger">
-            <span class="material-symbols-outlined text-[18px]">error</span>
-            {{ error() }}
-          </div>
+          <rh-notice tone="danger">{{ error() }}</rh-notice>
         }
 
         @if (mode() === 'postpone') {

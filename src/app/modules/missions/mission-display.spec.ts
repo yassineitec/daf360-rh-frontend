@@ -4,7 +4,7 @@ import {
 } from './mission-display';
 import { missionActions } from './mission-access';
 import { toParams } from './mission.service';
-import { calendarRange, layoutWeek } from './missions-calendar.component';
+import { calendarRange, dayEntries, missionsOnDay, shortName } from './missions-calendar.component';
 import { MissionCalendarEvent } from './mission.model';
 import { errorMessage } from './mission-display';
 
@@ -102,24 +102,39 @@ describe('missions v3 display rules', () => {
     expect([feb.from.getMonth(), feb.from.getDate()]).toEqual([1, 1]);
   });
 
-  it('cuts bars to the week and stacks overlapping ones in lanes', () => {
-    const ev = (id: number, startDate: string, endDate: string): MissionCalendarEvent => ({
+  it('lists the missions running on a day, first and last day included', () => {
+    const ev = (id: number, startDate: string, endDate: string, employeeName: string): MissionCalendarEvent => ({
       id, title: 't', startDate, endDate, scope: 'NATIONAL', status: 'VALIDATED', city: 'Sfax',
-      countryLabel: null, destinationLabel: 'Sfax', employeeUserId: id, employeeName: 'E' + id,
+      countryLabel: null, destinationLabel: 'Sfax', employeeUserId: id, employeeName,
     });
-    const monday = new Date(2026, 11, 14); // Mon 14 → Sun 20 Dec 2026
-    const { bars, lanes } = layoutWeek(monday, [
-      ev(1, '2026-12-10', '2026-12-15'),   // starts before the week: cut, Mon–Tue
-      ev(2, '2026-12-15', '2026-12-17'),   // overlaps #1 on Tue → second lane
-      ev(3, '2026-12-17', '2026-12-25'),   // Thu → cut at Sun; lane 0 free again
-      ev(4, '2026-12-21', '2026-12-22'),   // next week: ignored
-    ]);
-    const byId = Object.fromEntries(bars.map(b => [b.event.id, b]));
-    expect(bars.length).toBe(3);
-    expect(lanes).toBe(2);
-    expect(byId[1]).toMatchObject({ colStart: 1, colEnd: 3, lane: 0, startsHere: false, endsHere: true });
-    expect(byId[2]).toMatchObject({ colStart: 2, colEnd: 5, lane: 1, startsHere: true, endsHere: true });
-    expect(byId[3]).toMatchObject({ colStart: 4, colEnd: 8, lane: 0, startsHere: true, endsHere: false });
+    const events = [
+      ev(1, '2026-12-14', '2026-12-16', 'Zied ABID'),     // ends on the 16th
+      ev(2, '2026-12-16', '2026-12-18', 'Abir AYACHI'),   // starts on the 16th
+      ev(3, '2026-12-10', '2026-12-20', 'Wissem BEN SALAH'),
+      ev(4, '2026-12-17', '2026-12-19', 'Ahmed HAZGUI'),  // after: not listed
+    ];
+    expect(missionsOnDay('2026-12-16', events).map(e => e.id)).toEqual([3, 1, 2]);
+    expect(missionsOnDay('2026-12-21', events)).toEqual([]);
+  });
+
+  it('draws a card on the first day (or the 1st of the month) and ribbons after', () => {
+    const ev = (id: number, startDate: string, endDate: string): MissionCalendarEvent => ({
+      id, title: 't', startDate, endDate, scope: 'INTERNATIONAL', status: 'VALIDATED', city: 'Paris',
+      countryLabel: null, destinationLabel: 'France', employeeUserId: id, employeeName: 'E' + id,
+    });
+    const events = [ev(1, '2026-11-28', '2026-12-03'), ev(2, '2026-12-02', '2026-12-04')];
+    const kinds = (iso: string) => dayEntries(iso, '2026-12-01', events).map(e => e.event.id + e.kind);
+    expect(kinds('2026-12-01')).toEqual(['1card']);            // started in November: card on the 1st
+    expect(kinds('2026-12-02')).toEqual(['2card', '1ribbon']); // cards first, then ribbons
+    expect(kinds('2026-12-04')).toEqual(['2ribbon']);
+    expect(kinds('2026-12-05')).toEqual([]);
+  });
+
+  it('shortens names like the home calendar', () => {
+    expect(shortName('Abir AYACHI')).toBe('Abir A.');
+    expect(shortName('  Wissem   ben salah ')).toBe('Wissem B. S.');
+    expect(shortName('Zied')).toBe('Zied');
+    expect(shortName(null)).toBe('—');
   });
 
   it('omits empty filters entirely', () => {

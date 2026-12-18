@@ -1,11 +1,13 @@
 <!-- /rh/onboarding — canonical page shape (UI-PLAYBOOK §1). `daf-page` owns the
      32px rhythm, so there is no `space-y-6` wrapper and no gap between sections.
      `kpis="4"` matches the four tiles. -->
-<daf-page [loading]="firstLoad()" [kpis]="4">
+<daf-page [loading]="firstLoad()" [kpis]="4" [breadcrumbs]="true">
 
   <daf-page-header
     [title]="'ONBOARDING.LIST.TITLE' | translate"
-    [subtitle]="'ONBOARDING.LIST.SUBTITLE' | translate">
+    [subtitle]="'ONBOARDING.LIST.SUBTITLE' | translate"
+    [breadcrumbs]="breadcrumbs()"
+    (breadcrumbNavigate)="onCrumb($event)">
   </daf-page-header>
 
   <!-- KPIs — one row at every width. The "temps moyen" tile used `text-amber` /

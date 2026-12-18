@@ -1,5 +1,6 @@
-import { Component, TemplateRef, computed, inject, input, OnChanges, SimpleChanges, signal, untracked, viewChild } from '@angular/core';
-import { catchError, of } from 'rxjs';
+import { Component, TemplateRef, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
+import { catchError, of, tap } from 'rxjs';
+import { injectAdminViewPays, loadPerPays } from './admin-view-pays';
 import { AdminService }        from './admin.service';
 import { UserStore }           from '../../core/user.store';
 import { RequestTypeCatalog }  from './models/admin.model';
@@ -32,6 +33,7 @@ const GUIDE_STEPS: GuideStep[] = [
 /** What each request-type column sorts on — the raw values, not the formatted cells.
  *  Name and category sort on the label shown — see `sortAccessors`. */
 const REQUEST_TYPE_SORT: Record<string, (t: RequestTypeCatalog) => string | number | null> = {
+  paysId:         t => t.paysId ?? null,
   typeCode:       t => t.typeCode || null,
   approvalLevel:  t => t.approvalLevel || null,        // L1 before L2
   defaultSlaDays: t => t.defaultSlaDays ?? null,       // the number, not "2 j"
@@ -56,6 +58,9 @@ const PAGE_SIZE = 5;
       <div>
         <h3 class="col-title">{{ 'ADMIN.catalog.requestTypes.title' | translate }}</h3>
         <p class="col-sub">{{ 'ADMIN.catalog.requestTypes.subtitle' | translate }}</p>
+        @if (multiPays()) {
+          <p class="col-sub">{{ 'ADMIN.multiPays.subtitle' | translate:{ pays: paysNames() } }}</p>
+        }
       </div>
       @if (canEdit()) {
       <div class="header-actions" data-guide="request-types-actions">
@@ -111,6 +116,12 @@ const PAGE_SIZE = 5;
       <daf-data-table #typesTable [columns]="columns()" [rows]="rows()" [config]="tableConfig()"
                       (sortChange)="onSortChange($event.key, $event.dir)"
                       (resetClick)="onSortChange('', null)">
+        <ng-template dafCell="paysId" let-row>
+          <span class="rta-pays">
+            @if (paysFlag(row['paysId']); as flag) { <span [class]="flag"></span> }
+            {{ paysLabel(row['paysId']) }}
+          </span>
+        </ng-template>
         <ng-template dafCell="category" let-row>
           <daf-badge [label]="row['category']" [options]="{ variant: 'neutral', size: 'sm' }" />
         </ng-template>
@@ -136,11 +147,23 @@ const PAGE_SIZE = 5;
       </div>
     }
 
+    @if (loadError()) { <div class="error-banner" role="alert">{{ loadError() }}</div> }
+
     <!-- Add/Edit Modal body — projected into the real daf-modal-host via ModalService.
          The footer lives in here too (not in ModalConfig.buttons), because that config is
          a one-shot snapshot that can't react to saving() / form afterward. -->
     <ng-template #bodyTpl>
       <div class="modal-form">
+        <!-- Plusieurs pays affichés : on choisit celui du nouveau type (un type appartient à un pays). -->
+        @if (multiPays() && !editTarget()) {
+          <div class="field-row">
+            <daf-select
+              [options]="paysOptions()"
+              [selected]="formPaysId() ? [formPaysId()] : []"
+              [config]="{ label: ('ADMIN.multiPays.paysLabel' | translate), hint: ('ADMIN.multiPays.paysHint' | translate), searchable: true, fullWidth: true }"
+              (selectedChange)="formPaysId.set($event[0] ?? '')" />
+          </div>
+        }
         <div class="field-row">
           <daf-form-field
             [options]="{ label: ('ADMIN.catalog.requestTypes.fieldCode' | translate), placeholder: ('ADMIN.catalog.requestTypes.placeholderCode' | translate), required: true, disabled: !!editTarget(), fullWidth: true }"
@@ -223,6 +246,7 @@ const PAGE_SIZE = 5;
     .table-scroll { overflow-x:auto }
     .rta-footer { display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:12px }
     .rta-count  { font-size:12px;color:var(--color-text-muted) }
+    .rta-pays   { display:inline-flex;align-items:center;gap:6px;font-size:12px;white-space:nowrap }
     .empty-state { text-align:center;padding:36px;color:var(--color-text-muted);display:flex;flex-direction:column;align-items:center;gap:12px }
     .empty-state p { margin:0;font-size:13px }
     .modal-form { display:flex;flex-direction:column;gap:12px }
@@ -245,7 +269,7 @@ const PAGE_SIZE = 5;
     }
   `],
 })
-export class RequestTypesAdminComponent implements OnChanges {
+export class RequestTypesAdminComponent {
   private svc   = inject(AdminService);
   private modal = inject(ModalService);
   private translate = inject(TranslateService);
@@ -257,7 +281,36 @@ export class RequestTypesAdminComponent implements OnChanges {
    */
   readonly canEdit = computed(() => this.userStore.hasPermission('ADMIN_LISTS'));
 
-  paysId = input(179);
+  /** L'entité que passe /rh/admin (repli quand aucun pays n'est connu). */
+  readonly paysId = input<number | null>(null);
+
+  /** Pays affichés : drapeaux cochés, sinon tous ceux du sélecteur (voir `injectAdminViewPays`). */
+  private readonly view = injectAdminViewPays(() => this.paysId());
+  /** Plusieurs pays affichés → colonne Pays + choix du pays à la création. */
+  readonly multiPays   = this.view.multi;
+  readonly paysLabel   = this.view.label;
+  readonly paysFlag    = this.view.flag;
+  readonly paysOptions = this.view.options;
+  readonly paysNames   = computed(() => this.view.ids().map(id => this.view.label(id)).join(', '));
+
+  /** Pays choisi dans la fenêtre de création (id en chaîne, pour `daf-select`). */
+  readonly formPaysId = signal<string>('');
+
+  /** Chargement en échec (tous les pays, ou ceux nommés). */
+  readonly loadError = signal<string | null>(null);
+
+  /** Recharge à chaque VRAI changement de pays affichés (drapeaux ou entité). */
+  private loadedKey: string | null = null;
+  private readonly followPays = effect(() => {
+    const key = this.view.key();
+    untracked(() => {
+      if (key === this.loadedKey) return;
+      // Premier passage : pas de retour à la page 0, la page restaurée (`memory`) doit survivre.
+      const first = this.loadedKey === null;
+      this.loadedKey = key;
+      this.load(!first);
+    });
+  });
 
   /** Steps of this card's guide (see `GUIDE_STEPS`). */
   readonly guideSteps = GUIDE_STEPS;
@@ -308,6 +361,9 @@ export class RequestTypesAdminComponent implements OnChanges {
   readonly columns = computed<TableColumn[]>(() => {
     this.translate.currentLang();
     return [
+      ...(this.multiPays()
+        ? [{ key: 'paysId', label: this.translate.instant('ADMIN.multiPays.colPays'), width: '150px', sortable: true } as TableColumn]
+        : []),
       { key: 'typeCode', label: this.translate.instant('ADMIN.catalog.requestTypes.colCode'), sortable: true },
       { key: 'displayNameFr', label: this.translate.instant('ADMIN.catalog.requestTypes.colLabel'), sortable: true },
       { key: 'category', label: this.translate.instant('ADMIN.catalog.requestTypes.colCategory'), sortable: true },
@@ -412,6 +468,7 @@ export class RequestTypesAdminComponent implements OnChanges {
       (!cat || t.category === cat) && (!lvl || t.approvalLevel === lvl) && matchesBool(t.isActive, act));
     return searchRows(list, this.searchQuery(), t => [
       t.typeCode, this.typeName(t), this.categoryLabel(t.category), t.approvalLevel, t.defaultSlaDays + suffix,
+      this.multiPays() ? this.paysLabel(t.paysId) : null,
       this.translate.instant(t.isActive ? 'ADMIN.catalog.requestTypes.statusActive' : 'ADMIN.catalog.requestTypes.statusInactive'),
     ]);
   });
@@ -435,6 +492,7 @@ export class RequestTypesAdminComponent implements OnChanges {
     this.translate.currentLang();
     const suffix = this.translate.instant('ADMIN.catalog.requestTypes.slaSuffix');
     return this.pagedTypes().map(t => ({
+      paysId: t.paysId,
       typeCode: t.typeCode,
       displayNameFr: this.typeName(t),
       category: this.categoryLabel(t.category),
@@ -455,18 +513,34 @@ export class RequestTypesAdminComponent implements OnChanges {
     this.currentPage.set(0);
   }
 
-  /** Premier passage : pas de retour à la page 0, la page restaurée (`memory`) doit survivre. */
-  ngOnChanges(changes: SimpleChanges) { this.load(!changes['paysId']?.firstChange); }
+  /** Jeton du dernier chargement : une réponse d'une ancienne sélection de pays est ignorée. */
+  private loadSeq = 0;
 
+  /**
+   * Un appel par pays affiché, fusionnés et rangés par pays (ordre des drapeaux).
+   * Un pays refusé ne bloque pas les autres ; il est nommé dans le bandeau d'erreur.
+   */
   private load(resetPage = true) {
+    const ids = this.view.ids();
+    const seq = ++this.loadSeq;
+    const failed: number[] = [];
     this.loading.set(true);
+    this.loadError.set(null);
     if (resetPage) this.currentPage.set(0);
-    this.svc.listRequestTypes(this.paysId()).pipe(catchError(() => of([]))).subscribe(ts => {
-      this.types.set(ts);
-      this.loading.set(false);
-      // Page restaurée au-delà de la liste : retour à la dernière page existante.
-      this.currentPage.update(p => Math.min(p, Math.max(0, this.totalPages() - 1)));
-    });
+    loadPerPays(ids, p => this.svc.listRequestTypes(p).pipe(tap({ error: () => failed.push(p) })))
+      .subscribe(({ items, allFailed }) => {
+        if (seq !== this.loadSeq) return;
+        this.types.set([...items].sort((a, b) => this.view.rank(a.paysId) - this.view.rank(b.paysId)));
+        if (allFailed && ids.length) {
+          this.loadError.set(this.translate.instant('ADMIN.catalog.requestTypes.error'));
+        } else if (failed.length) {
+          this.loadError.set(this.translate.instant('ADMIN.multiPays.loadErrorPays',
+            { pays: failed.map(id => this.paysLabel(id)).join(', ') }));
+        }
+        this.loading.set(false);
+        // Page restaurée au-delà de la liste : retour à la dernière page existante.
+        this.currentPage.update(p => Math.min(p, Math.max(0, this.totalPages() - 1)));
+      });
   }
 
   onApprovalLevelChange(value: string): void {
@@ -475,6 +549,8 @@ export class RequestTypesAdminComponent implements OnChanges {
 
   openAdd() {
     this.editTarget.set(null);
+    const main = this.view.main();
+    this.formPaysId.set(main != null ? String(main) : '');
     this.form = { typeCode:'', displayNameFr:'', displayNameEn:'', description:'', descriptionEn:'', category:'DOCUMENT', approvalLevel:'L1', defaultSlaDays:2 };
     this.modalError.set(null);
     this.openModal(this.translate.instant('ADMIN.catalog.requestTypes.modalTitleNew'));
@@ -497,10 +573,14 @@ export class RequestTypesAdminComponent implements OnChanges {
     this.modalRef?.close();
   }
 
+  /** Modification : le pays de la LIGNE ; création : le pays choisi (défaut : l'entité). */
   save() {
+    const target = this.editTarget();
+    const pays = target ? (target.paysId ?? this.view.main()) : (Number(this.formPaysId()) || this.view.main());
+    if (pays == null) { this.modalError.set(this.translate.instant('ADMIN.catalog.requestTypes.error')); return; }
     this.saving.set(true);
-    const dto = { paysId:this.paysId(), ...this.form };
-    const obs = this.editTarget() ? this.svc.updateRequestType(this.editTarget()!.id, dto) : this.svc.createRequestType(dto);
+    const dto = { paysId: pays, ...this.form };
+    const obs = target ? this.svc.updateRequestType(target.id, dto) : this.svc.createRequestType(dto);
     obs.pipe(catchError(err => { this.modalError.set(err?.error?.message ?? this.translate.instant('ADMIN.catalog.requestTypes.error')); this.saving.set(false); return of(null); }))
        .subscribe(r => { this.saving.set(false); if (r) { this.modalRef?.close(); this.load(); } });
   }

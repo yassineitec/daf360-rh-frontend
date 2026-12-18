@@ -47,6 +47,10 @@ type ModalSize = 'sm' | 'md' | 'lg' | 'xl';
       justify-content: flex-end;
       width: 100%;
     }
+    /* daf-action-menu portals its list to <body> at z-50, under this modal (z-1000): a ⋮
+       menu inside a pop-up opened behind it. Global (::ng-deep at the root), harmless
+       elsewhere — the list only exists while open. */
+    ::ng-deep body > div[role="menu"].fixed { z-index: 1100 !important; }
   `],
 })
 export class DafModalComponent {

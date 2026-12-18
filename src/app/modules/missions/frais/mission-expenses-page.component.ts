@@ -1,3 +1,6 @@
+import { ExcelExportButtonComponent } from '../../../shared/excel-export-button.component';
+import { saveBlob } from '../../../shared/utils/file-download.utils';
+import { missionExportRequest } from '../mission-export';
 import { Component, computed, effect, inject, OnInit, signal, untracked, viewChild } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Subscription } from 'rxjs';
@@ -16,6 +19,7 @@ import {
   TableColumn,
   TableConfig,
   TableRow,
+  ToolbarToggleOption,
 } from '@khalilrebhiitec/daf360';
 
 import { rememberPageState } from '../../../core/page-state';
@@ -27,14 +31,17 @@ import { MissionService } from '../mission.service';
 import { Mission, MISSION_EXPENSE_STATUSES, MISSION_SCOPES } from '../mission.model';
 import {
   destination, employeeOptions, errorMessage, expenseStatusKey, expenseStatusVariant, formatAmount,
-  initialsOf, localeDate, localeOf, scopeKey,
+  initialsOf, missionPhoto, localeDate, localeOf, scopeKey,
 } from '../mission-display';
 import { MissionExpenseEditorComponent } from './mission-expense-editor.component';
+import { MissionExpensesCardsSectionComponent } from './mission-expenses-cards-section.component';
+import { NoticeComponent } from '../../../shared/notice.component';
 
 const PAGE_SIZE = 10;
 const PAGE_SIZE_OPTIONS = [10, 20, 50, 100];
 /** Filter value of « Non saisis » (expenseStatus null). */
 const NONE = 'NONE';
+type ViewMode = 'grid' | 'list';
 
 const GUIDE_STEPS: GuideStep[] = [
   { icon: 'waving_hand', titleKey: 'MISSIONS_GUIDE.EXPENSES.WELCOME.TITLE', textKey: 'MISSIONS_GUIDE.EXPENSES.WELCOME.TEXT' },
@@ -54,8 +61,9 @@ const GUIDE_STEPS: GuideStep[] = [
   selector: 'rh-mission-expenses-page',
   standalone: true,
   imports: [
-    MetricCardComponent, PageComponent, PageHeaderComponent, PaginationComponent, SearchToolbarComponent,
-    DataTableComponent, MissionExpenseEditorComponent, TranslatePipe, PageGuideComponent,
+    ExcelExportButtonComponent,
+    NoticeComponent, MetricCardComponent, PageComponent, PageHeaderComponent, PaginationComponent, SearchToolbarComponent,
+    DataTableComponent, MissionExpenseEditorComponent, MissionExpensesCardsSectionComponent, TranslatePipe, PageGuideComponent,
   ],
   templateUrl: './mission-expenses-page.component.html',
 })
@@ -66,6 +74,24 @@ export class MissionExpensesPageComponent implements OnInit {
   private svc = inject(MissionService);
   private translate = inject(TranslateService);
   private notify = inject(NotificationService);
+
+  /** Excel export in progress: the button's spinner, and a guard against a double click. */
+  readonly exporting = signal(false);
+
+  /** Every mission the screen lists (filters, search, sort; all pages) as an Excel file. */
+  exportExcel(): void {
+    const items = this.filteredItems();
+    if (!items.length || this.exporting()) return;
+    const request = missionExportRequest('expenses', items, k => this.translate.instant(k));
+    this.exporting.set(true);
+    this.svc.exportXlsx(request).subscribe({
+      next: blob => { saveBlob(blob, request.fileName); this.exporting.set(false); },
+      error: () => {
+        this.exporting.set(false);
+        this.notify.error(this.translate.instant('COMMON.exportError'));
+      },
+    });
+  }
   private route = inject(ActivatedRoute);
   private router = inject(Router);
 
@@ -87,6 +113,8 @@ export class MissionExpensesPageComponent implements OnInit {
   readonly loading = signal(false);
   readonly error = signal<string | null>(null);
 
+  /** Cards first; the table stays one click away. */
+  readonly viewMode = signal<ViewMode>('grid');
   readonly search = signal('');
   readonly expenseFilter = signal('');
   readonly employeeFilter = signal('');
@@ -96,7 +124,7 @@ export class MissionExpensesPageComponent implements OnInit {
   readonly pageSizeOptions = PAGE_SIZE_OPTIONS;
 
   private readonly memory = rememberPageState('missions.expenses', {
-    search: this.search, expenseFilter: this.expenseFilter, employeeFilter: this.employeeFilter,
+    viewMode: this.viewMode, search: this.search, expenseFilter: this.expenseFilter, employeeFilter: this.employeeFilter,
     scopeFilter: this.scopeFilter, currentPage: this.currentPage, pageSize: this.pageSize,
   });
 
@@ -189,7 +217,7 @@ export class MissionExpensesPageComponent implements OnInit {
     this.translate.currentLang();
     const loc = this.locale();
     return this.pagedItems().map(m => ({
-      employee: { name: m.employeeName ?? '—', initials: initialsOf(m.employeeName), subtitle: m.title },
+      employee: { name: m.employeeName ?? '—', initials: initialsOf(m.employeeName), avatar: missionPhoto(m), subtitle: m.title },
       destination: destination(m),
       scope: this.translate.instant(scopeKey(m.scope)),
       start: localeDate(m.startDate, loc),
@@ -272,6 +300,18 @@ export class MissionExpensesPageComponent implements OnInit {
       },
     };
   });
+
+  readonly viewOptions = computed<ToolbarToggleOption[]>(() => {
+    this.translate.currentLang();
+    return [
+      { id: 'grid', icon: 'grid_view', tooltip: this.translate.instant('MISSIONS.LIST.VIEW_GRID') },
+      { id: 'list', icon: 'view_list', tooltip: this.translate.instant('MISSIONS.LIST.VIEW_LIST') },
+    ];
+  });
+
+  setView(mode: string): void {
+    this.viewMode.set(mode as ViewMode);
+  }
 
   onSearch(value: string): void {
     if (value === this.search()) return;

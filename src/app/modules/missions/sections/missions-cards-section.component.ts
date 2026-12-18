@@ -1,14 +1,15 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
-import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { TranslateService } from '@ngx-translate/core';
 import {
-  ButtonComponent, EntityCardAction, EntityCardComponent, EntityCardOptions, SkeletonComponent,
+  EntityCardAction, EntityCardComponent, EntityCardOptions, SkeletonComponent,
 } from '@khalilrebhiitec/daf360';
 
 import { Mission } from '../mission.model';
 import { MissionActions, NO_MISSION_ACTIONS } from '../mission-access';
 import {
-  cardBadgeBg, cardStatus, destination, initialsOf, localeDate, localeOf, scopeKey, statusKey,
+  cardBadgeBg, cardStatus, destination, initialsOf, missionPhoto, localeDate, localeOf, scopeKey, statusKey,
 } from '../mission-display';
+import { EmptyStateComponent } from '../../../shared/empty-state.component';
 
 /** One card's options plus the mission its actions act on. */
 interface MissionCard {
@@ -18,12 +19,10 @@ interface MissionCard {
 }
 
 /**
- * What a card or a row can ask the page to do. `validate` opens the inline confirmation,
- * `confirm-validate` / `cancel-validate` answer it; refuse / postpone open the decision
- * dialog, edit the form.
+ * What a card or a row can ask the page to do. `validate` asks for confirmation in the lib
+ * modal (ConfirmService); refuse / postpone open the decision dialog, edit the form.
  */
-export type MissionCardAction =
-  | 'view' | 'validate' | 'confirm-validate' | 'cancel-validate' | 'refuse' | 'postpone' | 'edit';
+export type MissionCardAction = 'view' | 'validate' | 'refuse' | 'postpone' | 'edit';
 
 /** The icon buttons of a mission, in the order the card and the row show them. */
 export function actionButtons(a: MissionActions): { id: MissionCardAction; icon: string; key: string; danger?: boolean }[] {
@@ -39,15 +38,13 @@ export function actionButtons(a: MissionActions): { id: MissionCardAction; icon:
  * Card view of « Gestion des missions » / « Historique », on `daf-entity-card`.
  *
  * Stateless: missions in, `(open)`/`(act)` out. The action icons follow `actionsFor`
- * (rights × status, see `missionActions`); « Valider » asks for confirmation INSIDE the
- * card (a strip over its foot: « Confirmer la validation ? Oui / Non »), never a browser
- * `confirm()`.
+ * (rights × status, see `missionActions`); the page confirms « Valider » in the lib modal.
  */
 @Component({
   selector: 'rh-missions-cards-section',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [EntityCardComponent, SkeletonComponent, ButtonComponent, TranslatePipe],
+  imports: [EntityCardComponent, SkeletonComponent, EmptyStateComponent],
   host: { class: 'block' },
   template: `
     @if (loading()) {
@@ -59,37 +56,13 @@ export function actionButtons(a: MissionActions): { id: MissionCardAction; icon:
     } @else {
       <div class="grid grid-cols-1 gap-6 min-[420px]:grid-cols-2 xl:grid-cols-3">
         @for (card of cards(); track card.id) {
-          <div class="relative">
-            <daf-entity-card
-              [options]="card.options"
-              (cardClick)="open.emit(card.id)"
-              (viewClick)="open.emit(card.id)"
-              (actionClick)="act.emit({ mission: card.mission, action: $any($event.id) })" />
-            @if (confirmingId() === card.id) {
-              <div class="absolute inset-x-0 bottom-0 z-10 flex flex-wrap items-center justify-between gap-2
-                          rounded-b-xl border-t border-outline-variant/40 bg-surface px-4 py-3 shadow-sm"
-                   (click)="$event.stopPropagation()">
-                <span class="text-body-md font-semibold text-on-surface">
-                  {{ 'MISSIONS.ACTIONS.CONFIRM_VALIDATE' | translate }}
-                </span>
-                <div class="flex items-center gap-2">
-                  <daf-button
-                    [options]="{ variant: 'secondary', size: 'sm', label: ('MISSIONS.ACTIONS.NO' | translate), disabled: busyId() === card.id }"
-                    (onClick)="act.emit({ mission: card.mission, action: 'cancel-validate' })" />
-                  <daf-button
-                    [options]="{ variant: 'teal', size: 'sm', iconStart: 'check', label: ('MISSIONS.ACTIONS.YES' | translate), loading: busyId() === card.id }"
-                    (onClick)="act.emit({ mission: card.mission, action: 'confirm-validate' })" />
-                </div>
-              </div>
-            }
-          </div>
+          <daf-entity-card
+            [options]="card.options"
+            (cardClick)="open.emit(card.id)"
+            (viewClick)="open.emit(card.id)"
+            (actionClick)="act.emit({ mission: card.mission, action: $any($event.id) })" />
         } @empty {
-          <div class="col-span-full flex flex-col items-center gap-2 rounded-xl
-                      border border-dashed border-outline-variant/50 px-6 py-14
-                      text-center text-on-surface-variant">
-            <span class="material-symbols-outlined text-[40px] text-outline-variant">flight_takeoff</span>
-            <p class="text-body-md">{{ emptyMessage() }}</p>
-          </div>
+          <rh-empty-state class="col-span-full" icon="flight_takeoff" [message]="emptyMessage()" />
         }
       </div>
     }
@@ -104,10 +77,6 @@ export class MissionsCardsSectionComponent {
   readonly skeletonCount = input(6);
   /** Actions offered per mission; none by default (read-only history). */
   readonly actionsFor    = input<(m: Mission) => MissionActions>(() => NO_MISSION_ACTIONS);
-  /** Mission whose « Valider » is waiting for its inline confirmation. */
-  readonly confirmingId  = input<number | null>(null);
-  /** Mission whose validation request is in flight. */
-  readonly busyId        = input<number | null>(null);
   /** `history` shows who decided instead of who created. */
   readonly variant       = input<'manage' | 'history'>('manage');
 
@@ -132,7 +101,7 @@ export class MissionsCardsSectionComponent {
       options: {
         variant: 'glass',
         clickable: true,
-        image: { initials: initialsOf(m.employeeName), badgeBg: cardBadgeBg(m) },
+        image: { avatar: missionPhoto(m), initials: initialsOf(m.employeeName), badgeBg: cardBadgeBg(m) },
         metadata: {
           title: m.employeeName ?? t('MISSIONS.LIST.EMPLOYEE_UNKNOWN'),
           subtitle: m.title,

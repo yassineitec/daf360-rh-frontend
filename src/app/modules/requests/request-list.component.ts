@@ -13,6 +13,7 @@ import {
   SearchToolbarComponent,
   SearchToolbarFilterConfig,
   TabItem,
+  BreadcrumbItem,
   TabsComponent,
   ToolbarToggleOption,
 } from '@khalilrebhiitec/daf360';
@@ -107,13 +108,15 @@ interface RequestCard {
   template: `
     <!-- Canonical page per UI-PLAYBOOK §1: daf-page owns the 32px rhythm, so there are no
          space-y-* / mb-* between sections, and the title is the header's single h1. -->
-    <daf-page [loading]="firstLoad()" [kpis]="4">
+    <daf-page [loading]="firstLoad()" [kpis]="4" [breadcrumbs]="breadcrumbs().length > 0">
 
       <!-- No "Nouvelle demande" button here: requests are raised from the shell's
            self-service page — this page is where they are processed. -->
       <daf-page-header
         [title]="'REQUESTS.LIST.TITLE' | translate"
-        [subtitle]="'REQUESTS.LIST.INTRO_TITLE' | translate" />
+        [subtitle]="'REQUESTS.LIST.INTRO_TITLE' | translate"
+        [breadcrumbs]="breadcrumbs()"
+        (breadcrumbNavigate)="onCrumb($event)" />
 
       <!-- KPI row — mounted once, above the tabs, and stays in place across a tab switch:
            only the four values (and what they mean) swap with the active tab, read straight
@@ -348,6 +351,23 @@ export class RequestListComponent implements OnInit {
     if ((id === 'other' || id === 'recruitment') && this.mainTabs().some(t => t.id === id)) {
       this.mainTab.set(id);
     }
+  }
+
+  /** Demandes › onglet actif — only while the strip is shown (2 tabs). The title crumb
+   *  carries no link: the lib renders it as a button and onCrumb() goes to the first tab. */
+  readonly breadcrumbs = computed<BreadcrumbItem[]>(() => {
+    const tabs = this.mainTabs();
+    if (tabs.length < 2) return [];
+    const tab = tabs.find(t => t.id === this.mainTab());
+    return [
+      { label: this.translate.instant('REQUESTS.LIST.TITLE') },
+      ...(tab ? [{ label: tab.label }] : []),
+    ];
+  });
+
+  onCrumb(crumb: BreadcrumbItem): void {
+    const first = this.mainTabs()[0]?.id;
+    if (!crumb.link && first) this.onMainTabChange(first);
   }
 
   // ── Mémoire de la page ─────────────────────────────────────────────────────

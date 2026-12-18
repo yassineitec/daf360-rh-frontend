@@ -1,11 +1,12 @@
 <!-- /rh/it-provisioning/historique — canonical page shape (UI-PLAYBOOK §1), same as
      /rh/missions/historique. -->
-<daf-page [loading]="firstLoad()" [kpis]="4">
+<daf-page [loading]="firstLoad()" [kpis]="4" [breadcrumbs]="true">
 
   <!-- Same title as the « Dossiers en cours » tab: one page, two tabs. -->
   <daf-page-header
     [title]="'IT_PROVISIONING.LIST.TITLE' | translate"
-    [subtitle]="'IT_PROVISIONING.HISTORY.SUBTITLE' | translate" />
+    [subtitle]="'IT_PROVISIONING.HISTORY.SUBTITLE' | translate"
+    [breadcrumbs]="breadcrumbs()" />
 
   <!-- The page's KPIs, ABOVE the tab strip: the same row on both tabs. -->
   <rh-it-provisioning-kpis [items]="allItems()" />

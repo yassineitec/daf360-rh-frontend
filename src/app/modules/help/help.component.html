@@ -13,7 +13,9 @@
 
   <daf-page-header
     [title]="'GUIDE.HELP_CENTER' | translate"
-    [subtitle]="'GUIDE.CENTER.SUBTITLE' | translate">
+    [subtitle]="'GUIDE.CENTER.SUBTITLE' | translate"
+    [breadcrumbs]="breadcrumbs()"
+    (breadcrumbNavigate)="onCrumb($event)">
     <ng-container pageActions>
       <daf-button [options]="{ variant: 'teal', label: ('GUIDE.CENTER.CHAT.ASK' | translate), iconStart: 'chat' }"
                   (onClick)="chat.open.set(true)" />

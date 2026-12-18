@@ -1,3 +1,6 @@
+import { ExcelExportButtonComponent } from '../../shared/excel-export-button.component';
+import { saveBlob } from '../../shared/utils/file-download.utils';
+import { missionExportRequest } from './mission-export';
 import { Component, computed, effect, inject, OnInit, signal, untracked, viewChild } from '@angular/core';
 import { Router } from '@angular/router';
 import { catchError, of, Subscription } from 'rxjs';
@@ -27,7 +30,7 @@ import {
   Mission, MissionCalendarEvent, MissionEligibleEmployee, MissionPayload, MissionPaysOption,
   MissionStatus, MISSION_SCOPES, MISSION_STATUSES,
 } from './mission.model';
-import { MISSION_PERMS, MissionActions, missionActions } from './mission-access';
+import { MISSION_PERMS, MissionActions, missionActions, NO_MISSION_ACTIONS } from './mission-access';
 import { MissionFormModalComponent } from './mission-form-modal.component';
 import { MissionDetailDrawerComponent } from './mission-detail-drawer.component';
 import { MissionDecisionDialogComponent, MissionDecisionMode } from './mission-decision-dialog.component';
@@ -37,6 +40,8 @@ import {
 } from './mission-display';
 import { MissionCardAction, MissionsCardsSectionComponent } from './sections/missions-cards-section.component';
 import { MissionSort, MissionsTableSectionComponent, sortMissions } from './sections/missions-table-section.component';
+import { ConfirmService } from '../../core/confirm.service';
+import { NoticeComponent } from '../../shared/notice.component';
 
 const PAGE_SIZE = 10;
 const PAGE_SIZE_OPTIONS = [10, 20, 50, 100];
@@ -58,7 +63,7 @@ const GUIDE_STEPS: GuideStep[] = [
 
 /**
  * `/rh/missions` — « Gestion des missions » (§3): the missions of the caller's perimeter,
- * `PENDING_VALIDATION` and `VALIDATED` by default, as cards, a table or a month calendar.
+ * `PENDING_VALIDATION` and `VALIDATED` by default, as a month calendar (default), cards or a table.
  *
  * Valider / Refuser / Reporter / Modifier sit on each card and row, offered from the
  * caller's rights AND the mission's status (`missionActions`); the server re-checks
@@ -71,7 +76,8 @@ const GUIDE_STEPS: GuideStep[] = [
   selector: 'rh-missions-list',
   standalone: true,
   imports: [
-    ButtonComponent, MetricCardComponent, PageComponent, PageHeaderComponent,
+    ExcelExportButtonComponent,
+    NoticeComponent, ButtonComponent, MetricCardComponent, PageComponent, PageHeaderComponent,
     PaginationComponent, SearchToolbarComponent, MissionsCardsSectionComponent,
     MissionsTableSectionComponent, MissionFormModalComponent, MissionDetailDrawerComponent,
     MissionDecisionDialogComponent, MissionsCalendarComponent, TranslatePipe, PageGuideComponent,
@@ -86,6 +92,25 @@ export class MissionsListComponent implements OnInit {
   private userStore = inject(UserStore);
   private translate = inject(TranslateService);
   private notify = inject(NotificationService);
+
+  /** Excel export in progress: the button's spinner, and a guard against a double click. */
+  readonly exporting = signal(false);
+
+  /** Every mission the screen lists (filters, search, sort; all pages) as an Excel file. */
+  exportExcel(): void {
+    const items = this.sortedItems();
+    if (!items.length || this.exporting()) return;
+    const request = missionExportRequest('manage', items, k => this.translate.instant(k));
+    this.exporting.set(true);
+    this.svc.exportXlsx(request).subscribe({
+      next: blob => { saveBlob(blob, request.fileName); this.exporting.set(false); },
+      error: () => {
+        this.exporting.set(false);
+        this.notify.error(this.translate.instant('COMMON.exportError'));
+      },
+    });
+  }
+  private confirm = inject(ConfirmService);
   private router = inject(Router);
 
   readonly has = (code: string) => this.userStore.hasPermission(code);
@@ -112,7 +137,8 @@ export class MissionsListComponent implements OnInit {
   readonly error = signal<string | null>(null);
 
   // ── View state ───────────────────────────────────────────────────────────
-  readonly viewMode = signal<ViewMode>('grid');
+  /** Opens on the calendar; the toggle reads calendar → cards → table. */
+  readonly viewMode = signal<ViewMode>('calendar');
   readonly search = signal('');
   /** Picked statuses; empty = the default set (list) / every status (calendar, §3.4). */
   readonly statusFilter = signal<MissionStatus[]>([]);
@@ -141,7 +167,6 @@ export class MissionsListComponent implements OnInit {
   readonly selected = signal<Mission | null>(null);
   readonly decision = signal<{ mode: MissionDecisionMode; mission: Mission } | null>(null);
   /** Inline « Confirmer la validation ? » on this mission's card / row. */
-  readonly confirmingId = signal<number | null>(null);
   readonly busyId = signal<number | null>(null);
 
   /** Reload when the navbar flags really change (not on the first pass). */
@@ -327,9 +352,9 @@ export class MissionsListComponent implements OnInit {
   readonly viewOptions = computed<ToolbarToggleOption[]>(() => {
     this.translate.currentLang();
     return [
+      { id: 'calendar', icon: 'calendar_month', tooltip: this.translate.instant('MISSIONS.LIST.VIEW_CALENDAR') },
       { id: 'grid', icon: 'grid_view', tooltip: this.translate.instant('MISSIONS.LIST.VIEW_GRID') },
       { id: 'list', icon: 'view_list', tooltip: this.translate.instant('MISSIONS.LIST.VIEW_LIST') },
-      { id: 'calendar', icon: 'calendar_month', tooltip: this.translate.instant('MISSIONS.LIST.VIEW_CALENDAR') },
     ];
   });
 
@@ -360,7 +385,6 @@ export class MissionsListComponent implements OnInit {
 
   setView(mode: string): void {
     this.viewMode.set(mode as ViewMode);
-    this.confirmingId.set(null);
     if (mode === 'calendar') this.loadCalendar();
   }
 
@@ -417,13 +441,39 @@ export class MissionsListComponent implements OnInit {
     const { mission, action } = event;
     switch (action) {
       case 'view':            this.openDetail(mission.id); break;
-      case 'validate':        this.confirmingId.set(mission.id); break;
-      case 'cancel-validate': this.confirmingId.set(null); break;
-      case 'confirm-validate': this.validate(mission); break;
-      case 'refuse':          this.confirmingId.set(null); this.decision.set({ mode: 'refuse', mission }); break;
-      case 'postpone':        this.confirmingId.set(null); this.decision.set({ mode: 'postpone', mission }); break;
-      case 'edit':            this.confirmingId.set(null); this.openForm(mission); break;
+      case 'validate': void this.confirmValidate(mission); break;
+      case 'refuse':   this.decision.set({ mode: 'refuse', mission }); break;
+      case 'postpone': this.decision.set({ mode: 'postpone', mission }); break;
+      case 'edit':     this.openForm(mission); break;
     }
+  }
+
+  protected readonly noActions = NO_MISSION_ACTIONS;
+
+  /**
+   * A decision button of the detail drawer (the only way to decide from the calendar):
+   * the drawer closes first so the confirmation, the decision dialog or the form is not
+   * stacked under it, then the same path as a card / row action.
+   */
+  onDrawerAction(event: { mission: Mission; action: MissionCardAction }): void {
+    this.selected.set(null);
+    this.onAction(event);
+  }
+
+  /** « Valider » is confirmed in the lib modal (same dialog from the cards and the table). */
+  private async confirmValidate(mission: Mission): Promise<void> {
+    if (this.busyId()) return;
+    const t = (k: string, p?: object) => this.translate.instant(k, p);
+    const ok = await this.confirm.ask({
+      title: t('MISSIONS.ACTIONS.CONFIRM_VALIDATE'),
+      message: t('MISSIONS.ACTIONS.CONFIRM_VALIDATE_MSG', {
+        title: mission.title, name: mission.employeeName ?? t('MISSIONS.LIST.EMPLOYEE_UNKNOWN'),
+      }),
+      confirmLabel: t('MISSIONS.ACTIONS.VALIDATE'),
+      cancelLabel: t('MISSIONS.COMMON.CANCEL'),
+      icon: 'check_circle',
+    });
+    if (ok) this.validate(mission);
   }
 
   private validate(mission: Mission): void {
@@ -432,13 +482,11 @@ export class MissionsListComponent implements OnInit {
     this.svc.validate(mission.id).subscribe({
       next: saved => {
         this.busyId.set(null);
-        this.confirmingId.set(null);
         this.replace(saved);
         this.notify.success(this.translate.instant('MISSIONS.TOAST.VALIDATED'));
       },
       error: err => {
         this.busyId.set(null);
-        this.confirmingId.set(null);
         this.notify.error(errorMessage(err, this.translate));
       },
     });
