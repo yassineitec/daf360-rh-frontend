@@ -78,6 +78,8 @@ export class InternsListComponent implements OnInit {
   readonly rows = signal<InternListRow[]>([]);
   readonly types = signal<ListValue[]>([]);
   readonly departments = signal<RefDataItem[]>([]);
+  /** Country names (`/api/hr/ref/pays`) for the department filter labels. */
+  readonly paysNames = signal<Map<number, string>>(new Map());
   readonly supervisors = signal<SupervisorOption[]>([]);
   readonly headerPays = injectHeaderPays();
 
@@ -126,7 +128,8 @@ export class InternsListComponent implements OnInit {
     this.load();
     this.lists.getListValues('INTERNSHIP_TYPE').pipe(catchError(() => of([] as ListValue[])))
       .subscribe(v => this.types.set(v));
-    this.ref.getDepartments().subscribe(v => this.departments.set(v));   // scope; narrowed to the flags below
+    this.ref.getDepartments().subscribe(v => this.departments.set(v));
+    this.svc.refPays().subscribe(list => this.paysNames.set(new Map(list.map(x => [x.id, x.frenchLabel ?? '']))));   // scope; narrowed to the flags below
     this.svc.supervisors().pipe(catchError(() => of([] as SupervisorOption[])))
       .subscribe(v => this.supervisors.set(v));
   }
@@ -340,7 +343,8 @@ export class InternsListComponent implements OnInit {
         options: this.types().map(v => ({ value: String(v.id), label: this.label(v) })) },
       { name: 'department', label: t('INTERNSHIPS.LIST.COL_DEPARTMENT'), type: 'select', searchable: true,
         placeholder: t('INTERNSHIPS.LIST.FILTERS.ALL_DEPARTMENTS'),
-        options: departmentFilterOptions(this.departments(), this.headerPays(), d => this.label(d)) },
+        options: departmentFilterOptions(this.departments(), this.headerPays(), d => this.label(d),
+          id => this.paysNames().get(id) || null) },
       { name: 'supervisor', label: t('INTERNSHIPS.LIST.COL_SUPERVISOR'), type: 'select', searchable: true,
         placeholder: t('INTERNSHIPS.LIST.FILTERS.ALL_SUPERVISORS'),
         options: this.supervisors().map(s => ({ value: String(s.id), label: s.fullName })) },

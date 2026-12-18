@@ -115,6 +115,6 @@ export function departmentFilterOptions(
   const several = new Set(kept.map(d => d.paysId)).size > 1;
   return kept.map(d => ({
     value: String(d.id),
-    label: several && d.paysId != null ? `${label(d)} (${paysName(d.paysId) ?? '#' + d.paysId})` : label(d),
+    label: several && d.paysId != null ? `${label(d)} (${paysName(d.paysId) ?? '#' + d.paysId})` : label(d),   // '#id' only if the name is unknown
   })).sort((a, b) => a.label.localeCompare(b.label));
 }

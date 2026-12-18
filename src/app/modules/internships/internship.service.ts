@@ -1,6 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { catchError, Observable, of, shareReplay } from 'rxjs';
 
 import { environment } from '../../../environments/environment';
 import {
@@ -137,6 +137,18 @@ export class InternshipService {
   /** Countries proposable at creation, with their stipend currency (RH_MANAGE_INTERNS). */
   paysOptions(): Observable<PaysOption[]> {
     return this.http.get<PaysOption[]>(`${this.base}/pays-options`);
+  }
+
+  private refPays$?: Observable<{ id: number; frenchLabel: string | null }[]>;
+
+  /**
+   * The group's countries (`/api/hr/ref/pays`, same source as the missions), fetched once —
+   * names the country in filter labels. Open to every user, unlike `/pays-options` (MANAGE).
+   */
+  refPays(): Observable<{ id: number; frenchLabel: string | null }[]> {
+    this.refPays$ ??= this.http.get<{ id: number; frenchLabel: string | null }[]>(`${environment.hrApiUrl}/api/hr/ref/pays`)
+      .pipe(catchError(() => of([])), shareReplay({ bufferSize: 1, refCount: false }));
+    return this.refPays$;
   }
 
   settings(): Observable<InternshipSettings> {
