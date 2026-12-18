@@ -41,10 +41,13 @@ import {
             <span class="material-symbols-outlined text-[18px]">error</span>{{ error() }}
           </div>
         }
+        <!-- Rendered only while open: its lists / supervisors are fetched for a real edit only. -->
+        @if (open()) {
         <rh-internship-fields
           [value]="form()" [paysId]="dossier()?.paysId ?? null" [currency]="dossier()?.paysCurrency ?? null"
           [current]="mode() === 'edit' ? internship() : null"
           (valueChange)="form.set($event)" />
+        }
       </div>
       <div slot="footer">
         <daf-button [options]="{ variant: 'secondary', label: ('INTERNSHIPS.COMMON.CANCEL' | translate) }" (onClick)="closed.emit()" />

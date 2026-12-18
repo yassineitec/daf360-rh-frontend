@@ -188,6 +188,7 @@ export class InternIdentityFieldsComponent {
   protected readonly birthDate = computed(() => parseIsoDate(this.value().birthDate) ?? null);
 
   protected readonly emailError = computed(() => {
+    this.translate.currentLang();
     const e = this.value().email.trim();
     return e && !EMAIL_PATTERN.test(e) ? this.translate.instant('INTERNSHIPS.FORM.ERR.EMAIL') : '';
   });

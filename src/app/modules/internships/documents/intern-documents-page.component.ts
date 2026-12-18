@@ -188,14 +188,17 @@ export class InternDocumentsPageComponent implements OnInit {
     });
   }
 
+  private internshipsSub?: Subscription;
   private loadInternInternships(id: number): void {
-    this.svc.get(id).subscribe({ next: d => this.internInternships.set(d.internships), error: () => this.internInternships.set([]) });
+    this.internshipsSub?.unsubscribe();
+    this.internshipsSub = this.svc.get(id).subscribe({ next: d => this.internInternships.set(d.internships), error: () => this.internInternships.set([]) });
   }
 
   readonly archivedIds = computed<ReadonlySet<number>>(() =>
     new Set(this.interns().filter(r => r.archived).map(r => r.internId)));
 
-  readonly filtered = computed(() => !!this.search().trim() || !!this.typeFilter() || !!this.internFilter());
+  readonly filtered = computed(() =>
+    !!this.search().trim() || !!this.typeFilter() || !!this.internFilter() || !!this.internshipFilter());
   readonly totalPages = computed(() => Math.ceil(this.documents().length / this.pageSize()));
   readonly paged = computed(() => {
     const start = this.currentPage() * this.pageSize();
@@ -253,6 +256,7 @@ export class InternDocumentsPageComponent implements OnInit {
     if (intern !== this.internFilter()) {
       this.internshipFilter.set(null);
       this.internInternships.set([]);
+      this.internshipsSub?.unsubscribe();
       if (intern) this.loadInternInternships(Number(intern));
     }
     this.typeFilter.set(str('type'));

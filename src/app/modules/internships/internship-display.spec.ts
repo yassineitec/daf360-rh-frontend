@@ -1,7 +1,7 @@
 import { HttpParams } from '@angular/common/http';
 
 import {
-  academicYearOptions, currentAcademicYear, eventKey, formatSize, fullName, statusKey, statusVariant,
+  academicYearOptions, currentAcademicYear, formatSize, fullName, statusKey, statusVariant,
   validAcademicYear, EMAIL_PATTERN,
 } from './internship-display';
 import { archiveNeedsWarning, INTERN_PERMS, internshipActions } from './internship-access';
@@ -24,7 +24,6 @@ describe('internships display rules', () => {
     expect(statusVariant('CANCELLED')).toBe('danger');
     expect(statusVariant(null)).toBe('neutral');
     expect(statusKey('IN_PROGRESS')).toBe('INTERNSHIPS.STATUS.IN_PROGRESS');
-    expect(eventKey('END_DATE_SET')).toBe('INTERNSHIPS.EVENT.END_DATE_SET');
   });
 
   it('formats names and sizes', () => {

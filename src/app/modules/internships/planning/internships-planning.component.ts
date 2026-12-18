@@ -18,7 +18,7 @@ import { PageGuideComponent } from '../../../shared/guide/page-guide.component';
 import { GuideStep } from '../../../shared/guide/page-guide.types';
 import { InternshipService } from '../internship.service';
 import { InternshipStatus, INTERNSHIP_STATUSES, PlanningItem, SupervisorOption } from '../internship.model';
-import { dossierLink, errorMessage, statusKey } from '../internship-display';
+import { departmentFilterOptions, dossierLink, errorMessage, statusKey } from '../internship-display';
 import { PlanningColumnsComponent } from './planning-columns.component';
 import { PlanningTimelineComponent } from './planning-timeline.component';
 import { monthBounds } from './planning-timeline';
@@ -172,7 +172,7 @@ export class InternshipsPlanningComponent implements OnInit {
         options: this.types().map(v => ({ value: String(v.id), label: this.label(v) })) },
       { name: 'department', label: t('INTERNSHIPS.LIST.COL_DEPARTMENT'), type: 'select', searchable: true,
         placeholder: t('INTERNSHIPS.LIST.FILTERS.ALL_DEPARTMENTS'),
-        options: this.departments().map(d => ({ value: String(d.id), label: this.label(d) })).sort((a, b) => a.label.localeCompare(b.label)) },
+        options: departmentFilterOptions(this.departments(), this.headerPays(), d => this.label(d)) },
       { name: 'supervisor', label: t('INTERNSHIPS.LIST.COL_SUPERVISOR'), type: 'select', searchable: true,
         placeholder: t('INTERNSHIPS.LIST.FILTERS.ALL_SUPERVISORS'),
         options: this.supervisors().map(s => ({ value: String(s.id), label: s.fullName })) },

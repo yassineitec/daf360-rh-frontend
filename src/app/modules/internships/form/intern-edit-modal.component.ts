@@ -39,11 +39,13 @@ import {
             <span class="material-symbols-outlined text-[18px]">error</span>{{ error() }}
           </div>
         }
+        @if (dossier()) {
         <rh-intern-identity-fields block="AB"
           [value]="form()" [paysLocked]="true" [paysLabel]="dossier()?.paysName ?? null"
           [currentSchoolName]="dossier()?.schoolName ?? null"
           [currentStudyLevelLabel]="dossier()?.studyLevelLabel ?? null"
           (valueChange)="form.set($event)" />
+        }
       </div>
       <div slot="footer">
         <daf-button [options]="{ variant: 'secondary', label: ('INTERNSHIPS.COMMON.CANCEL' | translate) }" (onClick)="closed.emit()" />

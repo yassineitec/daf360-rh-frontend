@@ -1,8 +1,8 @@
 import {
-  ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal, untracked,
+  ChangeDetectionStrategy, Component, computed, inject, input, output, signal,
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { catchError, of } from 'rxjs';
+import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
+import { catchError, forkJoin, of, switchMap } from 'rxjs';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { FormFieldComponent, MultiDatePickerComponent, SelectComponent } from '@khalilrebhiitec/daf360';
 import type { SelectOption } from '@khalilrebhiitec/daf360';
@@ -145,25 +145,29 @@ export class InternshipFieldsComponent {
     // Departments and supervisors of the intern's country; a department or a supervisor of
     // another country is dropped (the unchanged supervisor of an edited internship is kept:
     // the server accepts it even if it became inactive).
-    effect(() => {
-      const paysId = this.paysId();
-      untracked(() => {
-        if (!paysId) { this.departments.set([]); this.supervisors.set([]); return; }
-        this.svc.supervisors(paysId).pipe(catchError(() => of([] as SupervisorOption[]))).subscribe(list => {
-          this.supervisors.set(list);
-          const chosen = this.value().supervisorUserId;
-          if (chosen && !list.some(s => s.id === chosen) && chosen !== this.current()?.supervisorUserId) {
-            this.patch({ supervisorUserId: null });
-          }
-        });
-        this.ref.getDepartments(paysId).subscribe(list => {
-          this.departments.set(list);
-          const chosen = this.value().departmentId;
-          if (chosen && !list.some(d => d.id === chosen) && chosen !== this.current()?.departmentId) {
-            this.patch({ departmentId: null });
-          }
-        });
-      });
+    // switchMap: a country change cancels the requests of the previous one, so the
+    // clear-incompatible check always runs on the latest country's lists.
+    toObservable(this.paysId).pipe(
+      switchMap(paysId => paysId
+        ? forkJoin([
+            this.svc.supervisors(paysId).pipe(catchError(() => of([] as SupervisorOption[]))),
+            this.ref.getDepartments(paysId).pipe(catchError(() => of([] as RefDataItem[]))),
+          ])
+        : of([[], []] as [SupervisorOption[], RefDataItem[]])),
+      takeUntilDestroyed(),
+    ).subscribe(([supervisors, departments]) => {
+      this.supervisors.set(supervisors);
+      this.departments.set(departments);
+      const v = this.value();
+      const cur = this.current();
+      const change: Partial<InternshipPayload> = {};
+      if (v.supervisorUserId && !supervisors.some(x => x.id === v.supervisorUserId) && v.supervisorUserId !== cur?.supervisorUserId) {
+        change.supervisorUserId = null;
+      }
+      if (v.departmentId && !departments.some(d => d.id === v.departmentId) && v.departmentId !== cur?.departmentId) {
+        change.departmentId = null;
+      }
+      if (Object.keys(change).length) this.patch(change);
     });
   }
 

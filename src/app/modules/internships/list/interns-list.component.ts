@@ -27,6 +27,7 @@ import {
   dossierLink, errorMessage, fullName, initialsOf, localeDate, localeOf, statusKey, statusVariant,
 } from '../internship-display';
 import { InternEditModalComponent } from '../form/intern-edit-modal.component';
+import { departmentFilterOptions } from '../internship-display';
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50, 100];
 type ViewMode = 'grid' | 'list';
@@ -125,7 +126,7 @@ export class InternsListComponent implements OnInit {
     this.load();
     this.lists.getListValues('INTERNSHIP_TYPE').pipe(catchError(() => of([] as ListValue[])))
       .subscribe(v => this.types.set(v));
-    this.ref.getDepartments().subscribe(v => this.departments.set(v));
+    this.ref.getDepartments().subscribe(v => this.departments.set(v));   // scope; narrowed to the flags below
     this.svc.supervisors().pipe(catchError(() => of([] as SupervisorOption[])))
       .subscribe(v => this.supervisors.set(v));
   }
@@ -211,16 +212,20 @@ export class InternsListComponent implements OnInit {
     const t = (k: string) => this.translate.instant(k);
     const col = (key: string, label: string, extra: Partial<TableColumn> = {}): TableColumn =>
       ({ key, label: t(label), sortable: true, ...extra });
+    const src = (row: TableRow) => row['_source'] as InternListRow;
     return [
       col('matricule', 'INTERNSHIPS.LIST.COL_MATRICULE'),
-      col('name', 'INTERNSHIPS.LIST.COL_NAME', { type: 'avatar' }),
+      col('name', 'INTERNSHIPS.LIST.COL_NAME', { type: 'avatar',
+        sortAccessor: row => `${src(row).lastName} ${src(row).firstName}`.toLowerCase() }),
       col('school', 'INTERNSHIPS.LIST.COL_SCHOOL'),
       col('type', 'INTERNSHIPS.LIST.COL_TYPE'),
       col('department', 'INTERNSHIPS.LIST.COL_DEPARTMENT'),
       col('supervisor', 'INTERNSHIPS.LIST.COL_SUPERVISOR'),
-      col('start', 'INTERNSHIPS.LIST.COL_START'),
-      col('end', 'INTERNSHIPS.LIST.COL_END', { type: 'custom' }),
-      col('status', 'INTERNSHIPS.LIST.COL_STATUS', { type: 'custom' }),
+      // Displayed dates are localised text: sort on the ISO date (missing last via '9999').
+      col('start', 'INTERNSHIPS.LIST.COL_START', { sortAccessor: row => src(row).startDate ?? '9999-12-31' }),
+      col('end', 'INTERNSHIPS.LIST.COL_END', { type: 'custom', sortAccessor: row => src(row).endDate ?? '9999-12-31' }),
+      col('status', 'INTERNSHIPS.LIST.COL_STATUS', { type: 'custom',
+        sortAccessor: row => INTERNSHIP_STATUSES.indexOf(src(row).status ?? 'CANCELLED') }),
     ];
   });
 
@@ -335,8 +340,7 @@ export class InternsListComponent implements OnInit {
         options: this.types().map(v => ({ value: String(v.id), label: this.label(v) })) },
       { name: 'department', label: t('INTERNSHIPS.LIST.COL_DEPARTMENT'), type: 'select', searchable: true,
         placeholder: t('INTERNSHIPS.LIST.FILTERS.ALL_DEPARTMENTS'),
-        options: this.departments().map(d => ({ value: String(d.id), label: this.label(d) }))
-          .sort((a, b) => a.label.localeCompare(b.label)) },
+        options: departmentFilterOptions(this.departments(), this.headerPays(), d => this.label(d)) },
       { name: 'supervisor', label: t('INTERNSHIPS.LIST.COL_SUPERVISOR'), type: 'select', searchable: true,
         placeholder: t('INTERNSHIPS.LIST.FILTERS.ALL_SUPERVISORS'),
         options: this.supervisors().map(s => ({ value: String(s.id), label: s.fullName })) },
@@ -416,10 +420,12 @@ export class InternsListComponent implements OnInit {
     switch (action) {
       case 'view': void this.router.navigate(dossierLink(row.internId)); break;
       case 'edit':
+        if (this.busyId()) return;
         this.confirmingId.set(null);
+        this.busyId.set(row.internId);
         this.svc.get(row.internId).subscribe({
-          next: d => this.editing.set(d),
-          error: err => this.notify.error(errorMessage(err, this.translate)),
+          next: d => { this.busyId.set(null); this.editing.set(d); },
+          error: err => { this.busyId.set(null); this.notify.error(errorMessage(err, this.translate)); },
         });
         break;
       case 'archive':

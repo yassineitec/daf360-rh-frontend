@@ -1,6 +1,6 @@
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
-import { Observable, EMPTY } from 'rxjs';
+import { EMPTY, Observable, Subscription } from 'rxjs';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
   ButtonComponent, PageComponent, PageHeaderBadge, PageHeaderComponent,
@@ -90,10 +90,14 @@ export class InternDossierComponent implements OnInit {
     });
   }
 
+  private loadSub?: Subscription;
+
+  /** A newer dossier (route param change) cancels the request of the previous one. */
   private load(id: number): void {
     this.loading.set(true);
     this.error.set(null);
-    this.svc.get(id).subscribe({
+    this.loadSub?.unsubscribe();
+    this.loadSub = this.svc.get(id).subscribe({
       next: d => { this.dossier.set(d); this.loading.set(false); },
       error: err => { this.error.set(errorMessage(err, this.translate)); this.loading.set(false); },
     });
@@ -101,7 +105,9 @@ export class InternDossierComponent implements OnInit {
 
   reload(): void {
     const d = this.dossier();
-    if (d) this.svc.get(d.id).subscribe({ next: x => this.dossier.set(x), error: () => undefined });
+    if (!d) return;
+    this.loadSub?.unsubscribe();
+    this.loadSub = this.svc.get(d.id).subscribe({ next: x => this.dossier.set(x), error: () => undefined });
   }
 
   // ── Projections ──────────────────────────────────────────────────────────

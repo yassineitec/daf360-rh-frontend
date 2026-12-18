@@ -1,6 +1,6 @@
 import { BadgeVariant } from '@khalilrebhiitec/daf360';
 
-import { InternshipEvent, InternshipStatus } from './internship.model';
+import { InternshipStatus } from './internship.model';
 
 /**
  * Display helpers shared by the « Stages » screens. The generic formatters (dates, amounts,
@@ -37,10 +37,6 @@ export function statusVariant(status: InternshipStatus | null | undefined): Badg
 
 export function statusKey(status: InternshipStatus | string | null | undefined): string {
   return `INTERNSHIPS.STATUS.${status || 'NONE'}`;
-}
-
-export function eventKey(event: InternshipEvent | string): string {
-  return `INTERNSHIPS.EVENT.${event}`;
 }
 
 /** « Prénom Nom ». */
@@ -102,4 +98,23 @@ export interface FormError { key: string; params?: { field?: string } & Record<s
 
 export function translateErrors(errors: FormError[], t: (key: string, params?: object) => string): string[] {
   return errors.map(e => t(e.key, e.params?.field ? { ...e.params, field: t(`INTERNSHIPS.FORM.${e.params.field}`) } : e.params));
+}
+
+/**
+ * Department filter options: only the departments of the navbar flags (`179,64`; none = the
+ * whole scope). When they span several countries, the country id disambiguates same-named ones.
+ */
+export function departmentFilterOptions(
+  departments: { id: number; paysId?: number; labelFr: string; labelEn: string }[],
+  headerPays: string | undefined,
+  label: (d: { labelFr: string; labelEn: string }) => string,
+  paysName: (paysId: number) => string | null = () => null,
+): { value: string; label: string }[] {
+  const flags = headerPays ? headerPays.split(',') : null;
+  const kept = departments.filter(d => !flags || (d.paysId != null && flags.includes(String(d.paysId))));
+  const several = new Set(kept.map(d => d.paysId)).size > 1;
+  return kept.map(d => ({
+    value: String(d.id),
+    label: several && d.paysId != null ? `${label(d)} (${paysName(d.paysId) ?? '#' + d.paysId})` : label(d),
+  })).sort((a, b) => a.label.localeCompare(b.label));
 }

@@ -1,7 +1,7 @@
 import {
   ChangeDetectionStrategy, Component, computed, effect, ElementRef, inject, input, output, signal, untracked, viewChild,
 } from '@angular/core';
-import { catchError, of } from 'rxjs';
+import { catchError, of, Subscription } from 'rxjs';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonComponent, SelectComponent } from '@khalilrebhiitec/daf360';
 import type { SelectOption } from '@khalilrebhiitec/daf360';
@@ -68,7 +68,8 @@ import {
 
         <div class="flex flex-col gap-2">
           <span class="text-label-md font-semibold text-on-surface">{{ 'INTERNSHIPS.DOCUMENTS.FILE' | translate }} *</span>
-          <input #fileInput type="file" class="hidden" [accept]="accept" (change)="onFile($event)" />
+          <input #fileInput type="file" class="hidden" [accept]="accept" [attr.aria-label]="'INTERNSHIPS.DOCUMENTS.FILE' | translate"
+                 (change)="onFile($event)" />
           <div class="flex flex-wrap items-center gap-3">
             <daf-button [options]="{ variant: 'secondary', size: 'sm', iconStart: 'attach_file', label: ('INTERNSHIPS.DOCUMENTS.CHOOSE_FILE' | translate) }"
               (onClick)="fileInput.click()" />
@@ -170,13 +171,17 @@ export class DocumentUploadModalComponent {
 
   protected readonly canSubmit = computed(() => !!this.internId() && !!this.typeId() && !!this.file() && !this.fileError());
 
+  private internSub?: Subscription;
+
+  /** A newer pick cancels the previous intern's request (its internships never land late). */
   protected onIntern(values: string[]): void {
     const id = values[0] ? Number(values[0]) : null;
     this.internId.set(id);
     this.internshipId.set(null);
     this.chosenInternships.set([]);
+    this.internSub?.unsubscribe();
     if (id) {
-      this.svc.get(id).subscribe({
+      this.internSub = this.svc.get(id).subscribe({
         next: d => this.chosenInternships.set(d.internships),
         error: err => this.error.set(errorMessage(err, this.translate)),
       });
