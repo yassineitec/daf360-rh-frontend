@@ -42,6 +42,8 @@ export interface Internship {
   hrAppraisal: string | null; hrAppraisalByName: string | null; hrAppraisalAt: string | null;
   supervisorAppraisal: string | null; supervisorAppraisalByName: string | null; supervisorAppraisalAt: string | null;
   createdByName: string | null; createdAt: string | null;
+  /** V1.1 — zone of the intern's country (e.g. `Africa/Tunis`): meetings are planned in its wall clock. */
+  timeZone: string | null;
 }
 
 /** `InternDocumentDto`. */

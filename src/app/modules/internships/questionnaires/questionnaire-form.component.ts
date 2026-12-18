@@ -21,12 +21,14 @@ import { ANSWER_TEXT_MAX, AnswerDraft } from './questionnaire-validation';
       @for (q of ordered(); track q.id) {
         @let a = answerOf(q.id);
         <div class="flex flex-col gap-2">
-          <span class="text-label-md font-semibold text-on-surface">{{ q.label }}@if (q.required) { <span class="text-danger"> *</span> }</span>
+          @if (q.kind !== 'TEXT') {
+            <span class="text-label-md font-semibold text-on-surface">{{ q.label }}@if (q.required) { <span class="text-danger"> *</span> }</span>
+          }
           @switch (q.kind) {
             @case ('TEXT') {
               <daf-form-field
                 [value]="a?.text ?? ''"
-                [options]="{ type: 'textarea', rows: 3, fullWidth: true, maxLength: textMax }"
+                [options]="{ type: 'textarea', rows: 3, fullWidth: true, maxLength: textMax, label: q.label, required: q.required }"
                 (valueChange)="patch(q.id, { text: asText($event) })" />
               <span class="self-end text-body-sm text-outline">{{ (a?.text ?? '').length }} / {{ textMax }}</span>
             }
@@ -37,7 +39,7 @@ import { ANSWER_TEXT_MAX, AnswerDraft } from './questionnaire-validation';
                     class="h-9 w-9 rounded-full border text-body-md font-semibold transition-colors"
                     [class.border-primary]="a?.number === n" [class.bg-primary]="a?.number === n" [class.text-on-primary]="a?.number === n"
                     [class.border-outline-variant]="a?.number !== n" [class.text-on-surface]="a?.number !== n"
-                    [attr.aria-pressed]="a?.number === n"
+                    [attr.aria-pressed]="a?.number === n" [attr.aria-label]="'INTERNSHIPS.QUESTIONNAIRES.RATING' | translate:{ n: n }"
                     (click)="patch(q.id, { number: n })">{{ n }}</button>
                 }
               </div>
@@ -57,7 +59,7 @@ import { ANSWER_TEXT_MAX, AnswerDraft } from './questionnaire-validation';
             }
             @case ('CHOICE') {
               <daf-select
-                [options]="choiceOptions(q)"
+                [options]="choiceOptions(q)" [ariaLabel]="q.label"
                 [config]="{ placeholder: ('INTERNSHIPS.COMMON.SELECT' | translate), required: q.required }"
                 [selected]="a?.text ? [a!.text!] : []"
                 (selectedChange)="patch(q.id, { text: $event[0] || null })" />

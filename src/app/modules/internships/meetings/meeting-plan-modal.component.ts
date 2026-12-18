@@ -11,8 +11,10 @@ import { DafModalComponent } from '../../../shared/daf-modal.component';
 import { NotificationService } from '../../../core/notification.service';
 import { InternshipService } from '../internship.service';
 import { Internship, InternshipMeeting, MEETING_FREQUENCIES, MeetingFrequency } from '../internship.model';
-import { errorMessage, localeDateTime, localeOf, parseIsoDate } from '../internship-display';
-import { atTime, DURATION_OPTIONS, MAX_MEETINGS, previewSchedule, scheduleErrors } from './meeting-schedule';
+import { errorMessage, localeOf, parseIsoDate } from '../internship-display';
+import {
+  atTime, browserZone, DURATION_OPTIONS, formatWall, MAX_MEETINGS, previewSchedule, scheduleErrors, todayIn, zonedInstant,
+} from './meeting-schedule';
 
 export type MeetingModalMode = 'plan' | 'add';
 
@@ -27,8 +29,9 @@ let nextKey = 1;
  *   (or the free dates), a duration — previewed up to the internship's effective end, the last
  *   one being the closing meeting. Planning again cancels and replaces the upcoming meetings.
  * - « add »: one more meeting (date + time + duration).
- * Instants are the browser's local time sent as ISO; the server recomputes the recurrence in
- * the intern's country zone and re-checks every bound (it has the last word).
+ * Dates and times are the WALL CLOCK of the intern's country (`internship.timeZone`, else the
+ * meetings' zone, else the browser's): previewed and checked in that zone, sent as the matching
+ * instants. The server recomputes the recurrence in the same zone and has the last word.
  */
 @Component({
   selector: 'rh-meeting-plan-modal',
@@ -48,6 +51,9 @@ let nextKey = 1;
             <span class="material-symbols-outlined text-[18px]">error</span>{{ error() }}
           </div>
         }
+        <div class="flex items-center gap-2 text-body-sm text-on-surface-variant">
+          <span class="material-symbols-outlined text-[16px] text-outline">schedule</span>{{ 'INTERNSHIPS.MEETINGS.ZONE_HINT' | translate:{ zone: zone() } }}
+        </div>
         @if (mode() === 'plan' && upcomingCount()) {
           <div class="flex items-start gap-2 rounded-xl bg-warning/10 px-4 py-3 text-sm text-on-surface">
             <span class="material-symbols-outlined text-[18px] text-warning">warning</span>
@@ -193,7 +199,11 @@ export class MeetingPlanModalComponent {
   }
 
   private readonly locale = computed(() => localeOf(this.translate.currentLang()));
-  protected dateTime(d: Date): string { return localeDateTime(d.toISOString(), this.locale()); }
+  protected dateTime(wall: Date): string { return formatWall(wall, this.locale()); }
+
+  /** The intern's country zone (server), else the meetings' one, else the browser's. */
+  protected readonly zone = computed(() =>
+    this.internship()?.timeZone || this.meetings()[0]?.timeZone || browserZone());
 
   protected readonly timeConfig = computed(() => ({
     label: this.translate.instant('INTERNSHIPS.MEETINGS.TIME'), required: true, maxHours: 23, minuteStep: 15,
@@ -212,10 +222,9 @@ export class MeetingPlanModalComponent {
 
   private readonly startDay = computed(() => parseIsoDate(this.internship()?.startDate ?? null) ?? null);
   private readonly endDay = computed(() => parseIsoDate(this.internship()?.effectiveEndDate ?? null) ?? null);
-  /** Picker bounds: from max(today, start of the internship) to its effective end. */
+  /** Picker bounds: from max(today in the country, start of the internship) to its effective end. */
   protected readonly minDay = computed(() => {
-    const today = new Date();
-    const t = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+    const t = todayIn(this.zone());
     const s = this.startDay();
     return s && s > t ? s : t;
   });
@@ -226,9 +235,9 @@ export class MeetingPlanModalComponent {
   private readonly incompleteRows = computed(() =>
     this.mode() === 'plan' && this.frequency() === 'CUSTOM' && this.customRows().some(r => !r.day || !r.time));
 
-  /** The meetings that would be created (browser time). */
+  /** The meetings that would be created (country wall clock). */
   protected readonly dates = computed<Date[]>(() => {
-    const end = this.endDay();
+    const end = this.internship()?.effectiveEndDate;
     if (!end) return [];
     const day = this.firstDay(), time = this.firstTime();
     const first = day && time ? atTime(day, time.hours, time.minutes) : null;
@@ -238,9 +247,9 @@ export class MeetingPlanModalComponent {
   });
 
   protected readonly errors = computed<string[]>(() => {
-    const start = this.startDay(), end = this.endDay();
-    if (!start || !end) return [];
-    const out = scheduleErrors(this.dates(), start, end);
+    const s = this.internship();
+    if (!s?.startDate || !s.effectiveEndDate) return [];
+    const out = scheduleErrors(this.dates(), s.startDate, s.effectiveEndDate, this.zone());
     if (this.incompleteRows()) out.push('INTERNSHIPS.MEETINGS.INCOMPLETE');
     return out;
   });
@@ -270,7 +279,8 @@ export class MeetingPlanModalComponent {
     const mode = this.mode();
     this.tried.set(true);
     if (!s || !mode || this.submitting() || this.errors().length) return;
-    const dates = this.dates();
+    const zone = this.zone();
+    const dates = this.dates().map(w => zonedInstant(w, zone));
     const call = mode === 'add'
       ? this.svc.addMeeting(s.id, { startAt: dates[0].toISOString(), durationMinutes: this.duration() })
       : this.svc.planMeetings(s.id, this.frequency() === 'CUSTOM'

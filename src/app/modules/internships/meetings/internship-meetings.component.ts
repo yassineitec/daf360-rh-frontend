@@ -1,5 +1,5 @@
 import {
-  ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input, signal, untracked,
+  ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input, output, signal, untracked,
 } from '@angular/core';
 import { Subscription } from 'rxjs';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -10,8 +10,10 @@ import { NotificationService } from '../../../core/notification.service';
 import { InternshipService } from '../internship.service';
 import { Internship, InternshipMeeting } from '../internship.model';
 import { canManageMeetings } from '../internship-access';
-import { errorMessage, localeDateTime, localeOf } from '../internship-display';
-import { CANCEL_REASON_MAX, MEETING_STATUS_VARIANTS, meetingLabelKey, SYNC_VARIANTS } from './meeting-schedule';
+import { errorMessage, localeOf } from '../internship-display';
+import {
+  browserZone, CANCEL_REASON_MAX, formatInZone, MEETING_STATUS_VARIANTS, meetingLabelKey, SYNC_VARIANTS,
+} from './meeting-schedule';
 import { MeetingModalMode, MeetingPlanModalComponent } from './meeting-plan-modal.component';
 
 /**
@@ -71,7 +73,7 @@ import { MeetingModalMode, MeetingPlanModalComponent } from './meeting-plan-moda
                     <daf-badge [label]="'INTERNSHIPS.MEETINGS.FINAL_BADGE' | translate" [options]="{ variant: 'primary', size: 'sm', icon: 'flag' }" />
                   }
                   <daf-badge [label]="('INTERNSHIPS.MEETINGS.STATUS.' + m.status) | translate" [options]="{ variant: statusVariants[m.status], dot: true, size: 'sm' }" />
-                  <span class="text-body-sm text-on-surface-variant">{{ dateTime(m.startAt) }} · {{ m.durationMinutes }} {{ 'INTERNSHIPS.MEETINGS.MINUTES' | translate }}</span>
+                  <span class="text-body-sm text-on-surface-variant">{{ dateTime(m.startAt, m.timeZone) }} · {{ m.durationMinutes }} {{ 'INTERNSHIPS.MEETINGS.MINUTES' | translate }}</span>
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
                   @if (m.joinUrl && m.status !== 'CANCELLED') {
@@ -90,7 +92,8 @@ import { MeetingModalMode, MeetingPlanModalComponent } from './meeting-plan-moda
                                              ariaLabel: ('INTERNSHIPS.MEETINGS.REFRESH' | translate) }"
                       (onClick)="refresh()" />
                   }
-                  @if (canManage() && m.status !== 'CANCELLED' && m.syncStatus === 'FAILED' && !ended(m)) {
+                  @if (canManage() && m.status !== 'CANCELLED' && !ended(m)
+                       && (m.syncStatus === 'FAILED' || (m.syncStatus === 'PENDING' && pollGaveUp()))) {
                     <daf-button [options]="{ variant: 'ghost', size: 'xs', iconStart: 'sync', label: ('INTERNSHIPS.MEETINGS.RESYNC' | translate),
                                              loading: busyId() === m.id, disabled: !!busyId() }"
                       (onClick)="resync(m)" />
@@ -102,15 +105,20 @@ import { MeetingModalMode, MeetingPlanModalComponent } from './meeting-plan-moda
                 </div>
               </div>
 
+              @if (m.status !== 'CANCELLED' && m.syncStatus === 'FAILED' && m.syncError) {
+                <p class="flex items-start gap-1 text-body-sm text-danger">
+                  <span class="material-symbols-outlined text-[16px]">sync_problem</span>{{ m.syncError }}
+                </p>
+              }
               @if (m.postponedFrom) {
                 <p class="text-body-sm text-warning">
                   <span class="material-symbols-outlined mr-1 align-middle text-[16px]">update</span>
-                  {{ 'INTERNSHIPS.MEETINGS.POSTPONED_FROM' | translate:{ from: dateTime(m.postponedFrom), reason: m.postponeReason ?? '—', by: m.postponedByName ?? '—' } }}
+                  {{ 'INTERNSHIPS.MEETINGS.POSTPONED_FROM' | translate:{ from: dateTime(m.postponedFrom, m.timeZone), reason: m.postponeReason ?? '—', by: m.postponedByName ?? '—' } }}
                 </p>
               }
               @if (m.feedbackText) {
                 <div class="flex flex-col gap-1 rounded-xl bg-surface-container-low px-3 py-2">
-                  <span class="text-label-caps text-outline">{{ 'INTERNSHIPS.MEETINGS.FEEDBACK' | translate:{ by: m.feedbackByName ?? '—', date: dateTime(m.feedbackAt) } }}</span>
+                  <span class="text-label-caps text-outline">{{ 'INTERNSHIPS.MEETINGS.FEEDBACK' | translate:{ by: m.feedbackByName ?? '—', date: dateTime(m.feedbackAt, m.timeZone) } }}</span>
                   <p class="whitespace-pre-line text-body-md text-on-surface">{{ m.feedbackText }}</p>
                 </div>
               }
@@ -127,7 +135,7 @@ import { MeetingModalMode, MeetingPlanModalComponent } from './meeting-plan-moda
               }
               @if (m.status === 'CANCELLED') {
                 <p class="text-body-sm text-on-surface-variant">
-                  {{ 'INTERNSHIPS.MEETINGS.CANCELLED_BY' | translate:{ date: dateTime(m.cancelledAt), by: m.cancelledByName ?? '—' } }}@if (m.cancelReason) { — {{ m.cancelReason }} }
+                  {{ 'INTERNSHIPS.MEETINGS.CANCELLED_BY' | translate:{ date: dateTime(m.cancelledAt, m.timeZone), by: m.cancelledByName ?? '—' } }}@if (m.cancelReason) { — {{ m.cancelReason }} }
                 </p>
               }
 
@@ -166,6 +174,8 @@ export class InternshipMeetingsComponent {
 
   readonly internship = input.required<Internship>();
   readonly archived = input(false);
+  /** The list changed through a write or a manual refresh (the card reloads the questionnaires' answers). */
+  readonly changed = output<void>();
 
   protected readonly meetings = signal<InternshipMeeting[]>([]);
   protected readonly loading = signal(true);
@@ -184,6 +194,8 @@ export class InternshipMeetingsComponent {
   /** Re-reads while a meeting is PENDING (asynchronous Teams sync): a few tries, a few seconds apart. */
   private pollTimer?: ReturnType<typeof setTimeout>;
   private pollTries = 0;
+  /** Polling ended with a meeting still PENDING: « Réessayer la synchronisation » is offered for it. */
+  protected readonly pollGaveUp = signal(false);
   private static readonly POLL_DELAY_MS = 4000;
   private static readonly POLL_MAX = 3;
   private readonly locale = computed(() => localeOf(this.translate.currentLang()));
@@ -207,7 +219,10 @@ export class InternshipMeetingsComponent {
     [...this.meetings()].sort((a, b) => Date.parse(a.startAt) - Date.parse(b.startAt) || a.seq - b.seq));
   protected readonly active = computed(() => this.meetings().filter(m => m.status !== 'CANCELLED'));
 
-  protected dateTime(iso: string | null): string { return localeDateTime(iso, this.locale()); }
+  /** In the intern's country zone (the meeting's own, else the internship's, else the browser's). */
+  protected dateTime(iso: string | null, zone?: string | null): string {
+    return formatInZone(iso, zone || this.internship().timeZone || browserZone(), this.locale());
+  }
 
   protected asText(value: unknown): string { return typeof value === 'string' ? value : ''; }
 
@@ -218,6 +233,20 @@ export class InternshipMeetingsComponent {
   protected refresh(): void {
     this.pollTries = 0;
     this.load(this.internship().id);
+    this.changed.emit();
+  }
+
+  /** A write answers with the list: the in-flight GET and the poll timer must not overwrite it. */
+  private stopReads(): void {
+    this.sub?.unsubscribe();
+    clearTimeout(this.pollTimer);
+  }
+
+  private written(list: InternshipMeeting[]): void {
+    this.stopReads();
+    this.loading.set(false);
+    this.setList(list);
+    this.changed.emit();
   }
 
   /** Every fresh list goes through here: polls again while a meeting is still PENDING. */
@@ -227,6 +256,7 @@ export class InternshipMeetingsComponent {
     clearTimeout(this.pollTimer);
     if (!fromPoll) this.pollTries = 0;
     const pending = list.some(m => m.status !== 'CANCELLED' && m.syncStatus === 'PENDING');
+    this.pollGaveUp.set(pending && this.pollTries >= InternshipMeetingsComponent.POLL_MAX);
     if (pending && this.pollTries < InternshipMeetingsComponent.POLL_MAX) {
       this.pollTries++;
       this.pollTimer = setTimeout(() => this.load(this.internship().id, true), InternshipMeetingsComponent.POLL_DELAY_MS);
@@ -244,7 +274,7 @@ export class InternshipMeetingsComponent {
 
   protected onSaved(list: InternshipMeeting[]): void {
     this.modal.set(null);
-    this.setList(list);
+    this.written(list);
   }
 
   protected askCancel(m: InternshipMeeting): void {
@@ -256,11 +286,12 @@ export class InternshipMeetingsComponent {
     if (this.busyId()) return;
     this.busyId.set(m.id);
     const reason = this.cancelReason().trim() || null;
+    this.stopReads();
     this.svc.cancelMeeting(m.id, reason).subscribe({
       next: list => {
         this.busyId.set(null);
         this.confirmingId.set(null);
-        this.setList(list);
+        this.written(list);
         this.notify.success(this.translate.instant('INTERNSHIPS.MEETINGS.CANCELLED_TOAST'));
       },
       // e.g. 422 « réunion de clôture non annulable » — the server's wording, as is.
@@ -271,10 +302,11 @@ export class InternshipMeetingsComponent {
   protected resync(m: InternshipMeeting): void {
     if (this.busyId()) return;
     this.busyId.set(m.id);
+    this.stopReads();
     this.svc.resyncMeeting(m.id).subscribe({
       next: list => {
         this.busyId.set(null);
-        this.setList(list);
+        this.written(list);
         this.notify.success(this.translate.instant('INTERNSHIPS.MEETINGS.RESYNCED'));
       },
       error: err => { this.busyId.set(null); this.error.set(errorMessage(err, this.translate)); },

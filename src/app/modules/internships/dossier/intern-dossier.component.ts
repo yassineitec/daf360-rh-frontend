@@ -72,7 +72,7 @@ export class InternDossierComponent implements OnInit {
   readonly dossier = signal<InternDossier | null>(null);
   /** Files of the creation form not uploaded (V1.1 §2) — read once from the navigation state. */
   readonly uploadFailures = signal<string[]>(
-    (inject(Router).getCurrentNavigation()?.extras.state?.['uploadFailures'] as string[] | undefined) ?? []);
+    (this.router.currentNavigation()?.extras.state?.['uploadFailures'] as string[] | undefined) ?? []);
   readonly loading = signal(true);
   readonly error = signal<string | null>(null);
 
@@ -94,6 +94,11 @@ export class InternDossierComponent implements OnInit {
   readonly showPast = signal(false);
 
   ngOnInit(): void {
+    // Shown once: a reload or a back/forward to this entry must not show the banner again.
+    if (history.state && 'uploadFailures' in history.state) {
+      const { uploadFailures: _shown, ...rest } = history.state as Record<string, unknown>;
+      history.replaceState(rest, '');
+    }
     this.route.paramMap.subscribe(p => {
       const id = Number(p.get('id'));
       this.load(id);

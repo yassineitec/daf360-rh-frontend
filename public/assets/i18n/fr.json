@@ -10906,7 +10906,8 @@
       "CANCELLED_TOAST": "Réunion de suivi annulée",
       "RESYNCED": "Synchronisation relancée",
       "QUESTIONNAIRE_DUE": "Questionnaire de clôture manquant",
-      "REFRESH": "Actualiser"
+      "REFRESH": "Actualiser",
+      "ZONE_HINT": "Dates et heures en heure locale du pays du stagiaire ({{zone}})."
     },
     "CLOSE_DIALOG": {
       "TITLE": "Clôturer le stage",

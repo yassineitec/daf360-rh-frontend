@@ -147,8 +147,8 @@ export type InternshipCardAction =
         </section>
       </div>
 
-      <rh-internship-meetings [internship]="s" [archived]="archived()" />
-      <rh-questionnaire-answers [internshipId]="s.id" [refreshKey]="s.closedAt" />
+      <rh-internship-meetings [internship]="s" [archived]="archived()" (changed)="answers.reload()" />
+      <rh-questionnaire-answers #answers [internshipId]="s.id" [refreshKey]="s.closedAt" />
     </article>
   `,
 })

@@ -10906,7 +10906,8 @@
       "CANCELLED_TOAST": "Follow-up meeting cancelled",
       "RESYNCED": "Sync retried",
       "QUESTIONNAIRE_DUE": "Closing questionnaire missing",
-      "REFRESH": "Refresh"
+      "REFRESH": "Refresh",
+      "ZONE_HINT": "Dates and times in the intern's country local time ({{zone}})."
     },
     "CLOSE_DIALOG": {
       "TITLE": "Close the internship",

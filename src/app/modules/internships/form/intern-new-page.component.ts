@@ -1,4 +1,5 @@
-import { Component, computed, inject, OnInit, signal } from '@angular/core';
+import { Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { catchError, concatMap, from, map, of, toArray } from 'rxjs';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -98,7 +99,7 @@ const GUIDE_STEPS: GuideStep[] = [
 
       <div data-guide="submit" class="flex flex-wrap justify-end gap-3">
         <daf-button
-          [options]="{ variant: 'secondary', label: ('INTERNSHIPS.COMMON.CANCEL' | translate) }"
+          [options]="{ variant: 'secondary', label: ('INTERNSHIPS.COMMON.CANCEL' | translate), disabled: submitting() }"
           (onClick)="back()" />
         <daf-button
           [options]="{ variant: 'teal', iconStart: 'person_add', label: ('INTERNSHIPS.NEW.SUBMIT' | translate),
@@ -118,6 +119,8 @@ export class InternNewPageComponent implements OnInit {
   private translate = inject(TranslateService);
   private notify = inject(NotificationService);
   private router = inject(Router);
+  /** Leaving the page stops the uploads chain: `done()` never navigates from a page already left. */
+  private destroyRef = inject(DestroyRef);
 
   readonly loading = signal(true);
   readonly submitting = signal(false);
@@ -168,7 +171,8 @@ export class InternNewPageComponent implements OnInit {
       return;
     }
     this.submitting.set(true);
-    this.svc.create({ intern: cleanIdentity(this.identity()), internship: cleanInternship(this.internship()) }).subscribe({
+    this.svc.create({ intern: cleanIdentity(this.identity()), internship: cleanInternship(this.internship()) })
+      .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: dossier => {
         const internshipId = dossier.internships[0]?.id ?? null;
         const docs = this.documents();
@@ -178,6 +182,7 @@ export class InternNewPageComponent implements OnInit {
             map(() => null as string | null),
             catchError(() => of(d.file.name)))),          // a failed upload never undoes the dossier
           toArray(),
+          takeUntilDestroyed(this.destroyRef),
         ).subscribe(results => this.done(dossier, results.filter((n): n is string => !!n)));
       },
       error: err => {

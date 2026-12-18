@@ -57,7 +57,7 @@ let nextKey = 1;
                   <td class="px-3 py-2 text-right text-on-surface-variant">{{ size(d.file.size) }}</td>
                   <td class="px-3 py-2">
                     <daf-select
-                      [options]="typeOptions()"
+                      [options]="typeOptions()" [ariaLabel]="('INTERNSHIPS.DOCUMENTS.COL_TYPE' | translate) + ' — ' + d.file.name"
                       [config]="{ placeholder: ('INTERNSHIPS.COMMON.SELECT' | translate), required: true }"
                       [selected]="d.typeId ? ['' + d.typeId] : []"
                       (selectedChange)="setType(d.key, $event[0] ? +$event[0] : null)" />
