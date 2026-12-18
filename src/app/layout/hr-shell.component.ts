@@ -24,6 +24,7 @@ import { REQUESTS_ACCESS } from '../modules/requests/requests-access';
 import { ADMIN_ACCESS } from '../modules/admin/admin-access';
 import { HOME_ACCESS } from '../modules/home/home-access';
 import { MISSIONS_EXPENSES_PAGE, MISSIONS_PAGE } from '../modules/missions/mission-access';
+import { INTERNS_PAGE } from '../modules/internships/internship-access';
 export interface AppNavDef {
   id: string;
   /** i18n key under NAV.*, resolved in `navItems` — never a literal label. */
@@ -164,6 +165,20 @@ export const APP_NAV_DEFS: AppNavDef[] = [
         route: 'missions/frais',
         permissions: [...MISSIONS_EXPENSES_PAGE],
       },
+    ],
+  },
+  // « Stages » : le groupe porte l'union des codes de lecture. V1.1 : tableau de bord, nouveau dossier et
+  // planning retirés du menu ; « Ajouter un stagiaire » de la liste ouvre toujours le formulaire. Pas
+  // d'`activeOn` : la correspondance par plus long préfixe allume « Liste des stagiaires » sur
+  // `stages/stagiaires/12` et `stages/stagiaires/nouveau`.
+  {
+    id: 'internships',
+    labelKey: 'NAV.INTERNSHIPS_GROUP',
+    icon: 'school',
+    permissions: [...INTERNS_PAGE],
+    children: [
+      { id: 'internships-list', labelKey: 'NAV.INTERNSHIPS_LIST', icon: 'groups', route: 'stages/stagiaires', permissions: [...INTERNS_PAGE] },
+      { id: 'internships-documents', labelKey: 'NAV.INTERNSHIPS_DOCUMENTS', icon: 'folder_open', route: 'stages/documents', permissions: [...INTERNS_PAGE] },
     ],
   },
   // Absences — ONE group for the three kinds of leave and their statistics, split by

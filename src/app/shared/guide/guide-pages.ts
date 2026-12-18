@@ -6,6 +6,7 @@ import { REQUESTS_ACCESS } from '../../modules/requests/requests-access';
 import { ADMIN_ACCESS, ADMIN_TAB_ACCESS } from '../../modules/admin/admin-access';
 import { HOME_ACCESS } from '../../modules/home/home-access';
 import { MISSIONS_EXPENSES_PAGE, MISSIONS_PAGE } from '../../modules/missions/mission-access';
+import { INTERNS_MANAGE, INTERNS_PAGE } from '../../modules/internships/internship-access';
 
 /**
  * A page that has a guide, as listed by the « Centre d'aide » (/rh/aide).
@@ -87,6 +88,16 @@ export const GUIDE_PAGES: GuidePageDef[] = [
     permissions: [...REQUESTS_ACCESS.HISTORY], helpTab: 'requests' },
   { guideKey: 'missions-history', labelKey: 'NAV.MISSIONS_HISTORY', icon: 'history', route: 'missions/historique', permissions: [...MISSIONS_PAGE],
     helpTab: 'missions' },
+  // « Stages » sub-pages, listed under the « Stages » tab. The dossier first: its
+  // pattern (`stages/stagiaires/12`) must win over the list's route.
+  { guideKey: 'internships-new', labelKey: 'NAV.INTERNSHIPS_NEW', icon: 'person_add', route: 'stages/stagiaires/nouveau',
+    permissions: [...INTERNS_MANAGE], helpTab: 'internships' },
+  { guideKey: 'internship-dossier', labelKey: 'GUIDE.PAGES.INTERNSHIP_DOSSIER', icon: 'badge', route: 'stages/stagiaires',
+    permissions: [...INTERNS_PAGE], helpTab: 'internships', pattern: /(^|\/)stages\/stagiaires\/\d+$/ },
+  { guideKey: 'internships-list', labelKey: 'NAV.INTERNSHIPS_LIST', icon: 'groups', route: 'stages/stagiaires',
+    permissions: [...INTERNS_PAGE], helpTab: 'internships', pattern: /(^|\/)stages\/stagiaires\/?$/ },
+  { guideKey: 'internships-documents', labelKey: 'NAV.INTERNSHIPS_DOCUMENTS', icon: 'folder_open', route: 'stages/documents',
+    permissions: [...INTERNS_PAGE], helpTab: 'internships' },
   // An /rh/admin card, before 'admin' whose route also matches it.
   { guideKey: 'admin-roles', labelKey: 'ADMIN.shell.tabs.roles', icon: 'admin_panel_settings', route: 'admin',
     permissions: [...ADMIN_TAB_ACCESS['roles']], helpTab: 'admin', group: 'ACCESS', query: { tab: 'roles' } },
@@ -138,6 +149,9 @@ export const GUIDE_PAGES: GuidePageDef[] = [
   // « Frais des missions » before « missions »: its route is a sub-path and must match first.
   { guideKey: 'missions-expenses', labelKey: 'NAV.MISSIONS_EXPENSES', icon: 'receipt_long', route: 'missions/frais', permissions: [...MISSIONS_EXPENSES_PAGE] },
   { guideKey: 'missions', labelKey: 'NAV.MISSIONS_MANAGE', icon: 'flight_takeoff', route: 'missions', permissions: [...MISSIONS_PAGE] },
+  // « Stages » — the group is the tab (`stages` redirects to the list: the dashboard is no longer
+  // routed, V1.1); its sub-pages sit above (helpTab 'internships').
+  { guideKey: 'internships', labelKey: 'NAV.INTERNSHIPS_GROUP', icon: 'school', route: 'stages', permissions: [...INTERNS_PAGE] },
   { guideKey: 'conges-inbox', labelKey: 'NAV.CONGES', icon: 'beach_access', route: 'conges/inbox', permissions: ['GET_LEAVES', 'RESPONSE_LEAVE'] },
   { guideKey: 'requests', labelKey: 'NAV.REQUESTS', icon: 'inbox', route: 'requests', permissions: [...REQUESTS_ACCESS.PAGE] },
   // Same list as the /rh/admin route (app.routes.ts), « Journal d'audit » codes included (RH-031).

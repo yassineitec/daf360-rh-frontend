@@ -62,6 +62,11 @@ export const PERMISSION_LABELS: Record<string, string> = {
   RH_REFUSE_MISSION:          'Refuser une mission',
   RH_POSTPONE_MISSION:        'Reporter une mission',
   RH_MANAGE_MISSION_BILLETERIE: 'Affecter et soumettre les frais des missions',
+  RH_VIEW_INTERNS:            'Consulter les stagiaires',
+  RH_MANAGE_INTERNS:          'Gérer les stagiaires et les stages',
+  RH_DELETE_INTERN_DOCUMENTS: 'Supprimer un document stagiaire',
+  RH_SET_INTERNSHIP_END_DATE: 'Saisir la date effective de fin de stage',
+  RH_MANAGE_INTERN_MEETINGS:  'Gérer les réunions de suivi des stagiaires',
   // Module IT
   IT_PROVISIONING:            'Provisioning IT',
   // Administration

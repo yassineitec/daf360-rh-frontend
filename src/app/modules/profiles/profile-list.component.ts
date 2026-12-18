@@ -23,6 +23,8 @@ import { ProfileListService, FilterOptions, ProfileFilterOption, EmployeeStats }
 import { EmployeeListItem } from './models/profile.model';
 import { ProfilesCardsSectionComponent } from './sections/profiles-cards-section.component';
 import { ProfilesTableSectionComponent } from './sections/profiles-table-section.component';
+import { ProfilesInternsSectionComponent } from './sections/profiles-interns-section.component';
+import { INTERNS_PAGE } from '../internships/internship-access';
 import { CONTRACT_CODES, LIFECYCLE_CODES, contractLabel, lifecycleLabel } from './profile-labels';
 import { UserStore } from '../../core/user.store';
 import { PROFILE_ACCESS } from './profile-access';
@@ -87,6 +89,7 @@ const EMPTY_OPTIONS: FilterOptions = {
     BulkActionBarComponent,
     ProfilesCardsSectionComponent,
     ProfilesTableSectionComponent,
+    ProfilesInternsSectionComponent,
     PageGuideComponent,
     TranslatePipe,
   ],
@@ -153,6 +156,17 @@ export class ProfileListComponent implements OnInit {
   readonly isGrid      = computed(() => this.viewMode() === 'grid');
   readonly searchText  = signal('');
   readonly filters     = signal<Partial<Record<FilterKey, string>>>({});
+
+  /** V1.1: interns En cours, visible with any read code of the internships module (InternshipController /active-profiles). */
+  readonly canSeeInterns = computed(() => this.userStore.permissions().some(p => INTERNS_PAGE.includes(p)));
+  /**
+   * Filters meaningless for an intern (status, grade, contract, hiring period) hide the section,
+   * as the server drops the users without a profile as soon as one of them is set.
+   */
+  readonly internsApplicable = computed(() => {
+    const f = this.filters();
+    return this.canSeeInterns() && !f.status && !f.grade && !f.contract && !f.hireDate;
+  });
   readonly selectedIds = signal<Set<number>>(new Set());
   /** Server-side sort from the table header (Spring `sort`, e.g. `hireDate,asc`); null = newest hire first. */
   readonly sort        = signal<string | null>(null);

@@ -43,6 +43,7 @@ import { HelpFaqAdminComponent }            from './help-faq/help-faq-admin.comp
 import { CandidateEmailTemplatesAdminComponent } from './candidate-email-templates/candidate-email-templates-admin.component';
 import { AdminSectionStateService }         from './admin-section-state';
 import { AuditLogComponent }                from '../../features/audit/audit-log.component';
+import { InternshipSettingsAdminComponent } from './internship-settings-admin.component';
 
 /**
  * `?tab=` ↔ signal pour CETTE page, où « aucun onglet » est un état réel.
@@ -129,6 +130,7 @@ const TABS: { key: AdminTab; category: AdminCategory; labelKey: string; permissi
   // Emails sent to candidates (the offer): recruitment configuration, same gate as the
   // interview types beside it — and what the backend checks (V134).
   { key: 'candidate-emails', category: 'career',     labelKey: 'ADMIN.shell.tabs.candidateEmails',     permission: ADMIN_TAB_ACCESS['candidate-emails'], icon: 'forward_to_inbox',      tone: 'primary' },
+  { key: 'internships', category: 'career',          labelKey: 'ADMIN.shell.tabs.internships',         permission: ADMIN_TAB_ACCESS['internships'], icon: 'school',                tone: 'teal' },
   { key: 'offboarding-catalog', category: 'career',   labelKey: 'ADMIN.shell.tabs.offboardingCatalog',  permission: ADMIN_TAB_ACCESS['offboarding-catalog'], icon: 'logout',                tone: 'danger' },
   { key: 'document-templates', category: 'documents',    labelKey: 'ADMIN.shell.tabs.documentTemplates',   permission: ADMIN_TAB_ACCESS['document-templates'], icon: 'article',               tone: 'teal' },
   // Who signs the HR PDFs (« Je soussigné(e) … ») for the entity: the DG_* / GERANT_* /
@@ -216,6 +218,7 @@ const GUIDE_STEPS: GuideStep[] = [
     HelpFaqAdminComponent,
     CandidateEmailTemplatesAdminComponent,
     AuditLogComponent,
+    InternshipSettingsAdminComponent,
     TranslatePipe,
     PageGuideComponent,
   ],
@@ -323,6 +326,8 @@ const GUIDE_STEPS: GuideStep[] = [
             <!-- No [paysId]: the help questions are company-wide. -->
             @if (activeTab() === 'help-faq')              { <app-help-faq-admin /> }
             @if (activeTab() === 'candidate-emails')      { <app-candidate-email-templates-admin [paysId]="paysId()" /> }
+            <!-- No [paysId]: the horizon is company-wide (hr_settings). -->
+            @if (activeTab() === 'internships')           { <app-internship-settings-admin /> }
             <!-- [paysId]: the picker narrows the timeline to that entity (plus the company-wide
                  rows); the server still clamps it to the caller's perimeter. [embedded]: the tab's
                  breadcrumb header already names it, so the page's own title is dropped. -->

@@ -3,7 +3,7 @@
  * i18n key (GUIDE.CENTER.* for the help center's own texts, HOME.GUIDE.* reused for the
  * documentation so a page's guide and its documentation never say two things).
  *
- * Filled in for the RH home page, the profiles directory, the profile file, the recruitment pipeline, the candidates board, the new-candidate form, the candidate file, IT provisioning, onboarding, offboarding, moves to CDI, missions, mission expenses, leave, requests and administration; a new page adds its FAQ,
+ * Filled in for the RH home page, the profiles directory, the profile file, the recruitment pipeline, the candidates board, the new-candidate form, the candidate file, IT provisioning, onboarding, offboarding, moves to CDI, missions, mission expenses, internships, leave, requests and administration; a new page adds its FAQ,
  * documentation and videos here, keyed by its `GUIDE_PAGES.guideKey`.
  */
 
@@ -534,6 +534,32 @@ export const HELP_CONTENT: Record<string, HelpPageContent> = {
       { titleKey: 'MISSIONS_GUIDE.LIST.TOOLBAR.TITLE', textKey: 'MISSIONS_GUIDE.LIST.TOOLBAR.TEXT' },
       { titleKey: 'MISSIONS_GUIDE.LIST.ITEMS.TITLE', textKey: 'MISSIONS_GUIDE.LIST.ITEMS.TEXT' },
       { titleKey: 'MISSIONS_GUIDE.LIST.CALENDAR.TITLE', textKey: 'MISSIONS_GUIDE.LIST.CALENDAR.TEXT' },
+    ],
+    videos: [],
+  },
+  // /rh/stages — « Stages » (liste, nouveau dossier, dossier, documents). V1.1 : tableau de bord et planning masqués.
+  'internships': {
+    faq: [
+      { id: 'internships-create', questionKey: 'GUIDE.CENTER.FAQ.INTERNSHIPS.CREATE.Q', answerKey: 'GUIDE.CENTER.FAQ.INTERNSHIPS.CREATE.A' },
+      { id: 'internships-numbering', questionKey: 'GUIDE.CENTER.FAQ.INTERNSHIPS.NUMBERING.Q', answerKey: 'GUIDE.CENTER.FAQ.INTERNSHIPS.NUMBERING.A' },
+      { id: 'internships-new-internship', questionKey: 'GUIDE.CENTER.FAQ.INTERNSHIPS.NEW_INTERNSHIP.Q', answerKey: 'GUIDE.CENTER.FAQ.INTERNSHIPS.NEW_INTERNSHIP.A' },
+      { id: 'internships-statuses', questionKey: 'GUIDE.CENTER.FAQ.INTERNSHIPS.STATUSES.Q', answerKey: 'GUIDE.CENTER.FAQ.INTERNSHIPS.STATUSES.A' },
+      { id: 'internships-meetings', questionKey: 'GUIDE.CENTER.FAQ.INTERNSHIPS.MEETINGS.Q', answerKey: 'GUIDE.CENTER.FAQ.INTERNSHIPS.MEETINGS.A' },
+      { id: 'internships-meetings-supervisor', questionKey: 'GUIDE.CENTER.FAQ.INTERNSHIPS.MEETINGS_SUPERVISOR.Q', answerKey: 'GUIDE.CENTER.FAQ.INTERNSHIPS.MEETINGS_SUPERVISOR.A' },
+      { id: 'internships-close', questionKey: 'GUIDE.CENTER.FAQ.INTERNSHIPS.CLOSE.Q', answerKey: 'GUIDE.CENTER.FAQ.INTERNSHIPS.CLOSE.A' },
+      { id: 'internships-questionnaires', questionKey: 'GUIDE.CENTER.FAQ.INTERNSHIPS.QUESTIONNAIRES.Q', answerKey: 'GUIDE.CENTER.FAQ.INTERNSHIPS.QUESTIONNAIRES.A' },
+      { id: 'internships-end-date', questionKey: 'GUIDE.CENTER.FAQ.INTERNSHIPS.END_DATE.Q', answerKey: 'GUIDE.CENTER.FAQ.INTERNSHIPS.END_DATE.A' },
+      { id: 'internships-appraisals', questionKey: 'GUIDE.CENTER.FAQ.INTERNSHIPS.APPRAISALS.Q', answerKey: 'GUIDE.CENTER.FAQ.INTERNSHIPS.APPRAISALS.A' },
+      { id: 'internships-documents', questionKey: 'GUIDE.CENTER.FAQ.INTERNSHIPS.DOCUMENTS.Q', answerKey: 'GUIDE.CENTER.FAQ.INTERNSHIPS.DOCUMENTS.A' },
+      { id: 'internships-archive', questionKey: 'GUIDE.CENTER.FAQ.INTERNSHIPS.ARCHIVE.Q', answerKey: 'GUIDE.CENTER.FAQ.INTERNSHIPS.ARCHIVE.A' },
+      { id: 'internships-profiles', questionKey: 'GUIDE.CENTER.FAQ.INTERNSHIPS.PROFILES.Q', answerKey: 'GUIDE.CENTER.FAQ.INTERNSHIPS.PROFILES.A' },
+      { id: 'internships-rights', questionKey: 'GUIDE.CENTER.FAQ.INTERNSHIPS.RIGHTS.Q', answerKey: 'GUIDE.CENTER.FAQ.INTERNSHIPS.RIGHTS.A' },
+    ],
+    docs: [
+      { titleKey: 'INTERNSHIPS_GUIDE.LIST.TOOLBAR.TITLE', textKey: 'INTERNSHIPS_GUIDE.LIST.TOOLBAR.TEXT' },
+      { titleKey: 'INTERNSHIPS_GUIDE.NEW.BLOCKS.TITLE', textKey: 'INTERNSHIPS_GUIDE.NEW.BLOCKS.TEXT' },
+      { titleKey: 'INTERNSHIPS_GUIDE.DOSSIER.INTERNSHIPS.TITLE', textKey: 'INTERNSHIPS_GUIDE.DOSSIER.INTERNSHIPS.TEXT' },
+      { titleKey: 'INTERNSHIPS_GUIDE.DOCUMENTS.WELCOME.TITLE', textKey: 'INTERNSHIPS_GUIDE.DOCUMENTS.WELCOME.TEXT' },
     ],
     videos: [],
   },

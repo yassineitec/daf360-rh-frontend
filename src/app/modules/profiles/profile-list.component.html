@@ -73,6 +73,12 @@
     </div>
   }
 
+  <!-- V1.1: interns whose internship is En cours (own endpoint; a click opens the intern dossier). -->
+  @if (internsApplicable()) {
+    <rh-profiles-interns-section
+      [search]="searchText()" [department]="filters().department" [pays]="paysParam()" />
+  }
+
   <!-- Content sits free in the page — never wrapped in an outer daf-card (§1). The
        plain div is the guide's anchor for whichever view is shown, not a card. -->
   <div data-guide="list">
