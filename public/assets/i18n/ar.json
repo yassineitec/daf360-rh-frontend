@@ -648,7 +648,7 @@
           },
           "EMAIL": {
             "Q": "كيف أنشئ حساب Microsoft 365؟",
-            "A": "المرحلة 2: أدخل العنوان (prenom.nom@itecgroupe.com)، وانقر على « Submit email » ثم « Confirm creation ». يُنشأ حساب الموظف في DAF360. الإجراء لا رجعة فيه: تحقّق من العنوان قبل التأكيد."
+            "A": "المرحلة 2: أدخل العنوان (prenom.nom@arx.ing)، وانقر على « Submit email » ثم « Confirm creation ». يُنشأ حساب الموظف في DAF360. الإجراء لا رجعة فيه: تحقّق من العنوان قبل التأكيد."
           },
           "EMAIL_WRONG": {
             "Q": "أرسلت عنوان بريد MS365 خاطئًا. ماذا أفعل؟",
@@ -1911,7 +1911,7 @@
       },
       "MS365": {
         "TITLE": "2. Microsoft 365",
-        "TEXT": "أدخل العنوان المهني (prenom.nom@itecgroupe.com)، ثم « Submit email » و« Confirm creation ». يُنشئ ذلك حساب الموظف في DAF360، وهو إجراء لا رجعة فيه: تحقّق من العنوان أولًا."
+        "TEXT": "أدخل العنوان المهني (prenom.nom@arx.ing)، ثم « Submit email » و« Confirm creation ». يُنشئ ذلك حساب الموظف في DAF360، وهو إجراء لا رجعة فيه: تحقّق من العنوان أولًا."
       },
       "HARDWARE": {
         "TITLE": "3. Hardware",

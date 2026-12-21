@@ -1,94 +1,69 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal, viewChild } from '@angular/core';
+import { Router } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { ButtonComponent, SkeletonComponent } from '@khalilrebhiitec/daf360';
+import {
+  ActionMenuComponent, ActionMenuItem, DafCellDirective, DataTableComponent, TableColumn, TableConfig, TableRow,
+} from '@khalilrebhiitec/daf360';
 
 import { UserStore } from '../../../core/user.store';
 import { NotificationService } from '../../../core/notification.service';
+import { ConfirmService } from '../../../core/confirm.service';
 import { InternshipService, openBlob } from '../internship.service';
 import { InternDocument } from '../internship.model';
 import { INTERN_PERMS } from '../internship-access';
-import { blobErrorMessage, dossierLink, errorMessage, formatSize, localeDateTime, localeOf } from '../internship-display';
+import {
+  blobErrorMessage, dossierLink, errorMessage, formatSize, initialsOf, localeDateTime, localeOf,
+} from '../internship-display';
 
 /**
  * Documents table shared by the dossier (« Documents » section) and the « Documents et
- * conventions » screen: type, file, internship (or « Dossier »), size, added by / on.
- * Actions: Consulter (inline, new tab), Télécharger, Supprimer — the latter only with
- * RH_DELETE_INTERN_DOCUMENTS and never on an archived dossier, after an inline
- * confirmation. Files are fetched through HttpClient (the token travels with them).
+ * conventions » screen — the lib `daf-data-table`: (stagiaire), type, file, internship (or
+ * « Dossier »), size, added by / on, all sortable. A row click opens the document (new tab).
+ * Actions in the lib ⋮ menu (daf-action-menu, last column): Consulter, Télécharger, Supprimer — the latter only with RH_DELETE_INTERN_DOCUMENTS
+ * and never on an archived dossier, after the lib modal’s confirmation (ConfirmService).
+ * Files are fetched through HttpClient (the token travels with them).
+ *
+ * `table()` is exposed so a host with a `daf-search-toolbar` can carry the column picker.
  */
 @Component({
   selector: 'rh-intern-documents-panel',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ButtonComponent, SkeletonComponent, RouterLink, TranslatePipe],
+  imports: [ActionMenuComponent, DataTableComponent, DafCellDirective, TranslatePipe],
   template: `
-    @if (loading()) {
-      <daf-skeleton variant="block" radius="xl" width="100%" height="160px" />
-    } @else if (!documents().length) {
-      <div class="flex flex-col items-center gap-2 rounded-xl border border-dashed border-outline-variant/50 px-6 py-10
-                  text-center text-on-surface-variant">
-        <span class="material-symbols-outlined text-[36px] text-outline-variant">folder_open</span>
-        <p class="text-body-md">{{ emptyMessage() || ('INTERNSHIPS.DOCUMENTS.EMPTY' | translate) }}</p>
-      </div>
-    } @else {
-      <div class="overflow-x-auto rounded-xl border border-outline-variant/40">
-        <table class="w-full min-w-[720px] text-left text-body-sm">
-          <thead class="bg-surface-container-low text-label-caps text-outline">
-            <tr>
-              @if (showIntern()) { <th class="px-3 py-2">{{ 'INTERNSHIPS.DOCUMENTS.COL_INTERN' | translate }}</th> }
-              <th class="px-3 py-2">{{ 'INTERNSHIPS.DOCUMENTS.COL_TYPE' | translate }}</th>
-              <th class="px-3 py-2">{{ 'INTERNSHIPS.DOCUMENTS.COL_FILE' | translate }}</th>
-              <th class="px-3 py-2">{{ 'INTERNSHIPS.DOCUMENTS.COL_INTERNSHIP' | translate }}</th>
-              <th class="px-3 py-2 text-right">{{ 'INTERNSHIPS.DOCUMENTS.COL_SIZE' | translate }}</th>
-              <th class="px-3 py-2">{{ 'INTERNSHIPS.DOCUMENTS.COL_BY' | translate }}</th>
-              <th class="px-3 py-2 text-right">{{ 'INTERNSHIPS.COMMON.ACTIONS' | translate }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (d of documents(); track d.id) {
-              <tr class="border-t border-outline-variant/30 align-middle hover:bg-surface-container-low/60">
-                @if (showIntern()) {
-                  <td class="px-3 py-2">
-                    <a class="font-semibold text-primary hover:underline" [routerLink]="dossierLink(d.internId)">{{ d.internName }}</a>
-                    <div class="text-outline">{{ d.internMatricule }}</div>
-                  </td>
-                }
-                <td class="px-3 py-2 text-on-surface">{{ d.typeLabel ?? '—' }}</td>
-                <td class="max-w-[260px] truncate px-3 py-2 text-on-surface" [attr.title]="d.fileName">
-                  <span class="material-symbols-outlined mr-1 align-middle text-[16px] text-outline">description</span>{{ d.fileName }}
-                </td>
-                <td class="px-3 py-2 text-on-surface-variant">{{ d.internshipReference ?? ('INTERNSHIPS.DOCUMENTS.DOSSIER_LEVEL' | translate) }}</td>
-                <td class="px-3 py-2 text-right text-on-surface-variant">{{ size(d.sizeBytes) }}</td>
-                <td class="px-3 py-2 text-on-surface-variant">
-                  {{ d.uploadedByName ?? '—' }}<div class="text-outline">{{ dateTime(d.uploadedAt) }}</div>
-                </td>
-                <td class="px-3 py-2">
-                  @if (confirmingId() === d.id) {
-                    <div class="flex flex-wrap items-center justify-end gap-2">
-                      <span class="font-semibold text-on-surface">{{ 'INTERNSHIPS.DOCUMENTS.CONFIRM_DELETE' | translate }}</span>
-                      <daf-button [options]="{ variant: 'danger', size: 'xs', label: ('INTERNSHIPS.COMMON.YES' | translate), loading: busyId() === d.id }"
-                        (onClick)="remove(d)" />
-                      <daf-button [options]="{ variant: 'secondary', size: 'xs', label: ('INTERNSHIPS.COMMON.NO' | translate), disabled: busyId() === d.id }"
-                        (onClick)="confirmingId.set(null)" />
-                    </div>
-                  } @else {
-                    <div class="flex items-center justify-end gap-1">
-                      <daf-button [options]="{ variant: 'ghost', size: 'xs', iconStart: 'visibility', title: ('INTERNSHIPS.DOCUMENTS.VIEW' | translate), ariaLabel: ('INTERNSHIPS.DOCUMENTS.VIEW' | translate) }" (onClick)="open(d, false)" />
-                      <daf-button [options]="{ variant: 'ghost', size: 'xs', iconStart: 'download', title: ('INTERNSHIPS.DOCUMENTS.DOWNLOAD' | translate), ariaLabel: ('INTERNSHIPS.DOCUMENTS.DOWNLOAD' | translate) }" (onClick)="open(d, true)" />
-                      @if (deletable(d)) {
-                        <daf-button [options]="{ variant: 'ghost', size: 'xs', iconStart: 'delete', title: ('INTERNSHIPS.DOCUMENTS.DELETE' | translate), ariaLabel: ('INTERNSHIPS.DOCUMENTS.DELETE' | translate) }"
-                          class="text-danger" (onClick)="confirmingId.set(d.id)" />
-                      }
-                    </div>
-                  }
-                </td>
-              </tr>
-            }
-          </tbody>
-        </table>
-      </div>
-    }
+    <daf-data-table
+      [columns]="columns()"
+      [rows]="rows()"
+      [config]="config()"
+      (rowClick)="open($any($event)['_source'], false)">
+
+      <ng-template dafCell="file" let-row>
+        <span class="inline-flex max-w-[280px] items-center gap-1.5" [attr.title]="row['file']">
+          <span class="material-symbols-outlined shrink-0 text-[18px] text-outline" aria-hidden="true">{{ row['fileIcon'] }}</span>
+          <span class="truncate">{{ row['file'] }}</span>
+        </span>
+      </ng-template>
+
+      <ng-template dafCell="internship" let-row>
+        @if (row['_source'].internshipReference) {
+          <span>{{ row['_source'].internshipReference }}</span>
+        } @else {
+          <span class="text-on-surface-variant">{{ 'INTERNSHIPS.DOCUMENTS.DOSSIER_LEVEL' | translate }}</span>
+        }
+      </ng-template>
+
+      <ng-template dafCell="uploaded" let-row>
+        <div class="flex flex-col">
+          <span>{{ row['_source'].uploadedByName ?? '—' }}</span>
+          <span class="text-body-sm text-outline">{{ row['uploadedAt'] }}</span>
+        </div>
+      </ng-template>
+
+      <ng-template dafCell="_actions" let-row>
+        <daf-action-menu [items]="row['_menu']" [config]="{ label: ('INTERNSHIPS.COMMON.ACTIONS' | translate) }"
+          (itemClick)="onMenu(row['_source'], $event.id)" />
+      </ng-template>
+    </daf-data-table>
   `,
 })
 export class InternDocumentsPanelComponent {
@@ -96,6 +71,10 @@ export class InternDocumentsPanelComponent {
   private userStore = inject(UserStore);
   private translate = inject(TranslateService);
   private notify = inject(NotificationService);
+  private confirm = inject(ConfirmService);
+  private router = inject(Router);
+
+  readonly table = viewChild(DataTableComponent);
 
   readonly documents = input<InternDocument[]>([]);
   readonly loading = input(false);
@@ -104,25 +83,90 @@ export class InternDocumentsPanelComponent {
   readonly showIntern = input(false);
   /** Interns whose dossier is archived: their documents are read-only. */
   readonly archivedInternIds = input<ReadonlySet<number>>(new Set());
+  /** Skeleton rows while loading (the host's page size). */
+  readonly skeletonRows = input(5);
 
   /** A document was deleted (the host reloads). */
   readonly changed = output<InternDocument>();
 
-  protected readonly confirmingId = signal<number | null>(null);
-  protected readonly busyId = signal<number | null>(null);
-  protected readonly dossierLink = dossierLink;
-
+  private readonly busyId = signal<number | null>(null);
   private readonly canDelete = computed(() => this.userStore.permissions().includes(INTERN_PERMS.DELETE_DOCS));
   private readonly locale = computed(() => localeOf(this.translate.currentLang()));
 
-  protected deletable(d: InternDocument): boolean {
+  private deletable(d: InternDocument): boolean {
     return this.canDelete() && !this.archivedInternIds().has(d.internId);
   }
 
-  protected size(bytes: number): string { return formatSize(bytes, this.locale()); }
-  protected dateTime(iso: string | null): string { return localeDateTime(iso, this.locale()); }
+  protected readonly columns = computed<TableColumn[]>(() => {
+    this.translate.currentLang();
+    const t = (k: string) => this.translate.instant(k);
+    const src = (row: TableRow) => row['_source'] as InternDocument;
+    const col = (key: string, label: string, extra: Partial<TableColumn> = {}): TableColumn =>
+      ({ key, label: t(label), sortable: true, ...extra });
+    return [
+      ...(this.showIntern() ? [col('intern', 'INTERNSHIPS.DOCUMENTS.COL_INTERN', {
+        type: 'avatar', clickable: true,
+        onClick: (row: TableRow) => void this.router.navigate(dossierLink(src(row).internId)),
+        sortAccessor: (row: TableRow) => (src(row).internName ?? '').toLowerCase(),
+      })] : []),
+      col('type', 'INTERNSHIPS.DOCUMENTS.COL_TYPE'),
+      col('file', 'INTERNSHIPS.DOCUMENTS.COL_FILE', { type: 'custom', sortAccessor: row => src(row).fileName.toLowerCase() }),
+      col('internship', 'INTERNSHIPS.DOCUMENTS.COL_INTERNSHIP', { type: 'custom',
+        sortAccessor: row => src(row).internshipReference ?? '' }),
+      col('size', 'INTERNSHIPS.DOCUMENTS.COL_SIZE', { align: 'right', sortAccessor: row => src(row).sizeBytes ?? 0 }),
+      col('uploaded', 'INTERNSHIPS.DOCUMENTS.COL_BY', { type: 'custom', sortAccessor: row => src(row).uploadedAt ?? '' }),
+      { key: '_actions', label: '', type: 'custom', align: 'right', width: '56px', sortable: false },
+    ];
+  });
 
-  protected open(d: InternDocument, download: boolean): void {
+  protected readonly rows = computed<TableRow[]>(() => {
+    this.translate.currentLang();
+    const t = (k: string) => this.translate.instant(k);
+    const loc = this.locale();
+    const busy = this.busyId();
+    return this.documents().map(d => ({
+      intern: { name: d.internName, initials: initialsOf(d.internName), subtitle: d.internMatricule },
+      type: d.typeLabel ?? '—',
+      file: d.fileName,
+      fileIcon: fileIcon(d),
+      size: formatSize(d.sizeBytes, loc),
+      uploadedAt: localeDateTime(d.uploadedAt, loc),
+      _menu: [
+        { id: 'view', icon: 'visibility', label: t('INTERNSHIPS.DOCUMENTS.VIEW') },
+        { id: 'download', icon: 'download', label: t('INTERNSHIPS.DOCUMENTS.DOWNLOAD') },
+        ...(this.deletable(d)
+          ? [{ id: 'delete', icon: 'delete', label: t('INTERNSHIPS.DOCUMENTS.DELETE'), variant: 'danger' as const, disabled: busy === d.id }]
+          : []),
+      ] satisfies ActionMenuItem[],
+      _source: d,
+    }));
+  });
+
+  protected readonly config = computed<TableConfig>(() => {
+    this.translate.currentLang();
+    const t = (k: string) => this.translate.instant(k);
+    const src = (row: TableRow) => row['_source'] as InternDocument;
+    return {
+      showHeader: false,
+      hoverable: true,
+      loading: this.loading(),
+      skeletonRows: Math.min(this.skeletonRows(), 20),
+      emptyMessage: this.emptyMessage() || t('INTERNSHIPS.DOCUMENTS.EMPTY'),
+      rowId: row => src(row).id,
+      resizableColumns: true,
+      columnPicker: this.showIntern(),
+      columnPickerLabel: t('REQUESTS.TABLE.COLUMN_PICKER'),
+      sortLabel: t('REQUESTS.TABLE.SORT_BY'),
+    };
+  });
+
+  protected onMenu(d: InternDocument, id: string): void {
+    if (id === 'delete') void this.remove(d);
+    else this.open(d, id === 'download');
+  }
+
+  open(d: InternDocument, download: boolean): void {
+    if (!d) return;
     const tab = download ? null : window.open('', '_blank');
     this.svc.documentBlob(d.id, download).subscribe({
       next: blob => openBlob(blob, d.fileName, tab, download),
@@ -133,21 +177,38 @@ export class InternDocumentsPanelComponent {
     });
   }
 
-  protected remove(d: InternDocument): void {
+  private async remove(d: InternDocument): Promise<void> {
     if (this.busyId()) return;
+    const t = (k: string) => this.translate.instant(k);
+    const who = this.showIntern() ? ` — ${d.internName} (${d.internMatricule})` : '';
+    const ok = await this.confirm.ask({
+      title: t('INTERNSHIPS.DOCUMENTS.DELETE'),
+      message: `${d.fileName}${who}. ${t('INTERNSHIPS.DOCUMENTS.CONFIRM_DELETE')}`,
+      confirmLabel: t('INTERNSHIPS.COMMON.YES'),
+      cancelLabel: t('INTERNSHIPS.COMMON.NO'),
+      icon: 'delete',
+    });
+    if (!ok || this.busyId()) return;
     this.busyId.set(d.id);
     this.svc.deleteDocument(d.id).subscribe({
       next: () => {
         this.busyId.set(null);
-        this.confirmingId.set(null);
         this.notify.success(this.translate.instant('INTERNSHIPS.TOAST.DOC_DELETED'));
         this.changed.emit(d);
       },
       error: err => {
         this.busyId.set(null);
-        this.confirmingId.set(null);
         this.notify.error(errorMessage(err, this.translate));
       },
     });
   }
+}
+
+/** Material icon matching the file kind. */
+function fileIcon(d: InternDocument): string {
+  const type = (d.contentType ?? '').toLowerCase();
+  const name = d.fileName.toLowerCase();
+  if (type.includes('pdf') || name.endsWith('.pdf')) return 'picture_as_pdf';
+  if (type.startsWith('image/') || /\.(png|jpe?g)$/.test(name)) return 'image';
+  return 'description';
 }

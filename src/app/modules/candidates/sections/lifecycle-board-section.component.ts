@@ -5,7 +5,7 @@ import {
 import { TranslatePipe } from '@ngx-translate/core';
 import { SkeletonComponent } from '@khalilrebhiitec/daf360';
 
-import { LifecycleCard, LifecycleColumn, LifecycleColumnKey } from '../lifecycle-board.model';
+import { LifecycleCard, LifecycleColumn } from '../lifecycle-board.model';
 import { LifecycleCardComponent } from '../components/lifecycle-card.component';
 import { KanbanMinimapComponent, MinimapColumn } from '../../../shared/kanban-minimap.component';
 import { FillViewportDirective } from '../../../shared/fill-viewport.directive';
@@ -70,7 +70,7 @@ import { FillViewportDirective } from '../../../shared/fill-viewport.directive';
                   } @empty {
                     <div class="text-center py-10 text-outline border border-dashed border-outline-variant rounded-xl">
                       <span class="material-symbols-outlined text-[28px] block mb-1">{{ col.icon }}</span>
-                      <p class="text-[12px]">{{ 'CANDIDATES.LIFECYCLE.EMPTY' | translate }}</p>
+                      <p class="text-[12px]">{{ emptyKey() | translate }}</p>
                     </div>
                   }
                 </div>
@@ -110,7 +110,7 @@ import { FillViewportDirective } from '../../../shared/fill-viewport.directive';
         } @empty {
           <div class="text-center py-10 text-outline border border-dashed border-outline-variant rounded-xl">
             <span class="material-symbols-outlined text-[28px] block mb-1">{{ col.icon }}</span>
-            <p class="text-[12px]">{{ 'CANDIDATES.LIFECYCLE.EMPTY' | translate }}</p>
+            <p class="text-[12px]">{{ emptyKey() | translate }}</p>
           </div>
         }
       }
@@ -122,11 +122,13 @@ export class LifecycleBoardSectionComponent {
   readonly loading = input(false);
   /** False in list view: only the mobile list is drawn. */
   readonly desktop = input(true);
+  /** Text of an empty column (i18n key). */
+  readonly emptyKey = input('CANDIDATES.LIFECYCLE.EMPTY');
 
   readonly open = output<LifecycleCard>();
 
   /** Mobile pill — falls back to the first column the user can see. */
-  protected readonly mobileKey = signal<LifecycleColumnKey | null>(null);
+  protected readonly mobileKey = signal<string | null>(null);
   // Typed explicitly: `cols[0]` is undefined when the user can read no column, which the
   // inferred type (no noUncheckedIndexedAccess) would hide.
   protected readonly mobileColumn = computed<LifecycleColumn | null>(() => {

@@ -5,25 +5,26 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { InternshipService } from '../internship.service';
 import { Answer, InternshipQuestionnaires } from '../internship.model';
 import { localeDateTime, localeOf } from '../internship-display';
+import { SectionCardComponent } from '../../../shared/detail/section-card.component';
 
 /**
  * Answers of the internship's questionnaires (V1.1): the supervisor's closing questionnaire
  * (given with the feedback of the final meeting) and the HR one (given at the closing). Each
  * sub-block is hidden while empty; the whole block too. Reloads when `refreshKey` changes
- * (the dossier passes the internship's `closedAt`), or through `reload()`.
+ * (the dossier passes the internship's `closedAt`), or through `reload()`. Shown in a collapsible
+ * section (closed at first), its title carrying the number of answers.
  */
 @Component({
   selector: 'rh-questionnaire-answers',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe],
+  imports: [TranslatePipe, SectionCardComponent],
   template: `
     @if (data(); as d) {
       @if (d.supervisor.length || d.hr.length) {
-        <section class="flex flex-col gap-4 rounded-xl border border-outline-variant/40 px-4 py-4">
-          <h4 class="flex items-center gap-2 text-title-sm font-semibold text-on-surface">
-            <span class="material-symbols-outlined text-[18px] text-primary">quiz</span>{{ 'INTERNSHIPS.QUESTIONNAIRES.TITLE' | translate }}
-          </h4>
+        <rh-section-card [collapsible]="true" icon="quiz"
+          [title]="('INTERNSHIPS.QUESTIONNAIRES.TITLE' | translate) + ' (' + (d.supervisor.length + d.hr.length) + ')'">
+          <div class="flex flex-col gap-4">
           @for (block of blocks(); track block.key) {
             @if (block.answers.length) {
               <div class="flex flex-col gap-2">
@@ -42,7 +43,8 @@ import { localeDateTime, localeOf } from '../internship-display';
               </div>
             }
           }
-        </section>
+          </div>
+        </rh-section-card>
       }
     }
   `,

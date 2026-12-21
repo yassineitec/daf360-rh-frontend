@@ -207,7 +207,7 @@ export class InternshipFieldsComponent {
 
   protected readonly supervisorOptions = computed<SelectOption[]>(() => {
     const options: SelectOption[] = this.supervisors().map(s => ({
-      value: String(s.id), label: s.email ? `${s.fullName} — ${s.email}` : s.fullName,
+      value: String(s.id), label: s.fullName,
     }));
     const cur = this.current();
     if (cur && !options.some(o => o.value === String(cur.supervisorUserId))) {

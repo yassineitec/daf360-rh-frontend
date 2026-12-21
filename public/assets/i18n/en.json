@@ -497,7 +497,7 @@
           },
           "EMAIL": {
             "Q": "How do I create the Microsoft 365 account?",
-            "A": "Step 2: enter the address (firstname.lastname@itecgroupe.com), click « Submit email » then « Confirm creation ». The employee's account is created in DAF360. The action is irreversible: check the address before confirming."
+            "A": "Step 2: enter the address (firstname.lastname@arx.ing), click « Submit email » then « Confirm creation ». The employee's account is created in DAF360. The action is irreversible: check the address before confirming."
           },
           "EMAIL_WRONG": {
             "Q": "I submitted a wrong MS365 email address. What now?",
@@ -3679,7 +3679,7 @@
       },
       "MS365": {
         "TITLE": "2. Microsoft 365",
-        "TEXT": "Enter the work address (firstname.lastname@itecgroupe.com), then « Submit email » and « Confirm creation ». This creates the employee's account in DAF360: it is irreversible, check the address first."
+        "TEXT": "Enter the work address (firstname.lastname@arx.ing), then « Submit email » and « Confirm creation ». This creates the employee's account in DAF360: it is irreversible, check the address first."
       },
       "HARDWARE": {
         "TITLE": "3. Hardware",
@@ -9110,7 +9110,7 @@
       "status": "Status",
       "submittedOn": "Submitted on",
       "emailFieldLabel": "MS365 email address",
-      "emailPlaceholder": "firstname.lastname@itecgroupe.com",
+      "emailPlaceholder": "firstname.lastname@arx.ing",
       "submitting": "In progress…",
       "submitEmail": "Submit email",
       "emailInvalid": "Invalid email address.",
@@ -10490,6 +10490,17 @@
     }
   },
   "INTERNSHIPS": {
+    "PROFILE": {
+      "CREATE": "Create a profile",
+      "SUBMIT": "Create the profile",
+      "NONE": "No employee profile yet (directory, leave, Self-service).",
+      "INTRO": "Creates an account and an employee record with a « Stage conventionné » contract over the internship dates. The intern will appear in the Profiles directory like other employees. Outside payroll.",
+      "EMAIL": "Work e-mail (login)",
+      "EMAIL_HINT": "It is used as the login: it must be unique.",
+      "CREATED": "Employee profile created",
+      "SEE": "Employee record",
+      "SEE_HINT": "Internship contract — Profiles directory"
+    },
     "STATUS": {
       "PREPARATION": "In preparation",
       "IN_PROGRESS": "In progress",
@@ -10588,7 +10599,7 @@
     },
     "NEW": {
       "TITLE": "New intern file",
-      "SUBTITLE": "Four blocks: personal, academic, internship information and documents. The registration number and the internship id are generated automatically.",
+      "SUBTITLE": "Five steps: intern, education, internship, documents and summary. The registration number and the internship id are generated automatically.",
       "SUBMIT": "Create the file",
       "NO_PAYS": "No country of your scope has an active department: creation is not possible.",
       "DOCS_ADD": "Add files",
@@ -10597,7 +10608,27 @@
       "DOCS_REMOVE": "Remove the file",
       "DOC_TYPE_REQUIRED": "{{file}}: document type required",
       "DOC_FORMAT": "{{file}}: format not accepted (PDF, JPG, PNG, DOC, DOCX)",
-      "DOC_TOO_BIG": "{{file}}: 10 MB at most"
+      "DOC_TOO_BIG": "{{file}}: 10 MB at most",
+      "WIZARD": {
+        "STEP_INTERN": "Intern",
+        "STEP_ACADEMIC": "Education",
+        "STEP_INTERNSHIP": "Internship",
+        "STEP_DOCUMENTS": "Documents",
+        "STEP_RECAP": "Summary",
+        "SUB_INTERN": "Country, identity and contact details",
+        "SUB_ACADEMIC": "School, specialty, study level and academic year",
+        "SUB_INTERNSHIP": "Type, subject, department, supervisor, period and stipend",
+        "SUB_DOCUMENTS": "Optional: the files are uploaded right after the file is created",
+        "SUB_RECAP": "Check before creating: the country cannot be changed afterwards",
+        "NEXT": "Next",
+        "PREV": "Previous",
+        "PROGRESS": "Progress",
+        "EDIT": "Edit",
+        "PERIOD": "Period",
+        "NOT_SET": "—",
+        "NO_DOCS": "No document — you can add some from the intern file.",
+        "BREADCRUMB_ARIA": "Breadcrumb"
+      }
     },
     "EDIT": {
       "TITLE": "Edit the file"
@@ -10697,7 +10728,24 @@
       "NO_INTERNSHIP": "No internship.",
       "CREATED": "Created by {{by}} on {{date}}",
       "UPDATED": "updated by {{by}} on {{date}}",
-      "UPLOAD_FAILED": "File created, but these documents were not uploaded: {{files}}. Add them from the Documents block."
+      "CREATED_LABEL": "Created on",
+      "UPDATED_LABEL": "Updated on",
+      "UPLOAD_FAILED": "File created, but these documents were not uploaded: {{files}}. Add them from the Documents tab.",
+      "TABS_ARIA": "Intern file sections",
+      "TAB_CURRENT": "Current internship",
+      "TAB_PROFILE": "Background and identity",
+      "TAB_PAST": "Past internships",
+      "TAB_DOCUMENTS": "Documents",
+      "TAB_MEETINGS": "Follow-up meetings",
+      "TAB_ACTIVITY": "Activity",
+      "CONTACT": "Contact",
+      "CHECKLIST": "File documents",
+      "CHECKLIST_COUNT": "{{done}} of {{total}} provided",
+      "PIECE_PROVIDED": "Provided ({{count}})",
+      "PIECE_MISSING": "Missing",
+      "PIECE_UPLOAD": "Upload",
+      "NO_PAST": "No previous internship.",
+      "ACTIVITY_TITLE": "Intern file activity"
     },
     "CARD": {
       "DEPARTMENT": "Department",
@@ -10716,7 +10764,17 @@
       "SUPERVISOR_APPRAISAL": "Supervisor appraisal",
       "SUPERVISOR_APPRAISAL_HINT": "Entered by the supervisor in Self-Service › My interns.",
       "NONE": "Not entered",
-      "BY_ON": "{{by}}, on {{date}}"
+      "BY_ON": "{{by}}, on {{date}}",
+      "MORE_ACTIONS": "More actions",
+      "APPRAISALS": "Appraisals",
+      "APPRAISAL_ENTER": "Enter",
+      "APPRAISAL_EDIT": "Edit",
+      "PROGRESS_STARTS": "Starts in {{days}} day(s)",
+      "PROGRESS_TOTAL": "{{total}} days in total",
+      "PROGRESS_DONE": "Period over · {{total}} days",
+      "PROGRESS_DAY": "Day {{day}} of {{total}} · {{pct}}%",
+      "PROGRESS_LEFT": "{{days}} day(s) left",
+      "PROGRESS_LAST_DAY": "Last day"
     },
     "DIALOG": {
       "SUSPEND_TITLE": "Suspend the internship",
@@ -10769,12 +10827,37 @@
       "CHOOSE_FILE": "Choose a file",
       "UPLOAD": "Add",
       "TOO_BIG": "Document: 10 MB max.",
-      "BAD_TYPE": "Accepted formats: PDF, JPG, PNG, DOC, DOCX"
+      "BAD_TYPE": "Accepted formats: PDF, JPG, PNG, DOC, DOCX",
+      "FILTER_INTERNSHIP_HINT": "Choose an intern first and apply: their internships appear here.",
+      "KPI_TOTAL": "Documents",
+      "KPI_AGREEMENTS": "Agreements",
+      "KPI_THIS_MONTH": "Added this month",
+      "KPI_INTERNS": "Interns concerned"
     },
     "PLANNING": {
       "TITLE": "Internship planning",
-      "SUBTITLE": "Internships grouped by status, or on a monthly timeline.",
+      "SUBTITLE": "Follow-up meetings, arrivals and internship ends on a calendar, or the internships by status.",
       "SEARCH": "Search an intern, intern number or internship…",
+      "VIEW_CALENDAR": "Calendar",
+      "CAL": {
+        "COUNT": "{{meetings}} meeting(s) · {{arrivals}} arrival(s) · {{ends}} internship end(s)",
+        "ALL": "All",
+        "UPCOMING": "Upcoming",
+        "DONE": "Held",
+        "CANCELLED": "Cancelled",
+        "KIND_MEETINGS": "Meetings",
+        "KIND_INTERNSHIPS": "Internships",
+        "VIEW": "View",
+        "LESS": "Show less",
+        "MORE": "+ {{n}} more",
+        "EMPTY": "No meeting or internship this month."
+      },
+      "KPI": {
+        "IN_PROGRESS": "Internships in progress",
+        "ARRIVALS": "Arrivals · {{month}}",
+        "ENDS": "Internship ends · {{month}}",
+        "MEETINGS": "Upcoming meetings · {{month}}"
+      },
       "VIEW_COLUMNS": "By status",
       "VIEW_TIMELINE": "Monthly timeline",
       "PREV": "Previous month",
@@ -10803,18 +10886,50 @@
     },
     "ADMIN": {
       "TITLE": "Internships",
-      "SUBTITLE": "Settings of the internship management module.",
+      "SUBTITLE": "Closing questionnaires (supervisor and HR) and settings of the « Internships » module.",
+      "SETTINGS": "Module settings",
       "HORIZON": "« Soon » horizon",
       "DAYS": "days",
       "HORIZON_HINT": "Number of days used by the « starting / ending soon » lists of the internships dashboard, currently hidden (1 to 365).",
       "RANGE": "Between 1 and 365 days",
       "LISTS_INFO": "The Internship type, Study level, School and Intern document type lists are managed in the configurable lists.",
       "LISTS_LINK": "Open the configurable lists",
+        "TEAMS": {
+          "TITLE": "Microsoft Teams meetings",
+          "CONFIGURED": "Server configured",
+          "NOT_CONFIGURED": "Server not configured",
+          "ENABLE": "Create follow-up meetings in Outlook with a Teams link",
+          "HINT": "Each planned meeting is added to the organising HR's calendar, with the supervisor invited and a Teams link. Off: meetings stay in DAF360 without an Outlook event.",
+          "SERVER_HINT": "The Microsoft Graph credentials (tenant, client id, secret) are not set on the HR server: no Teams meeting can be created. They are set in the service MS_GRAPH_* variables, not on this page.",
+          "TEST": "Test the connection",
+          "RESYNC": "Sync upcoming meetings",
+          "RESYNC_HINT": "Creates the Teams event of upcoming meetings left as \"Teams not configured\" or failed",
+          "RESYNCED": "{{n}} meeting(s) sent to Outlook / Teams. Their status updates within a few seconds.",
+          "RESULT": {
+            "OK": "Connection OK: the calendar of {{email}} is reachable.",
+            "NOT_CONFIGURED": "Microsoft Graph is not configured on the server (MS_GRAPH_* variables empty).",
+            "TOKEN_FAILED": "Token refused by Microsoft: check the tenant, client id and secret (expired?).",
+            "NO_EMAIL": "Token obtained, but your account has no email address to test the calendar.",
+            "MAILBOX_NOT_FOUND": "Token obtained, but no Microsoft 365 mailbox exists for {{email}}.",
+            "FORBIDDEN": "Token obtained, but the app lacks the Calendars.ReadWrite permission (admin consent).",
+            "FAILED": "Microsoft Graph did not answer as expected."
+          }
+        },
       "QUESTION_SETS": {
+        "AUDIENCE_MEETING": "Meeting minutes",
+        "MEETING_SECTION": "Meeting minutes (every follow-up meeting)",
         "TITLE": "Questionnaires",
         "HINT": "The applied questionnaire is the most specific one: type + department, then type, then department, then « all ». One active questionnaire per combination.",
         "SUPERVISOR_SECTION": "Supervisor questionnaires (closing meeting)",
         "HR_SECTION": "HR questionnaires (internship closing)",
+        "SEARCH": "Search a questionnaire, a type or a department…",
+        "QUESTIONS_N": "{{n}} question(s)",
+        "AUDIENCE_SUPERVISOR": "Supervisor",
+        "AUDIENCE_HR": "HR",
+        "ACTIVATE": "Activate",
+        "DEACTIVATE": "Deactivate",
+        "ALL_AUDIENCES": "All audiences",
+        "ALL_STATES": "All states",
         "NEW": "New questionnaire",
         "EDIT": "Edit the questionnaire",
         "DELETE": "Delete the questionnaire",
@@ -10896,12 +11011,49 @@
     "MEETINGS": {
       "TITLE": "Follow-up meetings",
       "EMPTY": "No follow-up meeting planned.",
+      "SYNC_DISABLED_NOTICE": "Teams is not configured: these meetings have no join link and no invitation.",
+      "NEXT": "Next meeting",
+      "NEXT_TODAY": "today",
+      "NEXT_TOMORROW": "tomorrow",
+      "NEXT_IN": "in {{n}} days",
+      "TEAMS_OFF": "Teams not configured",
+      "SEE_CALENDAR": "See in the calendar",
+      "PV": {
+        "TITLE": "Interview minutes",
+        "SUPERVISOR": "Supervisor",
+        "AVERAGE": "Average",
+        "SUMMARY": "Supervisor's summary",
+        "PDF": "Report (PDF)",
+        "PDF_ERROR": "The report could not be generated."
+      },
+      "FEEDBACK_RECEIVED": "Minutes filed",
+      "NONE_UPCOMING": "No upcoming meeting.",
+      "NONE_DONE": "No meeting held.",
+      "NONE_CANCELLED": "No cancelled meeting.",
+      "COUNT_DONE": "Done",
+      "COUNT_UPCOMING": "Upcoming",
+      "COUNT_CANCELLED": "Cancelled",
+      "SHOW_MORE": "Show {{n}} more",
+      "SHOW_LESS": "Show less",
+      "PAST": "Past and cancelled meetings ({{n}})",
+      "MENU": "Meeting actions",
+      "CANCEL_TITLE": "Cancel the meeting",
       "PLAN": "Plan",
       "REPLAN": "Plan again",
       "ADD": "Add a meeting",
       "PLAN_TITLE": "Plan the follow-up meetings",
       "ADD_TITLE": "Add a follow-up meeting",
       "PLAN_SUBMIT": "Plan",
+      "PLAN_SUBMIT_ONE": "Plan 1 meeting",
+      "PLAN_SUBMIT_N": "Plan {{n}} meetings",
+      "RHYTHM": {
+        "WEEKLY": "Every {{day}}, {{from}} to {{to}}.",
+        "BIWEEKLY": "Every other {{day}}, {{from}} to {{to}}.",
+        "MONTHLY": "On the {{n}} of each month, {{from}} to {{to}}.",
+        "MONTHLY_CLAMP": "On the {{n}} of each month (the last day in shorter months), {{from}} to {{to}}.",
+        "CUSTOM": "Pick each date one by one, all {{from}} to {{to}}.",
+        "PICK_DATE": "The first meeting date sets the day of the following ones."
+      },
       "FREQUENCY": "Frequency",
       "FREQ": {
         "WEEKLY": "Every week",
@@ -10914,6 +11066,11 @@
       "TIME": "Time",
       "DURATION": "Duration",
       "MINUTES": "min",
+      "START_TIME": "Start time",
+      "END_TIME": "End time",
+      "DURATION_IS": "Duration: {{d}}",
+      "END_BEFORE_START": "The end time must be after the start time.",
+      "DURATION_RANGE": "A meeting lasts between {{min}} min and {{maxH}} h.",
       "CUSTOM_ADD": "Add a date",
       "CUSTOM_REMOVE": "Remove this date",
       "PREVIEW": "{{n}} meeting(s) from {{from}} to {{to}}; the last one is the closing meeting.",
@@ -10923,7 +11080,7 @@
       "BEFORE_START": "A meeting is before the start of the internship.",
       "AFTER_END": "A meeting is after the end of the internship.",
       "NO_DATE": "Pick at least one date and time.",
-      "INCOMPLETE": "Every row needs a date and a time.",
+      "INCOMPLETE": "Each row needs a date.",
       "REPLACE_WARNING": "The {{n}} upcoming meeting(s) will be cancelled and replaced (Teams invitations cancelled). Past meetings are kept.",
       "ORGANIZER_HINT": "Contact the supervisor before planning: meetings are fixed once planned (they can only postpone a meeting before the next one). You are the Teams organiser; the supervisor is invited.",
       "NUMBER": "Meeting #{{n}}",
@@ -10944,8 +11101,8 @@
       },
       "RESYNC": "Retry the sync",
       "POSTPONED_FROM": "Postponed from {{from}} — {{reason}} (by {{by}})",
-      "FEEDBACK": "Feedback from {{by}}, on {{date}}",
-      "FEEDBACK_DUE": "Feedback expected",
+      "FEEDBACK": "Filed by {{by}}, on {{date}}",
+      "FEEDBACK_DUE": "Minutes expected",
       "REMINDERS": "{{n}} reminder(s)",
       "CANCELLED_BY": "Cancelled on {{date}} by {{by}}",
       "CANCEL": "Cancel",
@@ -10998,7 +11155,7 @@
     "LIST": {
       "WELCOME": {
         "TITLE": "Interns",
-        "TEXT": "One intern per row with their most recent internship. Click a row to open the file."
+        "TEXT": "One intern per card, with their most recent internship; the table view is one click away in the search bar. Click a card or a row to open the file."
       },
       "TOOLBAR": {
         "TITLE": "Search and filters",
@@ -11019,30 +11176,38 @@
         "TEXT": "Create the intern and their first internship at once."
       },
       "BLOCKS": {
-        "TITLE": "Four blocks",
-        "TEXT": "A: personal information; B: academic information (school from the list or free entry); C: the internship (type, subject, department, active supervisor, dates, stipend, comment); D: documents (several files, one type per file, uploaded right after the creation)."
+        "TITLE": "Five steps",
+        "TEXT": "1. Intern: country, identity, contact details; 2. Education: school (from the list or free entry), specialty, level, year; 3. Internship: type, subject, department, active supervisor, dates, stipend; 4. Documents (optional, one type per file, uploaded right after the creation); 5. Summary. The rail takes you back to any step already seen."
       },
       "CHECKS": {
         "TITLE": "Checks",
-        "TEXT": "Required fields, valid email, end date after the start, active supervisor of the country, type and format of each document. The registration number (STG-TN-2026-001) and the internship id (ST-TN-2026-001) are generated."
+        "TEXT": "« Next » is enabled only once the step is complete: the missing point is shown under the card (required fields, valid email, end date after the start, type and format of each document). The registration number (STG-TN-2026-001) and the internship id (ST-TN-2026-001) are generated."
       }
     },
     "DOSSIER": {
       "WELCOME": {
         "TITLE": "Intern file",
-        "TEXT": "Identity, academic information, internships, documents and action history."
+        "TEXT": "Like the employee record: the identity card stays on the left, the file content is organised in tabs on the right."
+      },
+      "IDENTITY": {
+        "TITLE": "Identity card",
+        "TEXT": "Status and type of the current internship, school, supervisor, period, clickable phone and email, and the number of documents provided (a click opens the Documents tab)."
+      },
+      "TABS": {
+        "TITLE": "Tabs",
+        "TEXT": "Current internship, Background and identity, Past internships, Documents. The chosen tab is kept in the address."
       },
       "INTERNSHIPS": {
         "TITLE": "Internships",
-        "TEXT": "The current internship first, the previous ones under « Past internships ». Actions depend on your rights and the status: edit, suspend, cancel, resume, close, reopen, actual end date, HR appraisal."
+        "TEXT": "The bar shows where the period stands (day, days left, orange in the last 15 days). The main action is a button (Close, Resume or Reopen); the others are in the ⋮ menu depending on your rights and the status."
       },
       "DOCUMENTS": {
         "TITLE": "Documents",
-        "TEXT": "File documents (CV, agreement, certificate…): open, download, delete depending on the right."
+        "TEXT": "The list of expected documents (configured document types) shows what is provided or missing, with « Upload » to add the piece directly; the table below: view, download, delete depending on the right."
       },
       "HISTORY": {
         "TITLE": "History",
-        "TEXT": "Every action on the file and its internships, with author and date."
+        "TEXT": "« Activity », at the foot of the identity card, opens in a side panel every action on the file and its internships, with the author and the date."
       }
     },
     "DOCUMENTS": {
@@ -11050,13 +11215,21 @@
         "TITLE": "Documents and agreements",
         "TEXT": "Every document of the intern files; each one belongs to a file, possibly to one internship."
       },
+      "KPIS": {
+        "TITLE": "Indicators",
+        "TEXT": "Computed on the documents shown: they follow the search and the filters."
+      },
       "TOOLBAR": {
         "TITLE": "Filters",
-        "TEXT": "Document type, intern, internship of the intern and search (name, intern number, file name)."
+        "TEXT": "Search (name, intern number, file name) and the Filters panel: document type, intern, then that intern's internship."
+      },
+      "ITEMS": {
+        "TITLE": "Table",
+        "TEXT": "Click a row to open the document, or the intern's name for their file. Sortable columns; view, download or delete with the buttons at the end of the row."
       },
       "ADD": {
         "TITLE": "Add",
-        "TEXT": "Choose the intern, the internship (optional), the type and the file (PDF, JPG, PNG, DOC, DOCX, 10 MB)."
+        "TEXT": "Choose the intern, the internship (optional), the type, then drop the file or click to pick it (PDF, JPG, PNG, DOC, DOCX, 10 MB)."
       }
     },
     "PLANNING": {
@@ -11064,9 +11237,13 @@
         "TITLE": "Internship planning",
         "TEXT": "Follow internships by status or over time."
       },
+      "KPIS": {
+        "TITLE": "Indicators",
+        "TEXT": "Internships in progress, then the arrivals, internship ends and upcoming meetings of the month shown, with the filters applied."
+      },
       "VIEWS": {
         "TITLE": "Two views",
-        "TEXT": "« By status »: five columns. « Monthly timeline »: one bar per internship, status colour, month navigation. Click to open the file."
+        "TEXT": "« Calendar »: follow-up meetings (at the intern's country time), arrivals and internship ends, day by day. « By status »: one column per status, like the HR pipeline. Click to open the file."
       }
     }
   }

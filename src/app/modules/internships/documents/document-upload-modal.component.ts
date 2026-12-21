@@ -1,31 +1,33 @@
 import {
-  ChangeDetectionStrategy, Component, computed, effect, ElementRef, inject, input, output, signal, untracked, viewChild,
+  ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal, untracked,
 } from '@angular/core';
 import { catchError, of, Subscription } from 'rxjs';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { ButtonComponent, SelectComponent } from '@khalilrebhiitec/daf360';
-import type { SelectOption } from '@khalilrebhiitec/daf360';
+import { ButtonComponent, FileUploadComponent, SelectComponent } from '@khalilrebhiitec/daf360';
+import type { SelectOption, UploadedFile } from '@khalilrebhiitec/daf360';
 
 import { DafModalComponent } from '../../../shared/daf-modal.component';
+import { NoticeComponent } from '../../../shared/notice.component';
 import { ConfigurableListService } from '../../../core/lists/configurable-list.service';
 import { ListValue } from '../../../core/lists/configurable-list.model';
 import { InternshipService } from '../internship.service';
 import { InternDocument, InternListRow, Internship } from '../internship.model';
 import {
-  acceptedDocument, DOCUMENT_ACCEPT, DOCUMENT_MAX_BYTES, errorMessage, formatSize, fullName, localeOf,
+  acceptedDocument, DOCUMENT_ACCEPT, DOCUMENT_MAX_BYTES, errorMessage, fullName, localeOf,
 } from '../internship-display';
 
 /**
  * « Ajouter un document » (§4.3, RG7: always attached to a dossier). With `intern` set the
  * dossier is fixed (dossier page); without it the intern is chosen among the non-archived
  * ones (« Documents et conventions »). Optional internship, mandatory type and file
- * (pdf/jpg/png/doc/docx, 10 Mo — refused here with the server's own wording).
+ * (pdf/jpg/png/doc/docx, 10 Mo — refused here with the server's own wording), dropped or
+ * picked in the lib drop zone (one file: a new one replaces the previous).
  */
 @Component({
   selector: 'rh-document-upload-modal',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DafModalComponent, ButtonComponent, SelectComponent, TranslatePipe],
+  imports: [DafModalComponent, ButtonComponent, SelectComponent, FileUploadComponent, NoticeComponent, TranslatePipe],
   template: `
     <app-daf-modal
       [title]="'INTERNSHIPS.DOCUMENTS.UPLOAD_TITLE' | translate"
@@ -34,9 +36,7 @@ import {
       (closed)="closed.emit()">
       <div class="flex flex-col gap-5">
         @if (error()) {
-          <div class="flex items-center gap-2 rounded-xl bg-danger/10 px-4 py-3 text-sm text-danger">
-            <span class="material-symbols-outlined text-[18px]">error</span>{{ error() }}
-          </div>
+          <rh-notice tone="danger">{{ error() }}</rh-notice>
         }
 
         @if (intern(); as fixed) {
@@ -66,21 +66,12 @@ import {
           [selected]="typeId() ? ['' + typeId()] : []"
           (selectedChange)="typeId.set($event[0] ? +$event[0] : null)" />
 
-        <div class="flex flex-col gap-2">
-          <span class="text-label-md font-semibold text-on-surface">{{ 'INTERNSHIPS.DOCUMENTS.FILE' | translate }} *</span>
-          <input #fileInput type="file" class="hidden" [accept]="accept" [attr.aria-label]="'INTERNSHIPS.DOCUMENTS.FILE' | translate"
-                 (change)="onFile($event)" />
-          <div class="flex flex-wrap items-center gap-3">
-            <daf-button [options]="{ variant: 'secondary', size: 'sm', iconStart: 'attach_file', label: ('INTERNSHIPS.DOCUMENTS.CHOOSE_FILE' | translate) }"
-              (onClick)="fileInput.click()" />
-            @if (file(); as f) {
-              <span class="text-body-sm text-on-surface">{{ f.name }} · {{ size(f.size) }}</span>
-            }
-          </div>
-          <span class="text-body-sm" [class.text-danger]="!!fileError()" [class.text-on-surface-variant]="!fileError()">
-            {{ fileError() || ('INTERNSHIPS.DOCUMENTS.FILE_HINT' | translate) }}
-          </span>
-        </div>
+        <daf-file-upload
+          [files]="picked()"
+          [config]="{ label: ('INTERNSHIPS.DOCUMENTS.FILE' | translate), required: true, accept: accept, multiple: false,
+                      maxSizeMb: maxMb, locale: locale(), hint: ('INTERNSHIPS.DOCUMENTS.FILE_HINT' | translate),
+                      error: fileError() || undefined }"
+          (filesChange)="onFiles($event)" />
       </div>
 
       <div slot="footer">
@@ -103,12 +94,14 @@ export class DocumentUploadModalComponent {
   readonly intern = input<{ id: number; label: string } | null>(null);
   /** Internships of the fixed dossier (avoids a refetch). */
   readonly internships = input<Internship[]>([]);
+  /** Document type chosen beforehand (the dossier checklist « Déposer »). */
+  readonly presetTypeId = input<number | null>(null);
 
   readonly closed = output<void>();
   readonly done = output<InternDocument>();
 
-  private readonly fileInput = viewChild<ElementRef<HTMLInputElement>>('fileInput');
   protected readonly accept = DOCUMENT_ACCEPT;
+  protected readonly maxMb = DOCUMENT_MAX_BYTES / (1024 * 1024);
 
   protected readonly interns = signal<InternListRow[]>([]);
   protected readonly types = signal<ListValue[]>([]);
@@ -117,6 +110,8 @@ export class DocumentUploadModalComponent {
   protected readonly internshipId = signal<number | null>(null);
   protected readonly typeId = signal<number | null>(null);
   protected readonly file = signal<File | null>(null);
+  /** What the drop zone shows (the chosen file, or nothing). */
+  protected readonly picked = signal<UploadedFile[]>([]);
   protected readonly fileError = signal('');
   protected readonly submitting = signal(false);
   protected readonly error = signal<string | null>(null);
@@ -125,18 +120,18 @@ export class DocumentUploadModalComponent {
     effect(() => {
       const open = this.open();
       const fixed = this.intern();
+      const preset = this.presetTypeId();
       untracked(() => {
         if (!open) return;
         this.error.set(null);
         this.submitting.set(false);
         this.file.set(null);
+        this.picked.set([]);
         this.fileError.set('');
-        this.typeId.set(null);
+        this.typeId.set(preset);
         this.internshipId.set(null);
         this.internId.set(fixed?.id ?? null);
         this.chosenInternships.set([]);
-        const input = this.fileInput()?.nativeElement;
-        if (input) input.value = '';
         if (!this.types().length) {
           this.lists.getListValues('INTERN_DOCUMENT_TYPE').pipe(catchError(() => of([] as ListValue[])))
             .subscribe(v => this.types.set(v));
@@ -149,8 +144,7 @@ export class DocumentUploadModalComponent {
     });
   }
 
-  private readonly locale = computed(() => localeOf(this.translate.currentLang()));
-  protected size(bytes: number): string { return formatSize(bytes, this.locale()); }
+  protected readonly locale = computed(() => localeOf(this.translate.currentLang()));
 
   protected readonly internOptions = computed<SelectOption[]>(() =>
     this.interns().map(r => ({ value: String(r.internId), label: `${r.matricule} — ${fullName(r.firstName, r.lastName)}` })));
@@ -188,8 +182,11 @@ export class DocumentUploadModalComponent {
     }
   }
 
-  protected onFile(event: Event): void {
-    const f = (event.target as HTMLInputElement).files?.[0] ?? null;
+  /** One file: the last one dropped or picked replaces the previous; removing it empties the field. */
+  protected onFiles(list: UploadedFile[]): void {
+    const last = list.at(-1) ?? null;
+    this.picked.set(last ? [last] : []);
+    const f = last?.file ?? null;
     this.file.set(f);
     if (!f) { this.fileError.set(''); return; }
     if (f.size > DOCUMENT_MAX_BYTES) this.fileError.set(this.translate.instant('INTERNSHIPS.DOCUMENTS.TOO_BIG'));

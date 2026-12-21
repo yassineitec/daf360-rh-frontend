@@ -96,6 +96,8 @@ export const GUIDE_PAGES: GuidePageDef[] = [
     permissions: [...INTERNS_PAGE], helpTab: 'internships', pattern: /(^|\/)stages\/stagiaires\/\d+$/ },
   { guideKey: 'internships-list', labelKey: 'NAV.INTERNSHIPS_LIST', icon: 'groups', route: 'stages/stagiaires',
     permissions: [...INTERNS_PAGE], helpTab: 'internships', pattern: /(^|\/)stages\/stagiaires\/?$/ },
+  { guideKey: 'internships-planning', labelKey: 'NAV.INTERNSHIPS_PLANNING', icon: 'calendar_month', route: 'stages/planning',
+    permissions: [...INTERNS_PAGE], helpTab: 'internships' },
   { guideKey: 'internships-documents', labelKey: 'NAV.INTERNSHIPS_DOCUMENTS', icon: 'folder_open', route: 'stages/documents',
     permissions: [...INTERNS_PAGE], helpTab: 'internships' },
   // An /rh/admin card, before 'admin' whose route also matches it.

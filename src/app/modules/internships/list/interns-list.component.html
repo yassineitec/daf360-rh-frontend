@@ -1,4 +1,5 @@
-<!-- /rh/stages/stagiaires — « Liste des stagiaires » (§4.1). -->
+<!-- /rh/stages/stagiaires — « Liste des stagiaires » (§4.1), canonical page shape (UI-PLAYBOOK §1):
+     en-tête, indicateurs, barre de recherche, cartes (vue par défaut) ou tableau, pagination. -->
 <daf-page [loading]="firstLoad()" [kpis]="4">
 
   <daf-page-header data-guide="header"
@@ -11,7 +12,7 @@
     }
   </daf-page-header>
 
-  <section class="grid grid-cols-2 gap-2 sm:gap-6 lg:grid-cols-4">
+  <section data-guide="kpis" class="grid grid-cols-2 gap-2 sm:gap-6 lg:grid-cols-4">
     <daf-metric-card [label]="'INTERNSHIPS.STATUS.PREPARATION' | translate" [value]="stats().preparation"
       [options]="{ icon: 'hourglass_top', iconColor: 'text-info', iconBg: 'bg-info/10' }" />
     <daf-metric-card [label]="'INTERNSHIPS.STATUS.IN_PROGRESS' | translate" [value]="stats().inProgress"
@@ -38,21 +39,35 @@
   </div>
 
   @if (showArchived()) {
-    <div class="flex items-center gap-2 rounded-xl bg-primary/5 px-4 py-2 text-body-sm text-on-surface-variant">
-      <span class="material-symbols-outlined text-[18px] text-primary">inventory_2</span>
-      {{ 'INTERNSHIPS.LIST.ARCHIVED_SHOWN' | translate }}
-    </div>
+    <rh-notice icon="inventory_2">{{ 'INTERNSHIPS.LIST.ARCHIVED_SHOWN' | translate }}</rh-notice>
   }
 
   @if (error()) {
-    <div class="flex items-center gap-2 rounded-xl bg-danger/10 px-4 py-3 text-sm text-danger">
-      <span class="material-symbols-outlined text-[18px]">error</span>
-      {{ error() }}
-    </div>
+    <rh-notice tone="danger">{{ error() }}</rh-notice>
   }
 
   <div data-guide="items">
-  @if (viewMode() === 'list') {
+  @if (viewMode() === 'grid') {
+    @if (loading()) {
+      <div class="grid grid-cols-1 gap-6 min-[420px]:grid-cols-2 xl:grid-cols-3">
+        @for (i of skeletonSlots(); track i) {
+          <daf-skeleton variant="block" radius="xl" width="100%" height="232px" />
+        }
+      </div>
+    } @else {
+      <div class="grid grid-cols-1 gap-6 min-[420px]:grid-cols-2 xl:grid-cols-3">
+        @for (card of cards(); track card.row.internId) {
+          <daf-entity-card
+            [options]="card.options"
+            (cardClick)="act(card.row, 'view')"
+            (viewClick)="act(card.row, 'view')"
+            (actionClick)="act(card.row, $event.id)" />
+        } @empty {
+          <rh-empty-state class="col-span-full" icon="school" [message]="emptyMessage()" />
+        }
+      </div>
+    }
+  } @else {
     <daf-data-table
       [columns]="columns()"
       [rows]="tableRows()"
@@ -69,68 +84,19 @@
       </ng-template>
 
       <ng-template dafCell="status" let-row>
-        @if (confirmingId() === row['_source'].internId) {
-          <div class="flex flex-wrap items-center gap-2" (click)="$event.stopPropagation()">
-            <span class="text-body-sm font-semibold text-on-surface">{{ confirmText(row['_source']) }}</span>
-            <daf-button
-              [options]="{ variant: row['_source'].archived ? 'teal' : 'danger', size: 'xs', label: ('INTERNSHIPS.COMMON.YES' | translate),
-                           loading: busyId() === row['_source'].internId }"
-              (onClick)="act(row['_source'], 'confirm')" />
-            <daf-button
-              [options]="{ variant: 'secondary', size: 'xs', label: ('INTERNSHIPS.COMMON.NO' | translate), disabled: busyId() === row['_source'].internId }"
-              (onClick)="act(row['_source'], 'cancel-confirm')" />
-          </div>
-        } @else {
-          <div class="flex flex-wrap items-center gap-1">
-            <daf-badge [label]="row['status'].label" [options]="row['status'].options" />
-            @if (row['_source'].archived) {
-              <daf-badge [label]="'INTERNSHIPS.COMMON.ARCHIVED_BADGE' | translate" [options]="{ variant: 'neutral', size: 'sm', icon: 'inventory_2' }" />
-            }
-          </div>
-        }
+        <div class="flex flex-wrap items-center gap-1">
+          <daf-badge [label]="row['status'].label" [options]="row['status'].options" />
+          @if (row['_source'].archived) {
+            <daf-badge [label]="'INTERNSHIPS.COMMON.ARCHIVED_BADGE' | translate" [options]="{ variant: 'neutral', size: 'sm', icon: 'inventory_2' }" />
+          }
+        </div>
+      </ng-template>
+
+      <ng-template dafCell="_actions" let-row>
+        <daf-action-menu [items]="row['_menu']" [config]="{ label: ('INTERNSHIPS.COMMON.ACTIONS' | translate) }"
+          (itemClick)="act(row['_source'], $event.id)" />
       </ng-template>
     </daf-data-table>
-  } @else {
-    @if (loading()) {
-      <div class="grid grid-cols-1 gap-6 min-[420px]:grid-cols-2 xl:grid-cols-3">
-        @for (i of [1, 2, 3, 4, 5, 6]; track i) {
-          <daf-skeleton variant="block" radius="xl" width="100%" height="232px" />
-        }
-      </div>
-    } @else {
-      <div class="grid grid-cols-1 gap-6 min-[420px]:grid-cols-2 xl:grid-cols-3">
-        @for (card of cards(); track card.row.internId) {
-          <div class="relative">
-            <daf-entity-card
-              [options]="card.options"
-              (cardClick)="act(card.row, 'view')"
-              (viewClick)="act(card.row, 'view')"
-              (actionClick)="act(card.row, $event.id)" />
-            @if (confirmingId() === card.row.internId) {
-              <div class="absolute inset-x-0 bottom-0 z-10 flex flex-col gap-2 rounded-b-xl border-t border-outline-variant/40
-                          bg-surface px-4 py-3 shadow-sm" (click)="$event.stopPropagation()">
-                <span class="text-body-sm font-semibold text-on-surface">{{ confirmText(card.row) }}</span>
-                <div class="flex items-center justify-end gap-2">
-                  <daf-button
-                    [options]="{ variant: 'secondary', size: 'sm', label: ('INTERNSHIPS.COMMON.NO' | translate), disabled: busyId() === card.row.internId }"
-                    (onClick)="act(card.row, 'cancel-confirm')" />
-                  <daf-button
-                    [options]="{ variant: card.row.archived ? 'teal' : 'danger', size: 'sm', label: ('INTERNSHIPS.COMMON.YES' | translate),
-                                 loading: busyId() === card.row.internId }"
-                    (onClick)="act(card.row, 'confirm')" />
-                </div>
-              </div>
-            }
-          </div>
-        } @empty {
-          <div class="col-span-full flex flex-col items-center gap-2 rounded-xl border border-dashed border-outline-variant/50
-                      px-6 py-14 text-center text-on-surface-variant">
-            <span class="material-symbols-outlined text-[40px] text-outline-variant">school</span>
-            <p class="text-body-md">{{ emptyMessage() }}</p>
-          </div>
-        }
-      </div>
-    }
   }
   </div>
 

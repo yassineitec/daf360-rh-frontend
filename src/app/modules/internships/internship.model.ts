@@ -68,6 +68,8 @@ export interface InternDossier {
   archived: boolean; archivedAt: string | null; archivedByName: string | null;
   createdByName: string | null; createdAt: string | null; updatedByName: string | null; updatedAt: string | null;
   internships: Internship[]; documents: InternDocument[]; history: InternHistoryEntry[];
+  /** Account and employee record created by « Créer son profil » (V161); null without a profile. */
+  userId: number | null; employeeProfileId: number | null;
 }
 
 /** `InternListRowDto` — one row per intern, with their most recent internship. */
@@ -96,6 +98,12 @@ export interface PlanningItem {
 /** Query of `GET /planning` (no window = every internship). */
 export type PlanningFilter = Omit<InternFilter, 'q'>;
 
+/** `PlanningMeetingDto` — a follow-up meeting for the planning calendar (status as read: DONE once ended). */
+export interface PlanningMeeting {
+  id: number; internshipId: number; reference: string; internId: number; internName: string; seq: number;
+  startAt: string; endAt: string; isFinal: boolean; status: MeetingStatus; joinUrl: string | null; timeZone: string;
+}
+
 /** `CountDto`. */
 export interface CountItem { id: number | null; label: string | null; count: number; }
 
@@ -118,7 +126,19 @@ export interface SupervisorOption { id: number; fullName: string; email: string 
 export interface PaysOption { id: number; label: string; currency: string | null; }
 
 /** `InternshipSettingsDto`. */
-export interface InternshipSettings { upcomingDays: number; }
+export interface InternshipSettings {
+  upcomingDays: number;
+  /** Réglage « Réunions Teams » (hr_settings.INTERNSHIP_TEAMS_ENABLED). */
+  teamsEnabled: boolean;
+  /** Lecture seule : identifiants Microsoft Graph présents sur le serveur. */
+  teamsConfigured: boolean;
+}
+
+/** PUT /settings : un champ absent n'est pas modifié. */
+export type InternshipSettingsUpdate = Partial<Pick<InternshipSettings, 'upcomingDays' | 'teamsEnabled'>>;
+
+export type TeamsTestOutcome = 'OK' | 'NOT_CONFIGURED' | 'TOKEN_FAILED' | 'NO_EMAIL' | 'MAILBOX_NOT_FOUND' | 'FORBIDDEN' | 'FAILED';
+export interface TeamsTestResult { result: TeamsTestOutcome; email: string | null; detail: string | null; }
 
 // ── Réunions de suivi (V1.1) ────────────────────────────────────────────────
 export type MeetingStatus = 'PLANNED' | 'POSTPONED' | 'DONE' | 'CANCELLED';
@@ -141,6 +161,8 @@ export interface InternshipMeeting {
   reminderCount: number; lastReminderAt: string | null;
   upcoming: boolean; feedbackDue: boolean; postponeLimit: string | null; timeZone: string;
   postponeAfter: string | null; questionnaireDue: boolean;
+  /** Supervisor's answers to the « PV de réunion » questionnaire of THIS meeting (V160), empty without PV. */
+  pvAnswers: Answer[];
 }
 /** `PlanMeetingsRequest` — `firstStartAt` for WEEKLY / BIWEEKLY / MONTHLY, `customStarts` for CUSTOM. */
 export interface PlanMeetingsPayload {
@@ -150,7 +172,8 @@ export interface PlanMeetingsPayload {
 export interface AddMeetingPayload { startAt: string; durationMinutes: number; }
 
 // ── Questionnaires (V1.1) ───────────────────────────────────────────────────
-export type QuestionAudience = 'SUPERVISOR' | 'HR';
+/** MEETING = « PV de réunion », filled by the supervisor after every follow-up meeting (V160). */
+export type QuestionAudience = 'MEETING' | 'SUPERVISOR' | 'HR';
 export type QuestionKind = 'TEXT' | 'RATING_1_5' | 'YES_NO' | 'CHOICE';
 export const QUESTION_KINDS: QuestionKind[] = ['TEXT', 'RATING_1_5', 'YES_NO', 'CHOICE'];
 /** `QuestionDto`. */

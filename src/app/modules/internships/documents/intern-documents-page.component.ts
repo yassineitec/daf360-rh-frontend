@@ -1,11 +1,10 @@
-import { Component, computed, effect, inject, OnInit, signal, untracked } from '@angular/core';
+import { Component, computed, effect, inject, OnInit, signal, untracked, viewChild } from '@angular/core';
 import { catchError, of, Subscription } from 'rxjs';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
-  ButtonComponent, FilterField, FilterResult, PageComponent, PageHeaderComponent, PaginationComponent,
-  SearchToolbarComponent, SearchToolbarFilterConfig, SelectComponent,
+  ButtonComponent, FilterField, FilterResult, MetricCardComponent, PageComponent, PageHeaderComponent,
+  PaginationComponent, SearchToolbarComponent, SearchToolbarFilterConfig,
 } from '@khalilrebhiitec/daf360';
-import type { SelectOption } from '@khalilrebhiitec/daf360';
 
 import { rememberPageState } from '../../../core/page-state';
 import { injectHeaderPays } from '../../../core/header-pays';
@@ -15,6 +14,7 @@ import { ConfigurableListService } from '../../../core/lists/configurable-list.s
 import { ListValue } from '../../../core/lists/configurable-list.model';
 import { PageGuideComponent } from '../../../shared/guide/page-guide.component';
 import { GuideStep } from '../../../shared/guide/page-guide.types';
+import { NoticeComponent } from '../../../shared/notice.component';
 import { InternshipService } from '../internship.service';
 import { InternDocument, InternListRow, Internship } from '../internship.model';
 import { INTERN_PERMS } from '../internship-access';
@@ -23,28 +23,33 @@ import { InternDocumentsPanelComponent } from '../dossier/intern-documents-panel
 import { DocumentUploadModalComponent } from './document-upload-modal.component';
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50, 100];
+/** `INTERN_DOCUMENT_TYPE` value counted by the « Conventions » indicator. */
+const AGREEMENT_CODE = 'AGREEMENT';
 
 const GUIDE_STEPS: GuideStep[] = [
   { icon: 'folder_open', titleKey: 'INTERNSHIPS_GUIDE.DOCUMENTS.WELCOME.TITLE', textKey: 'INTERNSHIPS_GUIDE.DOCUMENTS.WELCOME.TEXT' },
+  { icon: 'insights', titleKey: 'INTERNSHIPS_GUIDE.DOCUMENTS.KPIS.TITLE', textKey: 'INTERNSHIPS_GUIDE.DOCUMENTS.KPIS.TEXT', target: 'kpis' },
   { icon: 'search', titleKey: 'INTERNSHIPS_GUIDE.DOCUMENTS.TOOLBAR.TITLE', textKey: 'INTERNSHIPS_GUIDE.DOCUMENTS.TOOLBAR.TEXT', target: 'toolbar' },
+  { icon: 'table_rows', titleKey: 'INTERNSHIPS_GUIDE.DOCUMENTS.ITEMS.TITLE', textKey: 'INTERNSHIPS_GUIDE.DOCUMENTS.ITEMS.TEXT', target: 'items' },
   { icon: 'upload_file', titleKey: 'INTERNSHIPS_GUIDE.DOCUMENTS.ADD.TITLE', textKey: 'INTERNSHIPS_GUIDE.DOCUMENTS.ADD.TEXT', target: 'header' },
 ];
 
 /**
- * `/rh/stages/documents` — « Documents et conventions » (§4.3): every document of the
- * scope (navbar flags), filtered by type, intern, internship and a search (name, matricule,
- * file name). Add (choosing the intern), view, download, delete (RH_DELETE_INTERN_DOCUMENTS,
- * never on an archived dossier).
+ * `/rh/stages/documents` — « Documents et conventions » (§4.3), canonical page shape: header,
+ * 4 indicators (computed on the documents listed), search toolbar
+ * (type, intern, internship of that intern), lib table, pagination. Every document of the
+ * scope (navbar flags). Add (choosing the intern), view, download, delete
+ * (RH_DELETE_INTERN_DOCUMENTS, never on an archived dossier, confirmed in the lib modal).
  */
 @Component({
   selector: 'rh-intern-documents-page',
   standalone: true,
   imports: [
-    PageComponent, PageHeaderComponent, ButtonComponent, SearchToolbarComponent, SelectComponent, PaginationComponent,
-    InternDocumentsPanelComponent, DocumentUploadModalComponent, TranslatePipe, PageGuideComponent,
+    PageComponent, PageHeaderComponent, ButtonComponent, MetricCardComponent, SearchToolbarComponent, PaginationComponent,
+    InternDocumentsPanelComponent, DocumentUploadModalComponent, TranslatePipe, PageGuideComponent, NoticeComponent,
   ],
   template: `
-    <daf-page [loading]="firstLoad()" [kpis]="0">
+    <daf-page [loading]="firstLoad()" [kpis]="4">
       <daf-page-header data-guide="header"
         [title]="'INTERNSHIPS.DOCUMENTS.TITLE' | translate"
         [subtitle]="'INTERNSHIPS.DOCUMENTS.SUBTITLE' | translate">
@@ -55,7 +60,18 @@ const GUIDE_STEPS: GuideStep[] = [
         }
       </daf-page-header>
 
-      <div data-guide="toolbar" class="flex flex-col gap-3">
+      <section data-guide="kpis" class="grid grid-cols-2 gap-2 sm:gap-6 lg:grid-cols-4">
+        <daf-metric-card [label]="'INTERNSHIPS.DOCUMENTS.KPI_TOTAL' | translate" [value]="stats().total"
+          [options]="{ icon: 'folder_open', iconColor: 'text-info', iconBg: 'bg-info/10' }" />
+        <daf-metric-card [label]="'INTERNSHIPS.DOCUMENTS.KPI_AGREEMENTS' | translate" [value]="stats().agreements"
+          [options]="{ icon: 'handshake', iconColor: 'text-success', iconBg: 'bg-success/10' }" />
+        <daf-metric-card [label]="'INTERNSHIPS.DOCUMENTS.KPI_THIS_MONTH' | translate" [value]="stats().thisMonth"
+          [options]="{ icon: 'calendar_month', iconColor: 'text-warning', iconBg: 'bg-warning/10' }" />
+        <daf-metric-card [label]="'INTERNSHIPS.DOCUMENTS.KPI_INTERNS' | translate" [value]="stats().interns"
+          [options]="{ icon: 'school', iconColor: 'text-outline', iconBg: 'bg-outline/10' }" />
+      </section>
+
+      <div data-guide="toolbar">
         <daf-search-toolbar
           [placeholder]="'INTERNSHIPS.DOCUMENTS.SEARCH' | translate"
           [value]="search()"
@@ -63,31 +79,24 @@ const GUIDE_STEPS: GuideStep[] = [
           (valueChange)="onSearch($event)"
           [filterFields]="filterFields()"
           [filterConfig]="filterConfig()"
-          (filterApply)="applyFilters($event)" />
-        @if (internFilter()) {
-          <div class="max-w-md">
-            <daf-select
-              [options]="internshipOptions()"
-              [config]="{ label: ('INTERNSHIPS.DOCUMENTS.FILTER_INTERNSHIP' | translate), placeholder: ('INTERNSHIPS.DOCUMENTS.ALL_INTERNSHIPS' | translate) }"
-              [selected]="[internshipFilter() ? '' + internshipFilter() : '']"
-              (selectedChange)="onInternship($event)" />
-          </div>
-        }
+          (filterApply)="applyFilters($event)"
+          [table]="panel()?.table() ?? null" />
       </div>
 
       @if (error()) {
-        <div class="flex items-center gap-2 rounded-xl bg-danger/10 px-4 py-3 text-sm text-danger">
-          <span class="material-symbols-outlined text-[18px]">error</span>{{ error() }}
-        </div>
+        <rh-notice tone="danger">{{ error() }}</rh-notice>
       }
 
-      <rh-intern-documents-panel
-        [documents]="paged()"
-        [loading]="loading()"
-        [showIntern]="true"
-        [archivedInternIds]="archivedIds()"
-        [emptyMessage]="(filtered() ? 'INTERNSHIPS.DOCUMENTS.EMPTY_FILTERED' : 'INTERNSHIPS.DOCUMENTS.EMPTY') | translate"
-        (changed)="load()" />
+      <div data-guide="items">
+        <rh-intern-documents-panel
+          [documents]="paged()"
+          [loading]="loading()"
+          [showIntern]="true"
+          [skeletonRows]="pageSize()"
+          [archivedInternIds]="archivedIds()"
+          [emptyMessage]="(filtered() ? 'INTERNSHIPS.DOCUMENTS.EMPTY_FILTERED' : 'INTERNSHIPS.DOCUMENTS.EMPTY') | translate"
+          (changed)="load()" />
+      </div>
 
       @if (totalPages() > 0) {
         <daf-pagination
@@ -104,6 +113,7 @@ const GUIDE_STEPS: GuideStep[] = [
 })
 export class InternDocumentsPageComponent implements OnInit {
   readonly guideSteps = GUIDE_STEPS;
+  readonly panel = viewChild(InternDocumentsPanelComponent);
 
   private svc = inject(InternshipService);
   private lists = inject(ConfigurableListService);
@@ -205,24 +215,35 @@ export class InternDocumentsPageComponent implements OnInit {
     return this.documents().slice(start, start + this.pageSize());
   });
 
-  readonly internshipOptions = computed<SelectOption[]>(() => {
-    this.translate.currentLang();
-    return [
-      { value: '', label: this.translate.instant('INTERNSHIPS.DOCUMENTS.ALL_INTERNSHIPS') },
-      ...this.internInternships().map(s => ({ value: String(s.id), label: `${s.reference} — ${s.subject}` })),
-    ];
+  /** Indicators over the documents listed (they follow the search and the filters). */
+  readonly stats = computed(() => {
+    const docs = this.documents();
+    const agreementIds = new Set(this.types().filter(v => v.valueCode === AGREEMENT_CODE).map(v => v.id));
+    const now = new Date();
+    const month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    return {
+      total: docs.length,
+      agreements: docs.filter(d => agreementIds.has(d.typeId)).length,
+      thisMonth: docs.filter(d => (d.uploadedAt ?? '').startsWith(month)).length,
+      interns: new Set(docs.map(d => d.internId)).size,
+    };
   });
 
   readonly filterFields = computed<FilterField[]>(() => {
     this.translate.currentLang();
     const t = (k: string) => this.translate.instant(k);
     const en = this.translate.currentLang() === 'en';
+    const internships = this.internFilter() ? this.internInternships() : [];
     return [
       { name: 'type', label: t('INTERNSHIPS.DOCUMENTS.FILTER_TYPE'), type: 'select', placeholder: t('INTERNSHIPS.DOCUMENTS.ALL_TYPES'),
         options: this.types().map(v => ({ value: String(v.id), label: en ? (v.labelEn || v.labelFr) : (v.labelFr || v.labelEn) })) },
       { name: 'intern', label: t('INTERNSHIPS.DOCUMENTS.FILTER_INTERN'), type: 'select', searchable: true,
         placeholder: t('INTERNSHIPS.DOCUMENTS.ALL_INTERNS'),
         options: this.interns().map(r => ({ value: String(r.internId), label: `${r.matricule} — ${fullName(r.firstName, r.lastName)}` })) },
+      { name: 'internship', label: t('INTERNSHIPS.DOCUMENTS.FILTER_INTERNSHIP'), type: 'select',
+        placeholder: t('INTERNSHIPS.DOCUMENTS.ALL_INTERNSHIPS'),
+        hint: this.internFilter() ? undefined : t('INTERNSHIPS.DOCUMENTS.FILTER_INTERNSHIP_HINT'),
+        options: internships.map(s => ({ value: String(s.id), label: `${s.reference} — ${s.subject}` })) },
     ];
   });
 
@@ -236,6 +257,7 @@ export class InternDocumentsPageComponent implements OnInit {
       initialValues: {
         type: this.typeFilter() ? [this.typeFilter()] : [],
         intern: this.internFilter() ? [this.internFilter()] : [],
+        internship: this.internshipFilter() ? [String(this.internshipFilter())] : [],
       },
     };
   });
@@ -247,6 +269,10 @@ export class InternDocumentsPageComponent implements OnInit {
     this.load();
   }
 
+  /**
+   * The internship filter belongs to the chosen intern: a new intern (or none) clears it and
+   * loads that intern's internships, offered the next time the panel opens.
+   */
   applyFilters(result: FilterResult): void {
     const str = (key: string) => {
       const v = result[key];
@@ -258,15 +284,12 @@ export class InternDocumentsPageComponent implements OnInit {
       this.internInternships.set([]);
       this.internshipsSub?.unsubscribe();
       if (intern) this.loadInternInternships(Number(intern));
+    } else {
+      const internship = str('internship');
+      this.internshipFilter.set(intern && internship ? Number(internship) : null);
     }
     this.typeFilter.set(str('type'));
     this.internFilter.set(intern);
-    this.currentPage.set(0);
-    this.load();
-  }
-
-  onInternship(values: string[]): void {
-    this.internshipFilter.set(values[0] ? Number(values[0]) : null);
     this.currentPage.set(0);
     this.load();
   }

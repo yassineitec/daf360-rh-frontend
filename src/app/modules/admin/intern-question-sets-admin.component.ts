@@ -1,13 +1,18 @@
-import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal, viewChild } from '@angular/core';
 import { catchError, of } from 'rxjs';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
-  ButtonComponent, FormFieldComponent, SelectComponent, StatusBadgeComponent, ToggleComponent,
+  ActionMenuComponent, ButtonComponent, DafCellDirective, DataTableComponent, FormFieldComponent, SearchToolbarComponent,
+  SelectComponent, StatusBadgeComponent, ToggleComponent,
 } from '@khalilrebhiitec/daf360';
-import type { SelectOption } from '@khalilrebhiitec/daf360';
+import type {
+  ActionMenuItem, FilterField, FilterResult, SearchToolbarFilterConfig, SelectOption, TableColumn, TableConfig, TableRow,
+} from '@khalilrebhiitec/daf360';
 
 import { DafModalComponent } from '../../shared/daf-modal.component';
 import { NotificationService } from '../../core/notification.service';
+import { ConfirmService } from '../../core/confirm.service';
+import { NoticeComponent } from '../../shared/notice.component';
 import { ConfigurableListService } from '../../core/lists/configurable-list.service';
 import { ListValue } from '../../core/lists/configurable-list.model';
 import { RefDataService } from '../../core/ref/ref-data.service';
@@ -20,7 +25,7 @@ import { errorMessage } from '../internships/internship-display';
 
 /** Same bounds as QuestionnaireRules (rh-service). */
 const SET_LABEL_MAX = 255, LABEL_MAX = 500, MAX_QUESTIONS = 50, MAX_CHOICES = 20, CHOICE_MAX = 200;
-const AUDIENCES: QuestionAudience[] = ['SUPERVISOR', 'HR'];
+const AUDIENCES: QuestionAudience[] = ['MEETING', 'SUPERVISOR', 'HR'];
 
 interface DraftQuestion { key: number; label: string; kind: QuestionKind; required: boolean; choicesText: string; }
 interface Draft {
@@ -71,78 +76,50 @@ export function draftErrors(d: Draft): DraftError[] {
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    ButtonComponent, FormFieldComponent, SelectComponent, StatusBadgeComponent, ToggleComponent, DafModalComponent, TranslatePipe,
+    ActionMenuComponent, ButtonComponent, DafCellDirective, DataTableComponent, FormFieldComponent, SearchToolbarComponent,
+    SelectComponent, StatusBadgeComponent, ToggleComponent, DafModalComponent, NoticeComponent, TranslatePipe,
   ],
   template: `
-    <div class="flex flex-col gap-6">
-      <div>
-        <h3 class="text-title-sm font-bold text-on-surface">{{ 'INTERNSHIPS.ADMIN.QUESTION_SETS.TITLE' | translate }}</h3>
-        <p class="text-body-md text-on-surface-variant">{{ 'INTERNSHIPS.ADMIN.QUESTION_SETS.HINT' | translate }}</p>
-      </div>
+    <div class="flex flex-col gap-4">
+      <!-- Same bar as the other admin lists: search, filters, « Nouveau questionnaire »; [table] puts the
+           table's reset + column picker on the right. -->
+      <daf-search-toolbar
+        [placeholder]="'INTERNSHIPS.ADMIN.QUESTION_SETS.SEARCH' | translate"
+        [value]="search()"
+        [debounce]="200"
+        (valueChange)="search.set($event)"
+        [filterFields]="filterFields()"
+        [filterConfig]="filterConfig()"
+        (filterApply)="applyFilters($event)"
+        [table]="table() ?? null">
+        <daf-button
+          [options]="{ variant: 'teal', iconStart: 'add', label: ('INTERNSHIPS.ADMIN.QUESTION_SETS.NEW' | translate) }"
+          (onClick)="openNew('SUPERVISOR')" />
+      </daf-search-toolbar>
 
       @if (error()) {
-        <div class="flex items-center gap-2 rounded-xl bg-danger/10 px-4 py-3 text-sm text-danger">
-          <span class="material-symbols-outlined text-[18px]">error</span>{{ error() }}
-        </div>
+        <rh-notice tone="danger">{{ error() }}</rh-notice>
       }
+      <rh-notice icon="rule">{{ 'INTERNSHIPS.ADMIN.QUESTION_SETS.HINT' | translate }}</rh-notice>
 
-      @for (aud of audiences; track aud) {
-        <section class="flex flex-col gap-3 rounded-xl border border-outline-variant/40 bg-surface p-5">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <h4 class="text-body-lg font-semibold text-on-surface">{{ ('INTERNSHIPS.ADMIN.QUESTION_SETS.' + aud + '_SECTION') | translate }}</h4>
-            <daf-button [options]="{ variant: 'teal', size: 'sm', iconStart: 'add', label: ('INTERNSHIPS.ADMIN.QUESTION_SETS.NEW' | translate) }"
-              (onClick)="openNew(aud)" />
+      <daf-data-table [columns]="columns()" [rows]="rows()" [config]="config()" (rowClick)="openEdit($any($event)['_source'])">
+        <ng-template dafCell="label" let-row>
+          <div class="flex flex-col">
+            <span class="font-semibold text-on-surface">{{ row['label'] }}</span>
+            <span class="text-body-sm text-outline">{{ 'INTERNSHIPS.ADMIN.QUESTION_SETS.QUESTIONS_N' | translate:{ n: row['_source'].questions.length } }}</span>
           </div>
-          @if (!setsOf(aud).length) {
-            <p class="text-body-md italic text-on-surface-variant">{{ 'INTERNSHIPS.ADMIN.QUESTION_SETS.EMPTY' | translate }}</p>
-          } @else {
-            <div class="overflow-x-auto rounded-xl border border-outline-variant/40">
-              <table class="w-full min-w-[720px] text-left text-body-sm">
-                <thead class="bg-surface-container-low text-label-caps text-outline">
-                  <tr>
-                    <th class="px-3 py-2">{{ 'INTERNSHIPS.ADMIN.QUESTION_SETS.LABEL' | translate }}</th>
-                    <th class="px-3 py-2">{{ 'INTERNSHIPS.ADMIN.QUESTION_SETS.TYPE' | translate }}</th>
-                    <th class="px-3 py-2">{{ 'INTERNSHIPS.ADMIN.QUESTION_SETS.DEPARTMENT' | translate }}</th>
-                    <th class="px-3 py-2 text-right">{{ 'INTERNSHIPS.ADMIN.QUESTION_SETS.QUESTIONS' | translate }}</th>
-                    <th class="px-3 py-2">{{ 'INTERNSHIPS.ADMIN.QUESTION_SETS.ACTIVE' | translate }}</th>
-                    <th class="px-3 py-2 text-right">{{ 'INTERNSHIPS.COMMON.ACTIONS' | translate }}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  @for (s of setsOf(aud); track s.id) {
-                    <tr class="border-t border-outline-variant/30 align-middle">
-                      <td class="px-3 py-2 font-semibold text-on-surface">{{ s.label }}</td>
-                      <td class="px-3 py-2 text-on-surface-variant">{{ s.typeLabel ?? ('INTERNSHIPS.ADMIN.QUESTION_SETS.ALL_TYPES' | translate) }}</td>
-                      <td class="px-3 py-2 text-on-surface-variant">{{ s.departmentLabel ?? ('INTERNSHIPS.ADMIN.QUESTION_SETS.ALL_DEPARTMENTS' | translate) }}</td>
-                      <td class="px-3 py-2 text-right text-on-surface-variant">{{ s.questions.length }}</td>
-                      <td class="px-3 py-2">
-                        <daf-badge [label]="(s.active ? 'INTERNSHIPS.ADMIN.QUESTION_SETS.ACTIVE_YES' : 'INTERNSHIPS.ADMIN.QUESTION_SETS.ACTIVE_NO') | translate"
-                          [options]="{ variant: s.active ? 'success' : 'neutral', size: 'sm', dot: true }" />
-                      </td>
-                      <td class="px-3 py-2">
-                        @if (deletingId() === s.id) {
-                          <div class="flex flex-wrap items-center justify-end gap-2">
-                            <span class="text-on-surface">{{ 'INTERNSHIPS.ADMIN.QUESTION_SETS.DELETE_CONFIRM' | translate }}</span>
-                            <daf-button [options]="{ variant: 'danger', size: 'xs', label: ('INTERNSHIPS.COMMON.YES' | translate), loading: busy() }" (onClick)="remove(s)" />
-                            <daf-button [options]="{ variant: 'secondary', size: 'xs', label: ('INTERNSHIPS.COMMON.NO' | translate), disabled: busy() }" (onClick)="deletingId.set(null)" />
-                          </div>
-                        } @else {
-                          <div class="flex items-center justify-end gap-1">
-                            <daf-button [options]="{ variant: 'ghost', size: 'xs', iconStart: 'edit', title: ('INTERNSHIPS.ADMIN.QUESTION_SETS.EDIT' | translate), ariaLabel: ('INTERNSHIPS.ADMIN.QUESTION_SETS.EDIT' | translate) }"
-                              (onClick)="openEdit(s)" />
-                            <daf-button [options]="{ variant: 'ghost', size: 'xs', iconStart: 'delete', title: ('INTERNSHIPS.ADMIN.QUESTION_SETS.DELETE' | translate), ariaLabel: ('INTERNSHIPS.ADMIN.QUESTION_SETS.DELETE' | translate) }"
-                              class="text-danger" (onClick)="deletingId.set(s.id)" />
-                          </div>
-                        }
-                      </td>
-                    </tr>
-                  }
-                </tbody>
-              </table>
-            </div>
-          }
-        </section>
-      }
+        </ng-template>
+        <ng-template dafCell="audience" let-row>
+          <daf-badge [label]="row['audience']" [options]="{ variant: row['_source'].audience === 'HR' ? 'primary' : row['_source'].audience === 'MEETING' ? 'success' : 'info', size: 'sm' }" />
+        </ng-template>
+        <ng-template dafCell="active" let-row>
+          <daf-badge [label]="row['active']" [options]="{ variant: row['_source'].active ? 'success' : 'neutral', size: 'sm', dot: true }" />
+        </ng-template>
+        <ng-template dafCell="_actions" let-row>
+          <daf-action-menu [items]="row['_menu']" [config]="{ label: ('INTERNSHIPS.COMMON.ACTIONS' | translate) }"
+            (itemClick)="onMenu(row['_source'], $event.id)" />
+        </ng-template>
+      </daf-data-table>
     </div>
 
     <app-daf-modal
@@ -154,19 +131,28 @@ export function draftErrors(d: Draft): DraftError[] {
       @if (draft(); as d) {
         <div class="flex flex-col gap-5">
           @if (saveError()) {
-            <div class="flex items-center gap-2 rounded-xl bg-danger/10 px-4 py-3 text-sm text-danger">
-              <span class="material-symbols-outlined text-[18px]">error</span>{{ saveError() }}
-            </div>
+            <rh-notice tone="danger">{{ saveError() }}</rh-notice>
           }
           @if (tried() && errors().length) {
-            <ul class="flex flex-col gap-1 rounded-xl bg-danger/10 px-4 py-3 text-sm text-danger">
-              @for (e of errors(); track $index) { <li>{{ e.key | translate:e.params }}</li> }
-            </ul>
+            <rh-notice tone="danger">
+              <ul class="flex flex-col gap-1">
+                @for (e of errors(); track $index) { <li>{{ e.key | translate:e.params }}</li> }
+              </ul>
+            </rh-notice>
           }
-          <div class="flex flex-col gap-1 rounded-xl bg-surface-container-low px-4 py-3">
-            <span class="text-label-caps text-outline">{{ 'INTERNSHIPS.ADMIN.QUESTION_SETS.AUDIENCE' | translate }}</span>
-            <span class="text-body-md font-semibold text-on-surface">{{ ('INTERNSHIPS.ADMIN.QUESTION_SETS.' + d.audience + '_SECTION') | translate }}</span>
-          </div>
+          <!-- Public: chosen on creation; an existing set keeps its own (another public = another set). -->
+          @if (!d.id) {
+            <daf-select
+              [options]="audienceOptions()"
+              [config]="{ label: ('INTERNSHIPS.ADMIN.QUESTION_SETS.AUDIENCE' | translate), required: true }"
+              [selected]="[d.audience]"
+              (selectedChange)="patch({ audience: $any($event[0] || 'SUPERVISOR') })" />
+          } @else {
+            <div class="flex flex-col gap-1 rounded-xl bg-surface-container-low px-4 py-3">
+              <span class="text-label-caps text-outline">{{ 'INTERNSHIPS.ADMIN.QUESTION_SETS.AUDIENCE' | translate }}</span>
+              <span class="text-body-md font-semibold text-on-surface">{{ ('INTERNSHIPS.ADMIN.QUESTION_SETS.' + d.audience + '_SECTION') | translate }}</span>
+            </div>
+          }
           <daf-form-field
             [value]="d.label"
             [options]="{ label: ('INTERNSHIPS.ADMIN.QUESTION_SETS.LABEL' | translate), required: true, fullWidth: true, maxLength: setLabelMax }"
@@ -246,8 +232,13 @@ export class InternQuestionSetsAdminComponent implements OnInit {
   private ref = inject(RefDataService);
   private translate = inject(TranslateService);
   private notify = inject(NotificationService);
+  private confirm = inject(ConfirmService);
 
-  protected readonly audiences = AUDIENCES;
+  readonly table = viewChild(DataTableComponent);
+  protected readonly search = signal('');
+  protected readonly audienceFilter = signal('');
+  protected readonly activeFilter = signal('');
+  protected readonly loading = signal(true);
   protected readonly setLabelMax = SET_LABEL_MAX;
   protected readonly labelMax = LABEL_MAX;
   protected readonly maxQuestions = MAX_QUESTIONS;
@@ -255,7 +246,6 @@ export class InternQuestionSetsAdminComponent implements OnInit {
 
   protected readonly sets = signal<QuestionSet[]>([]);
   protected readonly error = signal<string | null>(null);
-  protected readonly deletingId = signal<number | null>(null);
   protected readonly busy = signal(false);
   protected readonly draft = signal<Draft | null>(null);
   protected readonly tried = signal(false);
@@ -274,13 +264,139 @@ export class InternQuestionSetsAdminComponent implements OnInit {
 
   private load(): void {
     this.svc.questionSets().subscribe({
-      next: list => { this.sets.set(list); this.error.set(null); },
-      error: err => this.error.set(errorMessage(err, this.translate)),
+      next: list => { this.sets.set(list); this.error.set(null); this.loading.set(false); },
+      error: err => { this.error.set(errorMessage(err, this.translate)); this.loading.set(false); },
     });
   }
 
-  protected setsOf(aud: QuestionAudience): QuestionSet[] {
-    return this.sets().filter(s => s.audience === aud);
+  /** Sets kept by the search and the filters. */
+  private readonly shown = computed(() => {
+    const term = this.search().trim().toLowerCase();
+    const aud = this.audienceFilter(), act = this.activeFilter();
+    return this.sets().filter(s =>
+      (!aud || s.audience === aud)
+      && (!act || (act === 'ACTIVE') === s.active)
+      && (!term || [s.label, s.typeLabel, s.departmentLabel].some(v => (v ?? '').toLowerCase().includes(term))));
+  });
+
+  protected readonly audienceOptions = computed<SelectOption[]>(() => {
+    this.translate.currentLang();
+    return AUDIENCES.map(a => ({ value: a, label: this.translate.instant(`INTERNSHIPS.ADMIN.QUESTION_SETS.${a}_SECTION`) }));
+  });
+
+  protected readonly columns = computed<TableColumn[]>(() => {
+    this.translate.currentLang();
+    const t = (k: string) => this.translate.instant(k);
+    const src = (row: TableRow) => row['_source'] as QuestionSet;
+    return [
+      { key: 'label', label: t('INTERNSHIPS.ADMIN.QUESTION_SETS.LABEL'), type: 'custom', sortable: true, sortAccessor: r => src(r).label.toLowerCase() },
+      { key: 'audience', label: t('INTERNSHIPS.ADMIN.QUESTION_SETS.AUDIENCE'), type: 'custom', sortable: true, sortAccessor: r => src(r).audience },
+      { key: 'type', label: t('INTERNSHIPS.ADMIN.QUESTION_SETS.TYPE'), sortable: true },
+      { key: 'department', label: t('INTERNSHIPS.ADMIN.QUESTION_SETS.DEPARTMENT'), sortable: true },
+      { key: 'active', label: t('INTERNSHIPS.ADMIN.QUESTION_SETS.ACTIVE'), type: 'custom', sortable: true, sortAccessor: r => (src(r).active ? 0 : 1) },
+      { key: '_actions', label: '', type: 'custom', align: 'right', width: '56px', sortable: false },
+    ];
+  });
+
+  protected readonly rows = computed<TableRow[]>(() => {
+    this.translate.currentLang();
+    const t = (k: string) => this.translate.instant(k);
+    const busy = this.busy();
+    return this.shown().map(s => ({
+      label: s.label,
+      audience: t(`INTERNSHIPS.ADMIN.QUESTION_SETS.AUDIENCE_${s.audience}`),
+      type: s.typeLabel ?? t('INTERNSHIPS.ADMIN.QUESTION_SETS.ALL_TYPES'),
+      department: s.departmentLabel ?? t('INTERNSHIPS.ADMIN.QUESTION_SETS.ALL_DEPARTMENTS'),
+      active: t(s.active ? 'INTERNSHIPS.ADMIN.QUESTION_SETS.ACTIVE_YES' : 'INTERNSHIPS.ADMIN.QUESTION_SETS.ACTIVE_NO'),
+      _menu: [
+        { id: 'edit', icon: 'edit', label: t('INTERNSHIPS.ADMIN.QUESTION_SETS.EDIT') },
+        { id: 'toggle', icon: s.active ? 'toggle_off' : 'toggle_on', disabled: busy,
+          label: t(s.active ? 'INTERNSHIPS.ADMIN.QUESTION_SETS.DEACTIVATE' : 'INTERNSHIPS.ADMIN.QUESTION_SETS.ACTIVATE') },
+        { id: 'delete', icon: 'delete', label: t('INTERNSHIPS.ADMIN.QUESTION_SETS.DELETE'), variant: 'danger', disabled: busy },
+      ] satisfies ActionMenuItem[],
+      _source: s,
+    }));
+  });
+
+  protected readonly config = computed<TableConfig>(() => {
+    this.translate.currentLang();
+    const t = (k: string) => this.translate.instant(k);
+    return {
+      showHeader: false, hoverable: true, loading: this.loading(), skeletonRows: 4,
+      emptyMessage: t('INTERNSHIPS.ADMIN.QUESTION_SETS.EMPTY'),
+      rowId: row => (row['_source'] as QuestionSet).id,
+      resizableColumns: true, columnPicker: true,
+      columnPickerLabel: t('REQUESTS.TABLE.COLUMN_PICKER'), sortLabel: t('REQUESTS.TABLE.SORT_BY'),
+    };
+  });
+
+  protected readonly filterFields = computed<FilterField[]>(() => {
+    this.translate.currentLang();
+    const t = (k: string) => this.translate.instant(k);
+    return [
+      { name: 'audience', label: t('INTERNSHIPS.ADMIN.QUESTION_SETS.AUDIENCE'), type: 'select',
+        placeholder: t('INTERNSHIPS.ADMIN.QUESTION_SETS.ALL_AUDIENCES'), options: this.audienceOptions() },
+      { name: 'active', label: t('INTERNSHIPS.ADMIN.QUESTION_SETS.ACTIVE'), type: 'select',
+        placeholder: t('INTERNSHIPS.ADMIN.QUESTION_SETS.ALL_STATES'),
+        options: [{ value: 'ACTIVE', label: t('INTERNSHIPS.ADMIN.QUESTION_SETS.ACTIVE_YES') },
+                  { value: 'INACTIVE', label: t('INTERNSHIPS.ADMIN.QUESTION_SETS.ACTIVE_NO') }] },
+    ];
+  });
+
+  protected readonly filterConfig = computed<SearchToolbarFilterConfig>(() => {
+    this.translate.currentLang();
+    const t = (k: string) => this.translate.instant(k);
+    return {
+      title: t('INTERNSHIPS.LIST.FILTERS.TITLE'), applyLabel: t('INTERNSHIPS.LIST.FILTERS.APPLY'),
+      cancelLabel: t('INTERNSHIPS.LIST.FILTERS.CANCEL'), resetLabel: t('INTERNSHIPS.LIST.FILTERS.RESET'),
+      triggerLabel: t('INTERNSHIPS.LIST.FILTERS.TRIGGER'), align: 'right',
+      initialValues: {
+        audience: this.audienceFilter() ? [this.audienceFilter()] : [],
+        active: this.activeFilter() ? [this.activeFilter()] : [],
+      },
+    };
+  });
+
+  protected applyFilters(result: FilterResult): void {
+    const str = (key: string) => {
+      const v = result[key];
+      return typeof v === 'string' ? v : Array.isArray(v) && typeof v[0] === 'string' ? v[0] as string : '';
+    };
+    this.audienceFilter.set(str('audience'));
+    this.activeFilter.set(str('active'));
+  }
+
+  protected onMenu(s: QuestionSet, id: string): void {
+    if (id === 'edit') this.openEdit(s);
+    else if (id === 'toggle') this.toggleActive(s);
+    else if (id === 'delete') void this.askRemove(s);
+  }
+
+  private payloadOf(s: QuestionSet, active: boolean): QuestionSetPayload {
+    return {
+      audience: s.audience, typeId: s.typeId, departmentId: s.departmentId, label: s.label, active,
+      questions: [...s.questions].sort((a, b) => a.order - b.order)
+        .map(q => ({ label: q.label, kind: q.kind, required: q.required, choices: q.kind === 'CHOICE' ? (q.choices ?? []) : null })),
+    };
+  }
+
+  /** Active ⟷ inactive straight from the ⋮ menu (409 when another active set has the same combination). */
+  private toggleActive(s: QuestionSet): void {
+    if (this.busy()) return;
+    this.busy.set(true);
+    this.svc.updateQuestionSet(s.id, this.payloadOf(s, !s.active)).subscribe({
+      next: () => { this.busy.set(false); this.notify.success(this.translate.instant('INTERNSHIPS.ADMIN.QUESTION_SETS.SAVED')); this.load(); },
+      error: err => { this.busy.set(false); this.error.set(errorMessage(err, this.translate)); },
+    });
+  }
+
+  private async askRemove(s: QuestionSet): Promise<void> {
+    const t = (k: string) => this.translate.instant(k);
+    const ok = await this.confirm.ask({
+      title: t('INTERNSHIPS.ADMIN.QUESTION_SETS.DELETE'), message: `« ${s.label} » — ${t('INTERNSHIPS.ADMIN.QUESTION_SETS.DELETE_CONFIRM')}`,
+      confirmLabel: t('INTERNSHIPS.COMMON.YES'), cancelLabel: t('INTERNSHIPS.COMMON.NO'), icon: 'delete',
+    });
+    if (ok) this.remove(s);
   }
 
   private en(): boolean { return this.translate.currentLang() === 'en'; }
@@ -331,7 +447,6 @@ export class InternQuestionSetsAdminComponent implements OnInit {
   }
 
   private open(d: Draft): void {
-    this.deletingId.set(null);
     this.tried.set(false);
     this.saveError.set(null);
     this.draft.set(d);
@@ -394,11 +509,10 @@ export class InternQuestionSetsAdminComponent implements OnInit {
     this.svc.deleteQuestionSet(s.id).subscribe({
       next: () => {
         this.busy.set(false);
-        this.deletingId.set(null);
         this.notify.success(this.translate.instant('INTERNSHIPS.ADMIN.QUESTION_SETS.DELETED'));
         this.load();
       },
-      error: err => { this.busy.set(false); this.deletingId.set(null); this.error.set(errorMessage(err, this.translate)); },
+      error: err => { this.busy.set(false); this.error.set(errorMessage(err, this.translate)); },
     });
   }
 }

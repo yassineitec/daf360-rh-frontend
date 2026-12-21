@@ -2,10 +2,11 @@ import { Component, computed, effect, inject, OnInit, signal, untracked, viewChi
 import { Router } from '@angular/router';
 import { catchError, of, Subscription } from 'rxjs';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import type { ActionMenuItem } from '@khalilrebhiitec/daf360';
 import {
-  BadgeCell, ButtonComponent, DafCellDirective, DataTableComponent, EntityCardComponent, EntityCardOptions,
+  ActionMenuComponent, BadgeCell, ButtonComponent, DafCellDirective, DataTableComponent, EntityCardComponent, EntityCardOptions,
   FilterField, FilterResult, MetricCardComponent, PageComponent, PageHeaderComponent, PaginationComponent,
-  SearchToolbarComponent, SearchToolbarFilterConfig, SkeletonComponent, StatusBadgeComponent, TableAction,
+  SearchToolbarComponent, SearchToolbarFilterConfig, SkeletonComponent, StatusBadgeComponent,
   TableColumn, TableConfig, TableRow, ToolbarToggleOption,
 } from '@khalilrebhiitec/daf360';
 
@@ -13,12 +14,15 @@ import { rememberPageState } from '../../../core/page-state';
 import { injectHeaderPays } from '../../../core/header-pays';
 import { UserStore } from '../../../core/user.store';
 import { NotificationService } from '../../../core/notification.service';
+import { ConfirmService } from '../../../core/confirm.service';
 import { ConfigurableListService } from '../../../core/lists/configurable-list.service';
 import { ListValue } from '../../../core/lists/configurable-list.model';
 import { RefDataService } from '../../../core/ref/ref-data.service';
 import { RefDataItem } from '../../../core/ref/ref-data.model';
 import { dateToIso } from '../../../shared/date-picker.utils';
 import { PageGuideComponent } from '../../../shared/guide/page-guide.component';
+import { NoticeComponent } from '../../../shared/notice.component';
+import { EmptyStateComponent } from '../../../shared/empty-state.component';
 import { GuideStep } from '../../../shared/guide/page-guide.types';
 import { InternshipService } from '../internship.service';
 import { InternDossier, InternListRow, InternshipStatus, INTERNSHIP_STATUSES, SupervisorOption } from '../internship.model';
@@ -31,12 +35,12 @@ import { departmentFilterOptions } from '../internship-display';
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50, 100];
 type ViewMode = 'grid' | 'list';
-type RowAction = 'view' | 'edit' | 'archive' | 'unarchive' | 'confirm' | 'cancel-confirm';
+type RowAction = 'view' | 'edit' | 'archive' | 'unarchive';
 
 const GUIDE_STEPS: GuideStep[] = [
   { icon: 'waving_hand', titleKey: 'INTERNSHIPS_GUIDE.LIST.WELCOME.TITLE', textKey: 'INTERNSHIPS_GUIDE.LIST.WELCOME.TEXT' },
   { icon: 'search', titleKey: 'INTERNSHIPS_GUIDE.LIST.TOOLBAR.TITLE', textKey: 'INTERNSHIPS_GUIDE.LIST.TOOLBAR.TEXT', target: 'toolbar' },
-  { icon: 'table_rows', titleKey: 'INTERNSHIPS_GUIDE.LIST.ITEMS.TITLE', textKey: 'INTERNSHIPS_GUIDE.LIST.ITEMS.TEXT', target: 'items' },
+  { icon: 'grid_view', titleKey: 'INTERNSHIPS_GUIDE.LIST.ITEMS.TITLE', textKey: 'INTERNSHIPS_GUIDE.LIST.ITEMS.TEXT', target: 'items' },
   { icon: 'inventory_2', titleKey: 'INTERNSHIPS_GUIDE.LIST.ARCHIVE.TITLE', textKey: 'INTERNSHIPS_GUIDE.LIST.ARCHIVE.TEXT' },
 ];
 
@@ -45,18 +49,19 @@ const GUIDE_STEPS: GuideStep[] = [
  * most recent internship (decision 1); every filter (name, type, department, supervisor,
  * status, period, archived) goes to the server and applies to that internship.
  *
- * Row actions: Consulter (dossier), Modifier (blocks A + B), Archiver / Désarchiver with an
- * inline confirmation (warning when the current internship is still alive) — Modifier and
- * Archiver need RH_MANAGE_INTERNS. Archived dossiers are hidden unless « Afficher les
- * archivés » is ticked.
+ * Opens on the CARD view (the table is one click away; the choice is then kept while the
+ * user stays in the module, like the filters). Row actions: Consulter (dossier), Modifier
+ * (blocks A + B), Archiver / Désarchiver confirmed in the lib modal (ConfirmService), with a
+ * warning when the current internship is still alive — Modifier and Archiver need
+ * RH_MANAGE_INTERNS. Archived dossiers are hidden unless « Afficher les archivés » is ticked.
  */
 @Component({
   selector: 'rh-interns-list',
   standalone: true,
   imports: [
-    ButtonComponent, DafCellDirective, DataTableComponent, EntityCardComponent, MetricCardComponent, PageComponent,
+    ActionMenuComponent, ButtonComponent, DafCellDirective, DataTableComponent, EntityCardComponent, MetricCardComponent, PageComponent,
     PageHeaderComponent, PaginationComponent, SearchToolbarComponent, SkeletonComponent, StatusBadgeComponent,
-    InternEditModalComponent, TranslatePipe, PageGuideComponent,
+    InternEditModalComponent, TranslatePipe, PageGuideComponent, NoticeComponent, EmptyStateComponent,
   ],
   templateUrl: './interns-list.component.html',
 })
@@ -70,6 +75,7 @@ export class InternsListComponent implements OnInit {
   private userStore = inject(UserStore);
   private translate = inject(TranslateService);
   private notify = inject(NotificationService);
+  private confirm = inject(ConfirmService);
   private router = inject(Router);
 
   readonly canManage = computed(() => this.userStore.permissions().includes(INTERN_PERMS.MANAGE));
@@ -88,7 +94,8 @@ export class InternsListComponent implements OnInit {
   readonly error = signal<string | null>(null);
 
   // ── View state ───────────────────────────────────────────────────────────
-  readonly viewMode = signal<ViewMode>('list');
+  /** Cards first: what the page shows on arrival. */
+  readonly viewMode = signal<ViewMode>('grid');
   readonly search = signal('');
   readonly typeFilter = signal('');
   readonly departmentFilter = signal('');
@@ -107,9 +114,9 @@ export class InternsListComponent implements OnInit {
     currentPage: this.currentPage, pageSize: this.pageSize,
   });
 
-  // ── Dialogs / inline confirmation ────────────────────────────────────────
+  // ── Dialogs ──────────────────────────────────────────────────────────────
   readonly editing = signal<InternDossier | null>(null);
-  readonly confirmingId = signal<number | null>(null);
+  /** The dossier being loaded (Modifier) or archived: one action at a time. */
   readonly busyId = signal<number | null>(null);
 
   private shownPays = this.headerPays();
@@ -175,6 +182,9 @@ export class InternsListComponent implements OnInit {
     return this.rows().slice(start, start + this.pageSize());
   });
 
+  readonly skeletonSlots = computed(() =>
+    Array.from({ length: Math.min(Math.max(1, this.pageSize()), 12) }, (_, i) => i));
+
   readonly stats = computed(() => {
     const all = this.rows();
     const n = (...s: InternshipStatus[]) => all.filter(r => r.status && s.includes(r.status)).length;
@@ -201,7 +211,7 @@ export class InternsListComponent implements OnInit {
   }
 
   /** The confirmation text of a row: archive (with the warning) or unarchive. */
-  confirmText(row: InternListRow): string {
+  private confirmText(row: InternListRow): string {
     this.translate.currentLang();
     if (row.archived) return this.translate.instant('INTERNSHIPS.ACTIONS.CONFIRM_UNARCHIVE');
     return archiveNeedsWarning(row.status)
@@ -229,6 +239,7 @@ export class InternsListComponent implements OnInit {
       col('end', 'INTERNSHIPS.LIST.COL_END', { type: 'custom', sortAccessor: row => src(row).endDate ?? '9999-12-31' }),
       col('status', 'INTERNSHIPS.LIST.COL_STATUS', { type: 'custom',
         sortAccessor: row => INTERNSHIP_STATUSES.indexOf(src(row).status ?? 'CANCELLED') }),
+      { key: '_actions', label: '', type: 'custom', align: 'right', width: '56px', sortable: false },
     ];
   });
 
@@ -253,6 +264,7 @@ export class InternsListComponent implements OnInit {
           label: this.translate.instant(statusKey(r.status)),
           options: { variant: statusVariant(r.status), size: 'sm', dot: true },
         } satisfies BadgeCell,
+        _menu: this.menuOf(r),
         _source: r,
       };
     });
@@ -262,21 +274,6 @@ export class InternsListComponent implements OnInit {
     this.translate.currentLang();
     const t = (k: string) => this.translate.instant(k);
     const src = (row: TableRow) => row['_source'] as InternListRow;
-    const manage = this.canManage();
-    const confirming = this.confirmingId();
-    const actions: TableAction[] = [
-      { id: 'edit', icon: 'edit', tooltip: t('INTERNSHIPS.ACTIONS.EDIT_DOSSIER'),
-        hidden: (row) => !manage || src(row).archived || confirming === src(row).internId,
-        onClick: (row) => this.act(src(row), 'edit') },
-      { id: 'archive', icon: 'inventory_2', tooltip: t('INTERNSHIPS.ACTIONS.ARCHIVE'), variant: 'danger',
-        hidden: (row) => !manage || src(row).archived || confirming === src(row).internId,
-        onClick: (row) => this.act(src(row), 'archive') },
-      { id: 'unarchive', icon: 'unarchive', tooltip: t('INTERNSHIPS.ACTIONS.UNARCHIVE'),
-        hidden: (row) => !manage || !src(row).archived || confirming === src(row).internId,
-        onClick: (row) => this.act(src(row), 'unarchive') },
-      { id: 'view', icon: 'visibility', tooltip: t('INTERNSHIPS.ACTIONS.VIEW'),
-        onClick: (row) => this.act(src(row), 'view') },
-    ];
     return {
       showHeader: false,
       hoverable: true,
@@ -288,9 +285,25 @@ export class InternsListComponent implements OnInit {
       columnPicker: true,
       columnPickerLabel: t('REQUESTS.TABLE.COLUMN_PICKER'),
       sortLabel: t('REQUESTS.TABLE.SORT_BY'),
-      actions,
     };
   });
+
+  /** The row's ⋮ menu (lib daf-action-menu): Consulter, then Modifier / Archiver or Désarchiver with RH_MANAGE_INTERNS. */
+  private menuOf(r: InternListRow): ActionMenuItem[] {
+    const t = (k: string) => this.translate.instant(k);
+    const busy = this.busyId() === r.internId;
+    const items: ActionMenuItem[] = [{ id: 'view', icon: 'visibility', label: t('INTERNSHIPS.ACTIONS.VIEW') }];
+    if (!this.canManage()) return items;
+    if (r.archived) {
+      items.push({ id: 'unarchive', icon: 'unarchive', label: t('INTERNSHIPS.ACTIONS.UNARCHIVE'), disabled: busy });
+    } else {
+      items.push(
+        { id: 'edit', icon: 'edit', label: t('INTERNSHIPS.ACTIONS.EDIT_DOSSIER'), disabled: busy },
+        { id: 'archive', icon: 'inventory_2', label: t('INTERNSHIPS.ACTIONS.ARCHIVE'), variant: 'danger', disabled: busy },
+      );
+    }
+    return items;
+  }
 
   // ── Cards ────────────────────────────────────────────────────────────────
   readonly cards = computed<{ row: InternListRow; options: EntityCardOptions }[]>(() => {
@@ -411,8 +424,7 @@ export class InternsListComponent implements OnInit {
   }
 
   setView(mode: string): void {
-    this.viewMode.set(mode as ViewMode);
-    this.confirmingId.set(null);
+    this.viewMode.set(mode === 'list' ? 'list' : 'grid');
   }
 
   onPageChange(page: number): void { this.currentPage.set(page); }
@@ -425,7 +437,6 @@ export class InternsListComponent implements OnInit {
       case 'view': void this.router.navigate(dossierLink(row.internId)); break;
       case 'edit':
         if (this.busyId()) return;
-        this.confirmingId.set(null);
         this.busyId.set(row.internId);
         this.svc.get(row.internId).subscribe({
           next: d => { this.busyId.set(null); this.editing.set(d); },
@@ -433,26 +444,32 @@ export class InternsListComponent implements OnInit {
         });
         break;
       case 'archive':
-      case 'unarchive': this.confirmingId.set(row.internId); break;
-      case 'cancel-confirm': this.confirmingId.set(null); break;
-      case 'confirm': this.toggleArchive(row); break;
+      case 'unarchive': void this.toggleArchive(row); break;
     }
   }
 
-  private toggleArchive(row: InternListRow): void {
+  /** Archive / unarchive after the lib modal’s confirmation. */
+  private async toggleArchive(row: InternListRow): Promise<void> {
     if (this.busyId()) return;
+    const t = (k: string) => this.translate.instant(k);
+    const ok = await this.confirm.ask({
+      title: t(row.archived ? 'INTERNSHIPS.ACTIONS.UNARCHIVE' : 'INTERNSHIPS.ACTIONS.ARCHIVE'),
+      message: `${fullName(row.firstName, row.lastName)} (${row.matricule}) — ${this.confirmText(row)}`,
+      confirmLabel: t('INTERNSHIPS.COMMON.YES'),
+      cancelLabel: t('INTERNSHIPS.COMMON.NO'),
+      icon: row.archived ? 'unarchive' : 'inventory_2',
+    });
+    if (!ok || this.busyId()) return;
     this.busyId.set(row.internId);
     const call = row.archived ? this.svc.unarchive(row.internId) : this.svc.archive(row.internId);
     call.subscribe({
       next: () => {
         this.busyId.set(null);
-        this.confirmingId.set(null);
         this.notify.success(this.translate.instant(row.archived ? 'INTERNSHIPS.TOAST.UNARCHIVED' : 'INTERNSHIPS.TOAST.ARCHIVED'));
         this.load();
       },
       error: err => {
         this.busyId.set(null);
-        this.confirmingId.set(null);
         this.notify.error(errorMessage(err, this.translate));
       },
     });

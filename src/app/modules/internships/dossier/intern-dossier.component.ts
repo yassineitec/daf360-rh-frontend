@@ -1,14 +1,21 @@
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
-import { ActivatedRoute, Router } from '@angular/router';
-import { EMPTY, Observable, Subscription } from 'rxjs';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { catchError, EMPTY, Observable, of, Subscription } from 'rxjs';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
-  ButtonComponent, PageComponent, PageHeaderBadge, PageHeaderComponent,
+  ActionMenuComponent, ButtonComponent, CardComponent, PageComponent, PageHeaderBadge, PageHeaderComponent,
+  DrawerComponent, FormFieldComponent, StatusBadgeComponent, TabsComponent, tabParam,
 } from '@khalilrebhiitec/daf360';
-import type { BadgeVariant, BreadcrumbItem } from '@khalilrebhiitec/daf360';
+import type { ActionMenuItem, BadgeVariant, DrawerConfig, TabItem } from '@khalilrebhiitec/daf360';
 
 import { UserStore } from '../../../core/user.store';
 import { NotificationService } from '../../../core/notification.service';
+import { ConfirmService } from '../../../core/confirm.service';
+import { ConfigurableListService } from '../../../core/lists/configurable-list.service';
+import { ListValue } from '../../../core/lists/configurable-list.model';
+import { NoticeComponent } from '../../../shared/notice.component';
+import { DafModalComponent } from '../../../shared/daf-modal.component';
+import { EmptyStateComponent } from '../../../shared/empty-state.component';
 import { SectionCardComponent } from '../../../shared/detail/section-card.component';
 import { ProfileFieldComponent } from '../../../shared/detail/profile-field.component';
 import { HistoryEntry, HistoryTableComponent } from '../../../shared/history/history-table.component';
@@ -18,29 +25,38 @@ import { InternshipService } from '../internship.service';
 import { InternDocument, InternDossier, Internship } from '../internship.model';
 import { archiveNeedsWarning, INTERN_PERMS, internshipActions, InternshipActions } from '../internship-access';
 import {
-  errorMessage, fullName, localeDate, localeDateTime, localeOf, STAGES_BASE, statusKey, statusVariant,
+  errorMessage, fullName, initialsOf, localeDate, localeDateTime, localeOf, STAGES_BASE, statusKey, statusVariant,
 } from '../internship-display';
 import { InternEditModalComponent } from '../form/intern-edit-modal.component';
 import { InternshipModalComponent } from '../form/internship-modal.component';
 import { InternshipCardAction, InternshipCardComponent } from './internship-card.component';
 import { InternshipActionDialogComponent, InternshipDialogMode } from './internship-action-dialog.component';
-import { InternDocumentsPanelComponent } from './intern-documents-panel.component';
+import { InternDocumentsAccordionComponent } from './intern-documents-accordion.component';
 import { DocumentUploadModalComponent } from '../documents/document-upload-modal.component';
 import { CloseInternshipDialogComponent } from './close-internship-dialog.component';
+import { InternshipMeetingsComponent } from '../meetings/internship-meetings.component';
 
 const GUIDE_STEPS: GuideStep[] = [
   { icon: 'badge', titleKey: 'INTERNSHIPS_GUIDE.DOSSIER.WELCOME.TITLE', textKey: 'INTERNSHIPS_GUIDE.DOSSIER.WELCOME.TEXT' },
-  { icon: 'work', titleKey: 'INTERNSHIPS_GUIDE.DOSSIER.INTERNSHIPS.TITLE', textKey: 'INTERNSHIPS_GUIDE.DOSSIER.INTERNSHIPS.TEXT', target: 'internships' },
-  { icon: 'folder_open', titleKey: 'INTERNSHIPS_GUIDE.DOSSIER.DOCUMENTS.TITLE', textKey: 'INTERNSHIPS_GUIDE.DOSSIER.DOCUMENTS.TEXT', target: 'documents' },
-  { icon: 'history', titleKey: 'INTERNSHIPS_GUIDE.DOSSIER.HISTORY.TITLE', textKey: 'INTERNSHIPS_GUIDE.DOSSIER.HISTORY.TEXT', target: 'history' },
+  { icon: 'id_card', titleKey: 'INTERNSHIPS_GUIDE.DOSSIER.IDENTITY.TITLE', textKey: 'INTERNSHIPS_GUIDE.DOSSIER.IDENTITY.TEXT', target: 'identity' },
+  { icon: 'tab', titleKey: 'INTERNSHIPS_GUIDE.DOSSIER.TABS.TITLE', textKey: 'INTERNSHIPS_GUIDE.DOSSIER.TABS.TEXT', target: 'tabs' },
+  { icon: 'work', titleKey: 'INTERNSHIPS_GUIDE.DOSSIER.INTERNSHIPS.TITLE', textKey: 'INTERNSHIPS_GUIDE.DOSSIER.INTERNSHIPS.TEXT' },
+  { icon: 'folder_open', titleKey: 'INTERNSHIPS_GUIDE.DOSSIER.DOCUMENTS.TITLE', textKey: 'INTERNSHIPS_GUIDE.DOSSIER.DOCUMENTS.TEXT' },
+  { icon: 'history', titleKey: 'INTERNSHIPS_GUIDE.DOSSIER.HISTORY.TITLE', textKey: 'INTERNSHIPS_GUIDE.DOSSIER.HISTORY.TEXT', target: 'activity' },
 ];
+
+type TabId = 'current' | 'meetings' | 'profile' | 'past' | 'documents';
+const TAB_IDS: TabId[] = ['current', 'meetings', 'profile', 'past', 'documents'];
 
 const AREA_BADGE: Record<string, BadgeVariant> = { INTERN: 'primary', INTERNSHIP: 'info' };
 
 /**
- * `/rh/stages/stagiaires/:id` — the intern dossier: personal (A) and academic (B) blocks,
- * every internship (current first, the others folded under « Historique des stages »,
- * RG1/RG5) with their actions, the documents (RG7) and the action history (RG6).
+ * `/rh/stages/stagiaires/:id` — the intern dossier, laid out like the employee record: a sticky
+ * identity card on the left (initials, status, school, supervisor, period, contact, documents
+ * checklist count, « Activité » opening the action history drawer, RG6) and lib tabs on the right
+ * (?tab=): current internship, personal (A) and academic (B) blocks, past internships (RG1/RG5),
+ * documents with the checklist of the expected types (RG7). Header: « Nouveau stage » + ⋮ (Modifier, Archiver).
+ * Archiver / Désarchiver, Reprendre / Rouvrir are confirmed in the lib modal (ConfirmService).
  *
  * Every write answers with the whole dossier, which replaces the shown one. An archived
  * dossier is read-only — only « Désarchiver » remains (design decision 8).
@@ -52,10 +68,11 @@ const AREA_BADGE: Record<string, BadgeVariant> = { INTERN: 'primary', INTERNSHIP
   selector: 'rh-intern-dossier',
   standalone: true,
   imports: [
-    PageComponent, PageHeaderComponent, ButtonComponent, SectionCardComponent, ProfileFieldComponent,
-    HistoryTableComponent, InternshipCardComponent, InternshipActionDialogComponent, InternDocumentsPanelComponent,
+    PageComponent, PageHeaderComponent, ButtonComponent, ActionMenuComponent, CardComponent, DrawerComponent, StatusBadgeComponent, TabsComponent,
+    NoticeComponent, EmptyStateComponent, SectionCardComponent, ProfileFieldComponent,
+    HistoryTableComponent, InternshipCardComponent, InternshipActionDialogComponent, InternDocumentsAccordionComponent,
     InternEditModalComponent, InternshipModalComponent, DocumentUploadModalComponent, CloseInternshipDialogComponent,
-    TranslatePipe, PageGuideComponent,
+    TranslatePipe, PageGuideComponent, InternshipMeetingsComponent, RouterLink, DafModalComponent, FormFieldComponent,
   ],
   templateUrl: './intern-dossier.component.html',
 })
@@ -66,6 +83,8 @@ export class InternDossierComponent implements OnInit {
   private userStore = inject(UserStore);
   private translate = inject(TranslateService);
   private notify = inject(NotificationService);
+  private confirm = inject(ConfirmService);
+  private lists = inject(ConfigurableListService);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
 
@@ -78,6 +97,11 @@ export class InternDossierComponent implements OnInit {
 
   readonly has = (code: string) => this.userStore.hasPermission(code);
   readonly canManage = computed(() => this.userStore.permissions().includes(INTERN_PERMS.MANAGE));
+  /** Supprimer un document : RH_DELETE_INTERN_DOCUMENTS, jamais sur un dossier archivé. */
+  readonly canDeleteDocs = computed(() =>
+    this.userStore.permissions().includes(INTERN_PERMS.DELETE_DOCS) && !!this.dossier() && !this.dossier()!.archived);
+  /** Sections de l'onglet Documents = les pièces attendues (checklist). */
+  readonly docSections = computed(() => this.checklist().items.map(i => ({ typeId: i.typeId, label: i.label })));
   readonly manageable = computed(() => this.canManage() && !!this.dossier() && !this.dossier()!.archived);
 
   // ── Dialogs ──────────────────────────────────────────────────────────────
@@ -85,13 +109,28 @@ export class InternDossierComponent implements OnInit {
   readonly internshipModal = signal<{ mode: 'new' | 'edit'; internship: Internship | null } | null>(null);
   readonly dialog = signal<{ mode: InternshipDialogMode; internship: Internship } | null>(null);
   readonly uploading = signal(false);
-  /** Inline confirmations: on an internship card, or on the archive button. */
-  readonly cardConfirm = signal<{ id: number; kind: 'resume' | 'reopen' } | null>(null);
+  /** Document type chosen from the checklist (« Déposer »), null = free choice. */
+  readonly uploadType = signal<number | null>(null);
   /** « Clôturer »: the closing dialog (HR questionnaire). */
   readonly closing = signal<Internship | null>(null);
-  readonly archiveConfirm = signal(false);
   readonly busy = signal(false);
-  readonly showPast = signal(false);
+  readonly docTypes = signal<ListValue[]>([]);
+
+  /** An old `?tab=activity` link opens the « Activité » drawer (the tab became a drawer). */
+  readonly activityOpen = signal(new URLSearchParams(window.location.search).get('tab') === 'activity');
+  readonly activeTab = tabParam<TabId>(TAB_IDS, 'current');
+
+  readonly activityConfig = computed<DrawerConfig>(() => {
+    this.translate.currentLang();
+    return {
+      title: this.translate.instant('INTERNSHIPS.DOSSIER.ACTIVITY_TITLE'),
+      icon: 'history',
+      side: 'right',
+      width: '760px',
+      closeLabel: this.translate.instant('INTERNSHIPS.COMMON.CLOSE'),
+      showToggle: false,
+    };
+  });
 
   ngOnInit(): void {
     // Shown once: a reload or a back/forward to this entry must not show the banner again.
@@ -99,6 +138,8 @@ export class InternDossierComponent implements OnInit {
       const { uploadFailures: _shown, ...rest } = history.state as Record<string, unknown>;
       history.replaceState(rest, '');
     }
+    this.lists.getListValues('INTERN_DOCUMENT_TYPE').pipe(catchError(() => of([] as ListValue[])))
+      .subscribe(v => this.docTypes.set(v));
     this.route.paramMap.subscribe(p => {
       const id = Number(p.get('id'));
       this.load(id);
@@ -143,14 +184,6 @@ export class InternDossierComponent implements OnInit {
     return d ? this.translate.instant('INTERNSHIPS.DOSSIER.SUBTITLE', { matricule: d.matricule, pays: d.paysName ?? '—' }) : '';
   });
 
-  readonly breadcrumbs = computed<BreadcrumbItem[]>(() => {
-    this.translate.currentLang();
-    return [
-      { label: this.translate.instant('NAV.INTERNSHIPS_LIST'), link: [STAGES_BASE, 'stagiaires'] },
-      { label: this.dossier()?.matricule ?? '…' },
-    ];
-  });
-
   readonly badges = computed<PageHeaderBadge[]>(() => {
     this.translate.currentLang();
     const d = this.dossier();
@@ -161,17 +194,73 @@ export class InternDossierComponent implements OnInit {
     return out;
   });
 
-  readonly archiveWarning = computed(() => archiveNeedsWarning(this.current()?.status));
+  readonly initials = computed(() => initialsOf(this.name()));
+
+  private label(v: { labelFr: string; labelEn: string }): string {
+    return this.translate.currentLang() === 'en' ? (v.labelEn || v.labelFr) : (v.labelFr || v.labelEn);
+  }
+
+  readonly identityPills = computed(() => {
+    this.translate.currentLang();
+    const s = this.current();
+    const out: { label: string; variant: BadgeVariant; dot?: boolean }[] = [];
+    if (s) out.push({ label: this.translate.instant(statusKey(s.status)), variant: statusVariant(s.status), dot: true });
+    if (s?.typeLabel) out.push({ label: s.typeLabel, variant: 'info' });
+    if (this.dossier()?.archived) out.push({ label: this.translate.instant('INTERNSHIPS.COMMON.ARCHIVED_BADGE'), variant: 'neutral' });
+    return out;
+  });
+
+  readonly identityRows = computed(() => {
+    this.translate.currentLang();
+    const d = this.dossier();
+    if (!d) return [];
+    const s = this.current();
+    const t = (k: string) => this.translate.instant(k);
+    return [
+      { label: t('INTERNSHIPS.CARD.SUPERVISOR'), value: s?.supervisorName ?? '—' },
+      { label: t('INTERNSHIPS.CARD.DEPARTMENT'), value: s?.departmentLabel ?? '—' },
+      { label: t('INTERNSHIPS.CARD.PLANNED_PERIOD'), value: s ? `${this.date(s.startDate)} → ${this.date(s.effectiveEndDate || s.endDate)}` : '—' },
+    ];
+  });
+
+  /** Expected pieces = the active INTERN_DOCUMENT_TYPE values; provided = at least one file of that type. */
+  readonly checklist = computed(() => {
+    this.translate.currentLang();
+    const docs = this.dossier()?.documents ?? [];
+    const items = this.docTypes()
+      .filter(v => v.isActive !== false)
+      .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0))
+      .map(v => ({ typeId: v.id, label: this.label(v), count: docs.filter(d => d.typeId === v.id).length }));
+    const done = items.filter(i => i.count > 0).length;
+    return { items, done, total: items.length, missing: items.length - done };
+  });
+
+  readonly tabs = computed<TabItem[]>(() => {
+    this.translate.currentLang();
+    const t = (k: string) => this.translate.instant(k);
+    const d = this.dossier();
+    return [
+      { id: 'current', label: t('INTERNSHIPS.DOSSIER.TAB_CURRENT'), icon: 'work' },
+      { id: 'meetings', label: t('INTERNSHIPS.DOSSIER.TAB_MEETINGS'), icon: 'event_repeat' },
+      { id: 'profile', label: t('INTERNSHIPS.DOSSIER.TAB_PROFILE'), icon: 'person' },
+      { id: 'past', label: t('INTERNSHIPS.DOSSIER.TAB_PAST'), icon: 'history_edu', count: this.past().length || undefined },
+      { id: 'documents', label: t('INTERNSHIPS.DOSSIER.TAB_DOCUMENTS'), icon: 'folder_open', count: d?.documents.length || undefined },
+    ];
+  });
+
+  readonly headerMenu = computed<ActionMenuItem[]>(() => {
+    this.translate.currentLang();
+    const t = (k: string) => this.translate.instant(k);
+    return [
+      { id: 'edit', icon: 'edit', label: t('INTERNSHIPS.ACTIONS.EDIT_DOSSIER') },
+      { id: 'archive', icon: 'inventory_2', label: t('INTERNSHIPS.ACTIONS.ARCHIVE'), variant: 'danger', disabled: this.busy() },
+    ];
+  });
 
   actionsOf(s: Internship): InternshipActions {
     this.userStore.permissions();
     return internshipActions(s, !!this.dossier()?.archived, this.has);
   }
-
-  readonly archivedSet = computed<ReadonlySet<number>>(() => {
-    const d = this.dossier();
-    return d?.archived ? new Set([d.id]) : new Set();
-  });
 
   readonly personalRows = computed(() => {
     this.translate.currentLang();
@@ -179,10 +268,10 @@ export class InternDossierComponent implements OnInit {
     if (!d) return [];
     const t = (k: string) => this.translate.instant(`INTERNSHIPS.FORM.${k}`);
     return [
-      { label: t('LAST_NAME'), value: d.lastName }, { label: t('FIRST_NAME'), value: d.firstName },
-      { label: t('PHONE'), value: d.phone }, { label: t('EMAIL'), value: d.email },
-      { label: t('ID_NUMBER'), value: d.idNumber ?? '—' }, { label: t('BIRTH_DATE'), value: this.date(d.birthDate) },
-      { label: t('ADDRESS'), value: d.address ?? '—' }, { label: t('PAYS'), value: d.paysName ?? '—' },
+      { label: t('PHONE'), value: d.phone, wide: false }, { label: t('ID_NUMBER'), value: d.idNumber ?? '—', wide: false },
+      { label: t('EMAIL'), value: d.email, wide: true },
+      { label: t('BIRTH_DATE'), value: this.date(d.birthDate), wide: false }, { label: t('PAYS'), value: d.paysName ?? '—', wide: false },
+      { label: t('ADDRESS'), value: d.address ?? '—', wide: true },
     ];
   });
 
@@ -220,27 +309,46 @@ export class InternDossierComponent implements OnInit {
 
   onCard(s: Internship, action: InternshipCardAction): void {
     switch (action) {
-      case 'edit': this.cardConfirm.set(null); this.internshipModal.set({ mode: 'edit', internship: s }); break;
+      case 'edit': this.internshipModal.set({ mode: 'edit', internship: s }); break;
       case 'suspend': case 'cancel': case 'endDate': case 'hrAppraisal':
-        this.cardConfirm.set(null); this.dialog.set({ mode: action, internship: s }); break;
-      case 'close': this.cardConfirm.set(null); this.closing.set(s); break;
-      case 'resume': case 'reopen': this.cardConfirm.set({ id: s.id, kind: action }); break;
-      case 'cancel-confirm': this.cardConfirm.set(null); break;
-      case 'confirm': this.runConfirmed(s); break;
+        this.dialog.set({ mode: action, internship: s }); break;
+      case 'close': this.closing.set(s); break;
+      case 'resume': case 'reopen': void this.runConfirmed(s, action); break;
     }
   }
 
-  private runConfirmed(s: Internship): void {
-    const c = this.cardConfirm();
-    if (!c || c.id !== s.id || this.busy()) return;
-    const call = c.kind === 'resume' ? this.svc.resume(s.id) : this.svc.reopen(s.id);
-    const toast = { resume: 'INTERNSHIPS.TOAST.RESUMED', reopen: 'INTERNSHIPS.TOAST.REOPENED' }[c.kind];
+  /** Reprendre / Rouvrir, after the lib modal's confirmation. */
+  private async runConfirmed(s: Internship, kind: 'resume' | 'reopen'): Promise<void> {
+    if (this.busy()) return;
+    const t = (k: string) => this.translate.instant(k);
+    const ok = await this.confirm.ask({
+      title: t(kind === 'resume' ? 'INTERNSHIPS.ACTIONS.RESUME' : 'INTERNSHIPS.ACTIONS.REOPEN'),
+      message: `${s.reference} — ${t(kind === 'resume' ? 'INTERNSHIPS.ACTIONS.CONFIRM_RESUME' : 'INTERNSHIPS.ACTIONS.CONFIRM_REOPEN')}`,
+      confirmLabel: t('INTERNSHIPS.COMMON.YES'),
+      cancelLabel: t('INTERNSHIPS.COMMON.NO'),
+      icon: kind === 'resume' ? 'play_arrow' : 'lock_open',
+    });
+    if (!ok || this.busy()) return;
+    const call = kind === 'resume' ? this.svc.resume(s.id) : this.svc.reopen(s.id);
+    const toast = kind === 'resume' ? 'INTERNSHIPS.TOAST.RESUMED' : 'INTERNSHIPS.TOAST.REOPENED';
     this.busy.set(true);
     call.subscribe({
-      next: d => { this.busy.set(false); this.cardConfirm.set(null); this.apply(d, toast); },
+      next: d => { this.busy.set(false); this.apply(d, toast); },
       // 409 (overlap when reopening / resuming a cancelled one), 422 (transition): server detail.
-      error: err => { this.busy.set(false); this.cardConfirm.set(null); this.notify.error(errorMessage(err, this.translate)); },
+      error: err => { this.busy.set(false); this.notify.error(errorMessage(err, this.translate)); },
     });
+  }
+
+  onHeaderMenu(id: string): void {
+    const d = this.dossier();
+    if (!d) return;
+    if (id === 'edit') this.editingIntern.set(d);
+    else if (id === 'archive') void this.toggleArchive();
+  }
+
+  upload(typeId: number | null): void {
+    this.uploadType.set(typeId);
+    this.uploading.set(true);
   }
 
   /** The closing dialog already toasted. */
@@ -270,17 +378,32 @@ export class InternDossierComponent implements OnInit {
     this.apply(d, 'INTERNSHIPS.TOAST.INTERN_SAVED');
   }
 
-  toggleArchive(): void {
+  /** Archive / unarchive after the lib modal's confirmation (warning when the current internship is alive). */
+  async toggleArchive(): Promise<void> {
     const d = this.dossier();
     if (!d || this.busy()) return;
+    const t = (k: string, p?: object) => this.translate.instant(k, p);
+    const status = this.current()?.status;
+    const message = d.archived
+      ? t('INTERNSHIPS.ACTIONS.CONFIRM_UNARCHIVE')
+      : [t('INTERNSHIPS.ACTIONS.CONFIRM_ARCHIVE'),
+         archiveNeedsWarning(status) ? t('INTERNSHIPS.ACTIONS.ARCHIVE_WARNING', { status: t(statusKey(status)) }) : '',
+         t('INTERNSHIPS.ACTIONS.ARCHIVE_HINT')].filter(Boolean).join(' ');
+    const ok = await this.confirm.ask({
+      title: t(d.archived ? 'INTERNSHIPS.ACTIONS.UNARCHIVE' : 'INTERNSHIPS.ACTIONS.ARCHIVE'),
+      message: `${this.name()} (${d.matricule}) — ${message}`,
+      confirmLabel: t('INTERNSHIPS.COMMON.YES'),
+      cancelLabel: t('INTERNSHIPS.COMMON.NO'),
+      icon: d.archived ? 'unarchive' : 'inventory_2',
+    });
+    if (!ok || this.busy()) return;
     this.busy.set(true);
     (d.archived ? this.svc.unarchive(d.id) : this.svc.archive(d.id)).subscribe({
       next: x => {
         this.busy.set(false);
-        this.archiveConfirm.set(false);
         this.apply(x, d.archived ? 'INTERNSHIPS.TOAST.UNARCHIVED' : 'INTERNSHIPS.TOAST.ARCHIVED');
       },
-      error: err => { this.busy.set(false); this.archiveConfirm.set(false); this.notify.error(errorMessage(err, this.translate)); },
+      error: err => { this.busy.set(false); this.notify.error(errorMessage(err, this.translate)); },
     });
   }
 
@@ -293,4 +416,31 @@ export class InternDossierComponent implements OnInit {
   back(): void {
     void this.router.navigate([STAGES_BASE, 'stagiaires']);
   }
+
+  // ── Profil collaborateur (V161) ───────────────────────────────────────────
+  readonly profileOpen = signal(false);
+  readonly profileEmail = signal('');
+  readonly profileBusy = signal(false);
+  readonly profileError = signal<string | null>(null);
+  /** Same shape as the server's check: one @, a dot in the domain, no space. */
+  readonly profileEmailValid = computed(() => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(this.profileEmail().trim()));
+
+  openProfile(): void {
+    this.profileEmail.set(''); this.profileError.set(null); this.profileOpen.set(true);
+  }
+
+  createProfile(): void {
+    const d = this.dossier();
+    if (!d || this.profileBusy() || !this.profileEmailValid()) return;
+    this.profileBusy.set(true); this.profileError.set(null);
+    this.svc.createProfile(d.id, this.profileEmail().trim()).subscribe({
+      next: x => {
+        this.profileBusy.set(false); this.profileOpen.set(false);
+        this.apply(x, 'INTERNSHIPS.PROFILE.CREATED');
+      },
+      error: err => { this.profileBusy.set(false); this.profileError.set(errorMessage(err, this.translate)); },
+    });
+  }
+
+  asText(v: unknown): string { return typeof v === 'string' ? v : ''; }
 }

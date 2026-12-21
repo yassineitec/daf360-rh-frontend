@@ -6,7 +6,7 @@ import { environment } from '../../../environments/environment';
 import {
   AddMeetingPayload, AnswerPayload, CreateInternPayload, DocumentFilter, InternDocument, InternDossier, InternFilter,
   InternIdentityPayload, InternListRow, InternProfileRow, InternshipDashboard, InternshipMeeting, InternshipPayload,
-  InternshipQuestionnaires, InternshipSettings, PaysOption, PlanMeetingsPayload, PlanningFilter, PlanningItem,
+  InternshipQuestionnaires, InternshipSettings, InternshipSettingsUpdate, TeamsTestResult, PaysOption, PlanMeetingsPayload, PlanningFilter, PlanningItem, PlanningMeeting,
   Questionnaire, QuestionSet, QuestionSetPayload, SupervisorOption,
 } from './internship.model';
 
@@ -44,6 +44,11 @@ export class InternshipService {
 
   archive(id: number): Observable<InternDossier> {
     return this.http.post<InternDossier>(`${this.base}/interns/${id}/archive`, {});
+  }
+
+  /** « Créer son profil » (V161): account + employee record + « Stage conventionné » contract. */
+  createProfile(id: number, email: string): Observable<InternDossier> {
+    return this.http.post<InternDossier>(`${this.base}/interns/${id}/profile`, { email });
   }
 
   unarchive(id: number): Observable<InternDossier> {
@@ -134,6 +139,11 @@ export class InternshipService {
     return this.http.post<InternshipMeeting[]>(`${this.base}/meetings/${meetingId}/cancel`, { reason });
   }
 
+  /** « Compte rendu (PDF) » of a meeting's PV (V160) — same template as a candidate's interview PV. */
+  meetingPvPdf(meetingId: number): Observable<Blob> {
+    return this.http.get(`${this.base}/meetings/${meetingId}/pv/pdf`, { responseType: 'blob' });
+  }
+
   resyncMeeting(meetingId: number): Observable<InternshipMeeting[]> {
     return this.http.post<InternshipMeeting[]>(`${this.base}/meetings/${meetingId}/resync`, {});
   }
@@ -182,6 +192,11 @@ export class InternshipService {
     return this.http.get<PlanningItem[]>(`${this.base}/planning`, { params: toParams(f) });
   }
 
+  /** Calendar of the planning: follow-up meetings of the filtered internships on [from, to] (62 days at most). */
+  planningMeetings(f: PlanningFilter): Observable<PlanningMeeting[]> {
+    return this.http.get<PlanningMeeting[]>(`${this.base}/planning/meetings`, { params: toParams(f) });
+  }
+
   dashboard(pays?: string): Observable<InternshipDashboard> {
     return this.http.get<InternshipDashboard>(`${this.base}/dashboard`, { params: paysParams(pays) });
   }
@@ -217,8 +232,18 @@ export class InternshipService {
     return this.http.get<InternshipSettings>(`${this.base}/settings`);
   }
 
-  saveSettings(s: InternshipSettings): Observable<InternshipSettings> {
+  saveSettings(s: InternshipSettingsUpdate): Observable<InternshipSettings> {
     return this.http.put<InternshipSettings>(`${this.base}/settings`, s);
+  }
+
+  /** Teste Microsoft Graph avec la boîte de l'utilisateur connecté (rien n'est créé). */
+  testTeams(): Observable<TeamsTestResult> {
+    return this.http.post<TeamsTestResult>(`${this.base}/settings/teams/test`, {});
+  }
+
+  /** Repousse vers Outlook / Teams les réunions à venir sans événement ; renvoie leur nombre. */
+  resyncTeams(): Observable<{ count: number }> {
+    return this.http.post<{ count: number }>(`${this.base}/settings/teams/resync`, {});
   }
 }
 

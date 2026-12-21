@@ -178,6 +178,7 @@ export const APP_NAV_DEFS: AppNavDef[] = [
     permissions: [...INTERNS_PAGE],
     children: [
       { id: 'internships-list', labelKey: 'NAV.INTERNSHIPS_LIST', icon: 'groups', route: 'stages/stagiaires', permissions: [...INTERNS_PAGE] },
+      { id: 'internships-planning', labelKey: 'NAV.INTERNSHIPS_PLANNING', icon: 'calendar_month', route: 'stages/planning', permissions: [...INTERNS_PAGE] },
       { id: 'internships-documents', labelKey: 'NAV.INTERNSHIPS_DOCUMENTS', icon: 'folder_open', route: 'stages/documents', permissions: [...INTERNS_PAGE] },
     ],
   },

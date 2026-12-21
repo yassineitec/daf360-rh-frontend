@@ -69,6 +69,7 @@ import { LifecycleCard } from '../lifecycle-board.model';
       }
 
       <!-- Footer: the steps already validated. -->
+      @if (!card().noFooter) {
       <div class="pt-3 mt-3 border-t border-outline-variant">
         @if (card().doneSteps.length) {
           <div class="flex flex-wrap gap-1.5">
@@ -83,6 +84,7 @@ import { LifecycleCard } from '../lifecycle-board.model';
           <span class="text-[11px] italic text-outline opacity-70">{{ 'CANDIDATES.LIFECYCLE.NO_STEP_DONE' | translate }}</span>
         }
       </div>
+      }
     </rh-kanban-card-shell>
   `,
 })

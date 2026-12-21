@@ -49,7 +49,7 @@ export interface LifecycleColumnDef {
  * would not (a class assembled at runtime is never generated) — and a rebrand of the lib
  * recolours the board with the rest of the app.
  */
-function tone(token: string): { accent: string; badgeBg: string } {
+export function tone(token: string): { accent: string; badgeBg: string } {
   return {
     accent: `var(--color-${token})`,
     badgeBg: `color-mix(in srgb, var(--color-${token}) 12%, transparent)`,
@@ -114,9 +114,13 @@ export interface LifecycleCard {
   /** Where a click goes. */
   commands: (string | number)[];
   queryParams?: Record<string, string>;
+  /** No « steps validated » footer (boards that have no steps, e.g. the internships planning). */
+  noFooter?: boolean;
 }
 
-export interface LifecycleColumn extends Omit<LifecycleColumnDef, 'labelKey' | 'permissions'> {
+export interface LifecycleColumn extends Omit<LifecycleColumnDef, 'labelKey' | 'permissions' | 'key'> {
+  /** A LifecycleColumnKey on « Pipeline RH »; any unique key on the boards that reuse the section. */
+  key: string;
   label: string;
   cards: LifecycleCard[];
 }

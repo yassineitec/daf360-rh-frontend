@@ -1,9 +1,9 @@
 import { Component, computed, effect, inject, OnInit, signal, untracked } from '@angular/core';
-import { Router } from '@angular/router';
-import { catchError, of, Subscription } from 'rxjs';
+import { ActivatedRoute, Router } from '@angular/router';
+import { catchError, forkJoin, of, Subscription } from 'rxjs';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
-  FilterField, FilterResult, PageComponent, PageHeaderComponent, SearchToolbarComponent, SearchToolbarFilterConfig,
+  FilterField, FilterResult, MetricCardComponent, PageComponent, PageHeaderComponent, SearchToolbarComponent, SearchToolbarFilterConfig,
   ToolbarToggleOption,
 } from '@khalilrebhiitec/daf360';
 
@@ -17,17 +17,20 @@ import { dateToIso } from '../../../shared/date-picker.utils';
 import { PageGuideComponent } from '../../../shared/guide/page-guide.component';
 import { GuideStep } from '../../../shared/guide/page-guide.types';
 import { InternshipService } from '../internship.service';
-import { InternshipStatus, INTERNSHIP_STATUSES, PlanningItem, SupervisorOption } from '../internship.model';
-import { departmentFilterOptions, dossierLink, errorMessage, statusKey } from '../internship-display';
+import { InternshipStatus, INTERNSHIP_STATUSES, PlanningItem, PlanningMeeting, SupervisorOption } from '../internship.model';
+import { NoticeComponent } from '../../../shared/notice.component';
+import { CalendarOpen, PlanningCalendarComponent } from './planning-calendar.component';
+import { departmentFilterOptions, dossierLink, errorMessage, localeOf, statusKey } from '../internship-display';
 import { PlanningColumnsComponent } from './planning-columns.component';
-import { PlanningTimelineComponent } from './planning-timeline.component';
 import { monthBounds } from './planning-timeline';
 
-type PlanningView = 'columns' | 'timeline';
+type PlanningView = 'calendar' | 'columns';
+const VIEWS: PlanningView[] = ['calendar', 'columns'];
 
 const GUIDE_STEPS: GuideStep[] = [
   { icon: 'view_timeline', titleKey: 'INTERNSHIPS_GUIDE.PLANNING.WELCOME.TITLE', textKey: 'INTERNSHIPS_GUIDE.PLANNING.WELCOME.TEXT' },
-  { icon: 'view_kanban', titleKey: 'INTERNSHIPS_GUIDE.PLANNING.VIEWS.TITLE', textKey: 'INTERNSHIPS_GUIDE.PLANNING.VIEWS.TEXT', target: 'toolbar' },
+  { icon: 'monitoring', titleKey: 'INTERNSHIPS_GUIDE.PLANNING.KPIS.TITLE', textKey: 'INTERNSHIPS_GUIDE.PLANNING.KPIS.TEXT', target: 'kpis' },
+  { icon: 'calendar_month', titleKey: 'INTERNSHIPS_GUIDE.PLANNING.VIEWS.TITLE', textKey: 'INTERNSHIPS_GUIDE.PLANNING.VIEWS.TEXT', target: 'toolbar' },
 ];
 
 /**
@@ -40,14 +43,26 @@ const GUIDE_STEPS: GuideStep[] = [
   selector: 'rh-internships-planning',
   standalone: true,
   imports: [
-    PageComponent, PageHeaderComponent, SearchToolbarComponent, PlanningColumnsComponent, PlanningTimelineComponent,
-    TranslatePipe, PageGuideComponent,
+    PageComponent, PageHeaderComponent, MetricCardComponent, SearchToolbarComponent, PlanningColumnsComponent,
+    PlanningCalendarComponent, NoticeComponent, TranslatePipe, PageGuideComponent,
   ],
   template: `
-    <daf-page [loading]="firstLoad()" [kpis]="0">
+    <daf-page [loading]="firstLoad()" [kpis]="4">
       <daf-page-header data-guide="header"
         [title]="'INTERNSHIPS.PLANNING.TITLE' | translate"
         [subtitle]="'INTERNSHIPS.PLANNING.SUBTITLE' | translate" />
+
+      <!-- KPIs of the month shown (calendar month; the « Par statut » view keeps the same month). -->
+      <section data-guide="kpis" class="grid grid-cols-2 gap-2 sm:gap-6 lg:grid-cols-4">
+        <daf-metric-card [label]="'INTERNSHIPS.PLANNING.KPI.IN_PROGRESS' | translate" [value]="stats().inProgress"
+          [options]="{ icon: 'play_circle', iconColor: 'text-teal', iconBg: 'bg-teal/10' }" />
+        <daf-metric-card [label]="'INTERNSHIPS.PLANNING.KPI.ARRIVALS' | translate:{ month: kpiMonth() }" [value]="stats().arrivals"
+          [options]="{ icon: 'login', iconColor: 'text-secondary', iconBg: 'bg-secondary/10' }" />
+        <daf-metric-card [label]="'INTERNSHIPS.PLANNING.KPI.ENDS' | translate:{ month: kpiMonth() }" [value]="stats().ends"
+          [options]="{ icon: 'logout', iconColor: 'text-warning', iconBg: 'bg-warning/10' }" />
+        <daf-metric-card [label]="'INTERNSHIPS.PLANNING.KPI.MEETINGS' | translate:{ month: kpiMonth() }" [value]="stats().meetings"
+          [options]="{ icon: 'videocam', iconColor: 'text-primary', iconBg: 'bg-primary/10' }" />
+      </section>
 
       <div data-guide="toolbar">
         <daf-search-toolbar
@@ -64,16 +79,14 @@ const GUIDE_STEPS: GuideStep[] = [
       </div>
 
       @if (error()) {
-        <div class="flex items-center gap-2 rounded-xl bg-danger/10 px-4 py-3 text-sm text-danger">
-          <span class="material-symbols-outlined text-[18px]">error</span>{{ error() }}
-        </div>
+        <rh-notice tone="danger">{{ error() }}</rh-notice>
       }
 
-      @if (view() === 'columns') {
-        <rh-planning-columns [items]="shown()" [loading]="loading()" (openIntern)="open($event)" />
+      @if (view() === 'calendar') {
+        <rh-planning-calendar [month]="monthDate()" [items]="shown()" [meetings]="shownMeetings()" [loading]="loading()"
+          (monthChange)="onMonth($event)" (openIntern)="openFromCalendar($event)" />
       } @else {
-        <rh-planning-timeline [month]="monthDate()" [items]="shown()" [loading]="loading()"
-          (monthChange)="onMonth($event)" (openIntern)="open($event)" />
+        <rh-planning-columns [items]="shown()" [loading]="loading()" (openIntern)="open($event)" />
       }
     </daf-page>
     <rh-page-guide storageKey="internships-planning" [steps]="guideSteps" />
@@ -87,9 +100,11 @@ export class InternshipsPlanningComponent implements OnInit {
   private ref = inject(RefDataService);
   private translate = inject(TranslateService);
   private router = inject(Router);
+  private route = inject(ActivatedRoute);
 
   readonly headerPays = injectHeaderPays();
   readonly items = signal<PlanningItem[]>([]);
+  readonly meetings = signal<PlanningMeeting[]>([]);
   readonly types = signal<ListValue[]>([]);
   readonly departments = signal<RefDataItem[]>([]);
   /** Country names (`/api/hr/ref/pays`) for the department filter labels. */
@@ -99,7 +114,7 @@ export class InternshipsPlanningComponent implements OnInit {
   readonly loading = signal(false);
   readonly error = signal<string | null>(null);
 
-  readonly view = signal<PlanningView>('columns');
+  readonly view = signal<PlanningView>('calendar');
   readonly search = signal('');
   readonly typeFilter = signal('');
   readonly departmentFilter = signal('');
@@ -131,6 +146,10 @@ export class InternshipsPlanningComponent implements OnInit {
 
   ngOnInit(): void {
     if (!Array.isArray(this.statusFilter())) this.statusFilter.set([]);
+    if (!VIEWS.includes(this.view())) this.view.set('calendar');
+    // « Voir dans le calendrier » (dossier, meetings tab): ?month=YYYY-MM opens the calendar on that month.
+    const month = this.route.snapshot.queryParamMap.get('month');
+    if (month && /^\d{4}-\d{2}$/.test(month)) { this.month.set(`${month}-01`); this.view.set('calendar'); }
     this.load();
     this.lists.getListValues('INTERNSHIP_TYPE').pipe(catchError(() => of([] as ListValue[]))).subscribe(v => this.types.set(v));
     this.ref.getDepartments().subscribe(v => this.departments.set(v));
@@ -144,13 +163,20 @@ export class InternshipsPlanningComponent implements OnInit {
     this.error.set(null);
     this.sub?.unsubscribe();
     const num = (s: string) => (s ? Number(s) : null);
-    const window = this.view() === 'timeline' ? monthBounds(this.monthDate()) : null;
-    this.sub = this.svc.planning({
+    const window = this.view() !== 'columns' ? monthBounds(this.monthDate()) : null;
+    const filter = {
       typeId: num(this.typeFilter()), departmentId: num(this.departmentFilter()), supervisorId: num(this.supervisorFilter()),
       status: this.statusFilter(), archived: this.showArchived(), paysId: this.headerPays(),
       from: window ? dateToIso(window.from) : null, to: window ? dateToIso(window.to) : null,
-    }).subscribe({
-      next: list => { this.items.set(list); this.loading.set(false); this.firstLoad.set(false); },
+    };
+    // The meetings of the month (same filters, same scope): the calendar and the KPIs.
+    const month = monthBounds(this.monthDate());
+    const meetings$ = this.svc.planningMeetings({ ...filter, from: dateToIso(month.from), to: dateToIso(month.to) })
+      .pipe(catchError(() => of([] as PlanningMeeting[])));
+    this.sub = forkJoin([this.svc.planning(filter), meetings$]).subscribe({
+      next: ([list, meetings]) => {
+        this.items.set(list); this.meetings.set(meetings); this.loading.set(false); this.firstLoad.set(false);
+      },
       error: err => { this.error.set(errorMessage(err, this.translate)); this.loading.set(false); this.firstLoad.set(false); },
     });
   }
@@ -161,6 +187,33 @@ export class InternshipsPlanningComponent implements OnInit {
     if (!term) return this.items();
     return this.items().filter(i => i.internName.toLowerCase().includes(term) || i.matricule.toLowerCase().includes(term)
       || i.reference.toLowerCase().includes(term));
+  });
+
+  /** « décembre 2026 » — the month the KPIs count. */
+  readonly kpiMonth = computed(() => {
+    this.translate.currentLang();
+    return this.monthDate().toLocaleDateString(localeOf(this.translate.currentLang()), { month: 'long', year: 'numeric' });
+  });
+
+  /** KPIs of the month shown, on what the filters and the search keep. */
+  readonly stats = computed(() => {
+    const { from, to } = monthBounds(this.monthDate());
+    const first = dateToIso(from), last = dateToIso(to);
+    const items = this.shown();
+    const inMonth = (iso: string | null) => !!iso && iso.slice(0, 10) >= first && iso.slice(0, 10) <= last;
+    return {
+      inProgress: items.filter(i => i.status === 'IN_PROGRESS').length,
+      arrivals: items.filter(i => inMonth(i.startDate)).length,
+      ends: items.filter(i => inMonth(i.effectiveEndDate || i.endDate)).length,
+      meetings: this.shownMeetings().filter(m => m.status === 'PLANNED' || m.status === 'POSTPONED').length,
+    };
+  });
+
+  /** Meetings of the internships the search keeps. */
+  readonly shownMeetings = computed(() => {
+    if (!this.search().trim()) return this.meetings();
+    const ids = new Set(this.shown().map(i => i.internshipId));
+    return this.meetings().filter(m => ids.has(m.internshipId));
   });
 
   private label(v: { labelFr: string; labelEn: string }): string {
@@ -206,8 +259,8 @@ export class InternshipsPlanningComponent implements OnInit {
   readonly viewOptions = computed<ToolbarToggleOption[]>(() => {
     this.translate.currentLang();
     return [
+      { id: 'calendar', icon: 'calendar_month', tooltip: this.translate.instant('INTERNSHIPS.PLANNING.VIEW_CALENDAR') },
       { id: 'columns', icon: 'view_kanban', tooltip: this.translate.instant('INTERNSHIPS.PLANNING.VIEW_COLUMNS') },
-      { id: 'timeline', icon: 'view_timeline', tooltip: this.translate.instant('INTERNSHIPS.PLANNING.VIEW_TIMELINE') },
     ];
   });
 
@@ -238,5 +291,9 @@ export class InternshipsPlanningComponent implements OnInit {
 
   open(internId: number): void {
     void this.router.navigate(dossierLink(internId));
+  }
+
+  openFromCalendar(e: CalendarOpen): void {
+    void this.router.navigate(dossierLink(e.internId), { queryParams: { tab: e.tab } });
   }
 }

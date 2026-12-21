@@ -1,0 +1,132 @@
+<!-- /rh/stages/stagiaires/nouveau — assistant « Nouveau dossier stagiaire », sur le modèle de
+     /finance/affaires/new : daf-page + daf-page-header (fil d'Ariane, résumé en pastilles),
+     une colonne, une carte par étape, barre d'actions collée en bas avec le rail daf-stepper.
+     La barre est `sticky` À L'INTÉRIEUR de daf-page (elle suit la colonne de contenu et le
+     repli de la barre latérale, sans media query). -->
+<daf-page [loading]="loading()" [kpis]="0" [breadcrumbs]="true">
+  <daf-page-header data-guide="header"
+    [title]="'INTERNSHIPS.NEW.TITLE' | translate"
+    [subtitle]="'INTERNSHIPS.NEW.SUBTITLE' | translate"
+    [badges]="headerBadges()"
+    [breadcrumbs]="breadcrumbs()"
+    [breadcrumbLabel]="'INTERNSHIPS.NEW.WIZARD.BREADCRUMB_ARIA' | translate" />
+
+  @if (noPays()) {
+    <div class="flex items-center gap-2 rounded-xl bg-warning/10 px-4 py-3 text-sm text-on-surface">
+      <span class="material-symbols-outlined text-[18px] text-warning">info</span>
+      {{ 'INTERNSHIPS.NEW.NO_PAYS' | translate }}
+    </div>
+  }
+
+  <rh-wizard-step-card data-guide="wizard-card"
+    variant="outlined" accent="tertiary"
+    [icon]="stepMeta().icon"
+    [title]="stepMeta().title | translate"
+    [subtitle]="stepMeta().subtitle | translate">
+
+    @switch (step()) {
+      @case (1) {
+        <rh-intern-identity-fields block="A"
+          [value]="identity()" [paysOptions]="paysOptions()"
+          (valueChange)="onIdentity($event)" />
+      }
+      @case (2) {
+        <rh-intern-identity-fields block="B"
+          [value]="identity()" (valueChange)="onIdentity($event)" />
+      }
+      @case (3) {
+        <rh-internship-fields
+          [value]="internship()" [paysId]="identity().paysId" [currency]="currency()"
+          (valueChange)="internship.set($event)" />
+      }
+      @case (4) {
+        <rh-pending-documents-block [value]="documents()" (valueChange)="documents.set($event)" />
+      }
+      @case (5) {
+        <div class="flex flex-col gap-6">
+          @for (section of recap(); track section.step) {
+            <section class="rounded-xl border border-outline-variant/40">
+              <header class="flex items-center justify-between gap-3 border-b border-outline-variant/30 px-4 py-2.5">
+                <h3 class="flex items-center gap-2 text-label-caps text-outline">
+                  <span class="material-symbols-outlined text-[18px]">{{ section.icon }}</span>
+                  {{ section.title | translate }}
+                </h3>
+                <daf-button
+                  [options]="{ variant: 'ghost', size: 'xs', iconStart: 'edit', label: ('INTERNSHIPS.NEW.WIZARD.EDIT' | translate),
+                               disabled: submitting() }"
+                  (onClick)="goTo(section.step)" />
+              </header>
+              @if (section.rows.length) {
+                <dl class="grid grid-cols-1 gap-x-6 gap-y-3 px-4 py-3 sm:grid-cols-2">
+                  @for (row of section.rows; track $index) {
+                    <div [class]="row.wide ? 'min-w-0 sm:col-span-2' : 'min-w-0'">
+                      <dt class="text-body-sm text-on-surface-variant">{{ row.label | translate }}</dt>
+                      <dd class="break-words text-body-md text-on-surface">{{ row.value || ('INTERNSHIPS.NEW.WIZARD.NOT_SET' | translate) }}</dd>
+                    </div>
+                  }
+                </dl>
+              } @else {
+                <p class="px-4 py-3 text-body-md text-on-surface-variant">{{ 'INTERNSHIPS.NEW.WIZARD.NO_DOCS' | translate }}</p>
+              }
+            </section>
+          }
+        </div>
+      }
+    }
+
+    <!-- Pied de carte : ce qui manque pour continuer, erreur serveur, envoi en cours -->
+    <div stepFooter>
+    @if (stepHint() || error()) {
+    <div class="flex flex-col gap-2 px-5 pb-5 sm:px-8">
+      @if (stepHint(); as hint) {
+        <div class="flex items-center gap-2 rounded-xl bg-surface-container-low px-4 py-2.5 text-body-sm text-on-surface-variant">
+          <span class="material-symbols-outlined text-[18px] text-outline">info</span>{{ hint }}
+        </div>
+      }
+      @if (error()) {
+        <div class="flex items-center gap-2 rounded-xl bg-danger/10 px-4 py-3 text-sm text-danger">
+          <span class="material-symbols-outlined text-[18px]">error</span>{{ error() }}
+        </div>
+      }
+    </div>
+    }
+    </div>
+  </rh-wizard-step-card>
+
+  <!-- Barre d'actions : Annuler/Précédent — rail — Suivant/Créer -->
+  <daf-card class="sticky bottom-4 z-40 mx-auto block w-full max-w-[820px]"
+    [options]="{ variant: 'floating', radius: 'lg', padding: 'sm' }">
+    <div class="flex flex-wrap items-center gap-3">
+      <div class="flex flex-1 items-center sm:flex-none" data-guide="wizard-back">
+        @if (step() > 1) {
+          <daf-button
+            [options]="{ variant: 'ghost', pill: true, iconStart: 'arrow_back', label: ('INTERNSHIPS.NEW.WIZARD.PREV' | translate),
+                         disabled: submitting() }"
+            (onClick)="goPrev()" />
+        } @else {
+          <daf-button
+            [options]="{ variant: 'ghost', pill: true, iconStart: 'close', label: ('INTERNSHIPS.COMMON.CANCEL' | translate),
+                         disabled: submitting() }"
+            (onClick)="back()" />
+        }
+      </div>
+
+      <div data-guide="wizard-rail"
+        class="order-1 min-w-0 basis-full border-t border-outline-variant pt-3
+               sm:order-none sm:flex-1 sm:basis-auto sm:border-t-0 sm:border-x sm:px-3.5 sm:pt-0">
+        <daf-stepper
+          orientation="horizontal"
+          [steps]="stepperSteps()"
+          [currentStep]="step() - 1"
+          [config]="stepperConfig()"
+          (stepClick)="goTo($event + 1)" />
+      </div>
+
+      <div class="flex flex-1 items-center justify-end sm:flex-none" data-guide="wizard-next">
+        <daf-button [options]="nextButton()" (onClick)="goNext()" />
+      </div>
+    </div>
+  </daf-card>
+</daf-page>
+
+<rh-page-guide storageKey="internships-new" [steps]="guideSteps" />

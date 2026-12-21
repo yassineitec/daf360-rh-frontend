@@ -497,7 +497,7 @@
           },
           "EMAIL": {
             "Q": "Comment créer le compte Microsoft 365 ?",
-            "A": "Étape 2 : saisissez l'adresse (prenom.nom@itecgroupe.com), cliquez sur « Soumettre l'email » puis « Confirmer la création ». Le compte du collaborateur est créé dans DAF360. L'action est irréversible : vérifiez l'adresse avant de confirmer."
+            "A": "Étape 2 : saisissez l'adresse (prenom.nom@arx.ing), cliquez sur « Soumettre l'email » puis « Confirmer la création ». Le compte du collaborateur est créé dans DAF360. L'action est irréversible : vérifiez l'adresse avant de confirmer."
           },
           "EMAIL_WRONG": {
             "Q": "J'ai soumis une mauvaise adresse e-mail MS365. Que faire ?",
@@ -3679,7 +3679,7 @@
       },
       "MS365": {
         "TITLE": "2. Microsoft 365",
-        "TEXT": "Saisissez l'adresse professionnelle (prenom.nom@itecgroupe.com), puis « Soumettre l'email » et « Confirmer la création ». Cela crée le compte du collaborateur dans DAF360 : c'est irréversible, vérifiez l'adresse avant."
+        "TEXT": "Saisissez l'adresse professionnelle (prenom.nom@arx.ing), puis « Soumettre l'email » et « Confirmer la création ». Cela crée le compte du collaborateur dans DAF360 : c'est irréversible, vérifiez l'adresse avant."
       },
       "HARDWARE": {
         "TITLE": "3. Matériel",
@@ -9110,7 +9110,7 @@
       "status": "Statut",
       "submittedOn": "Soumis le",
       "emailFieldLabel": "Adresse email MS365",
-      "emailPlaceholder": "prenom.nom@itecgroupe.com",
+      "emailPlaceholder": "prenom.nom@arx.ing",
       "submitting": "En cours…",
       "submitEmail": "Soumettre l'email",
       "emailInvalid": "Adresse email invalide.",
@@ -10490,6 +10490,17 @@
     }
   },
   "INTERNSHIPS": {
+    "PROFILE": {
+      "CREATE": "Créer son profil",
+      "SUBMIT": "Créer le profil",
+      "NONE": "Pas encore de profil collaborateur (annuaire, congés, Self-service).",
+      "INTRO": "Crée un compte et une fiche collaborateur avec un contrat « Stage conventionné » aux dates du stage. Le stagiaire apparaîtra dans l'annuaire Profils comme les autres collaborateurs. Hors paie.",
+      "EMAIL": "E-mail professionnel (identifiant)",
+      "EMAIL_HINT": "Il sert d'identifiant de connexion : il doit être unique.",
+      "CREATED": "Profil collaborateur créé",
+      "SEE": "Fiche collaborateur",
+      "SEE_HINT": "Contrat Stage conventionné — annuaire Profils"
+    },
     "STATUS": {
       "PREPARATION": "En préparation",
       "IN_PROGRESS": "En cours",
@@ -10588,7 +10599,7 @@
     },
     "NEW": {
       "TITLE": "Nouveau dossier stagiaire",
-      "SUBTITLE": "Quatre blocs : informations personnelles, académiques, du stage et documents. Le matricule et l'identifiant du stage sont générés automatiquement.",
+      "SUBTITLE": "Cinq étapes : stagiaire, parcours, stage, documents et récapitulatif. Le matricule et l'identifiant du stage sont générés automatiquement.",
       "SUBMIT": "Créer le dossier",
       "NO_PAYS": "Aucun pays de votre périmètre n'a de département actif : la création est impossible.",
       "DOCS_ADD": "Ajouter des fichiers",
@@ -10597,7 +10608,27 @@
       "DOCS_REMOVE": "Retirer le fichier",
       "DOC_TYPE_REQUIRED": "{{file}} : type de document obligatoire",
       "DOC_FORMAT": "{{file}} : format non accepté (PDF, JPG, PNG, DOC, DOCX)",
-      "DOC_TOO_BIG": "{{file}} : 10 Mo au plus"
+      "DOC_TOO_BIG": "{{file}} : 10 Mo au plus",
+      "WIZARD": {
+        "STEP_INTERN": "Stagiaire",
+        "STEP_ACADEMIC": "Parcours",
+        "STEP_INTERNSHIP": "Stage",
+        "STEP_DOCUMENTS": "Documents",
+        "STEP_RECAP": "Récapitulatif",
+        "SUB_INTERN": "Pays de rattachement, identité et coordonnées",
+        "SUB_ACADEMIC": "Établissement, spécialité, niveau et année universitaire",
+        "SUB_INTERNSHIP": "Type, sujet, département, encadrant, période et gratification",
+        "SUB_DOCUMENTS": "Facultatif : les fichiers sont envoyés juste après la création du dossier",
+        "SUB_RECAP": "Vérifiez avant de créer : le pays de rattachement ne pourra plus être modifié",
+        "NEXT": "Suivant",
+        "PREV": "Précédent",
+        "PROGRESS": "Progression",
+        "EDIT": "Modifier",
+        "PERIOD": "Période",
+        "NOT_SET": "—",
+        "NO_DOCS": "Aucun document — vous pourrez en ajouter depuis le dossier.",
+        "BREADCRUMB_ARIA": "Fil d'Ariane"
+      }
     },
     "EDIT": {
       "TITLE": "Modifier le dossier"
@@ -10697,7 +10728,24 @@
       "NO_INTERNSHIP": "Aucun stage.",
       "CREATED": "Créé par {{by}} le {{date}}",
       "UPDATED": "modifié par {{by}} le {{date}}",
-      "UPLOAD_FAILED": "Dossier créé, mais ces fichiers n'ont pas été envoyés : {{files}}. Ajoutez-les depuis le bloc Documents."
+      "CREATED_LABEL": "Créé le",
+      "UPDATED_LABEL": "Modifié le",
+      "UPLOAD_FAILED": "Dossier créé, mais ces fichiers n'ont pas été envoyés : {{files}}. Ajoutez-les depuis l'onglet Documents.",
+      "TABS_ARIA": "Sections du dossier stagiaire",
+      "TAB_CURRENT": "Stage en cours",
+      "TAB_PROFILE": "Parcours et identité",
+      "TAB_PAST": "Historique des stages",
+      "TAB_DOCUMENTS": "Documents",
+      "TAB_MEETINGS": "Réunions de suivi",
+      "TAB_ACTIVITY": "Activité",
+      "CONTACT": "Contact",
+      "CHECKLIST": "Pièces du dossier",
+      "CHECKLIST_COUNT": "{{done}} sur {{total}} fournies",
+      "PIECE_PROVIDED": "Fournie ({{count}})",
+      "PIECE_MISSING": "Manquante",
+      "PIECE_UPLOAD": "Déposer",
+      "NO_PAST": "Aucun stage précédent.",
+      "ACTIVITY_TITLE": "Activité du dossier stagiaire"
     },
     "CARD": {
       "DEPARTMENT": "Département",
@@ -10716,7 +10764,17 @@
       "SUPERVISOR_APPRAISAL": "Appréciation encadrant",
       "SUPERVISOR_APPRAISAL_HINT": "Saisie par l'encadrant dans son Self-Service › Mes stagiaires.",
       "NONE": "Non saisie",
-      "BY_ON": "{{by}}, le {{date}}"
+      "BY_ON": "{{by}}, le {{date}}",
+      "MORE_ACTIONS": "Plus d'actions",
+      "APPRAISALS": "Appréciations",
+      "APPRAISAL_ENTER": "Saisir",
+      "APPRAISAL_EDIT": "Modifier",
+      "PROGRESS_STARTS": "Commence dans {{days}} jour(s)",
+      "PROGRESS_TOTAL": "{{total}} jours au total",
+      "PROGRESS_DONE": "Période terminée · {{total}} jours",
+      "PROGRESS_DAY": "Jour {{day}} sur {{total}} · {{pct}} %",
+      "PROGRESS_LEFT": "{{days}} jour(s) restant(s)",
+      "PROGRESS_LAST_DAY": "Dernier jour"
     },
     "DIALOG": {
       "SUSPEND_TITLE": "Suspendre le stage",
@@ -10769,12 +10827,37 @@
       "CHOOSE_FILE": "Choisir un fichier",
       "UPLOAD": "Ajouter",
       "TOO_BIG": "Document : 10 Mo maximum",
-      "BAD_TYPE": "Formats acceptés : PDF, JPG, PNG, DOC, DOCX"
+      "BAD_TYPE": "Formats acceptés : PDF, JPG, PNG, DOC, DOCX",
+      "FILTER_INTERNSHIP_HINT": "Choisissez d'abord un stagiaire et appliquez : ses stages apparaissent ici.",
+      "KPI_TOTAL": "Documents",
+      "KPI_AGREEMENTS": "Conventions",
+      "KPI_THIS_MONTH": "Ajoutés ce mois-ci",
+      "KPI_INTERNS": "Stagiaires concernés"
     },
     "PLANNING": {
       "TITLE": "Planning des stages",
-      "SUBTITLE": "Les stages regroupés par statut, ou sur une frise mensuelle.",
+      "SUBTITLE": "Les réunions de suivi, arrivées et fins de stage sur un calendrier, ou les stages par statut.",
       "SEARCH": "Rechercher un stagiaire, un matricule ou un stage…",
+      "VIEW_CALENDAR": "Calendrier",
+      "CAL": {
+        "COUNT": "{{meetings}} réunion(s) · {{arrivals}} arrivée(s) · {{ends}} fin(s) de stage",
+        "ALL": "Tous",
+        "UPCOMING": "À venir",
+        "DONE": "Réalisées",
+        "CANCELLED": "Annulées",
+        "KIND_MEETINGS": "Réunions",
+        "KIND_INTERNSHIPS": "Stages",
+        "VIEW": "Consulter",
+        "LESS": "Réduire",
+        "MORE": "+ {{n}} autres",
+        "EMPTY": "Aucune réunion ni aucun stage sur ce mois."
+      },
+      "KPI": {
+        "IN_PROGRESS": "Stages en cours",
+        "ARRIVALS": "Arrivées · {{month}}",
+        "ENDS": "Fins de stage · {{month}}",
+        "MEETINGS": "Réunions à venir · {{month}}"
+      },
       "VIEW_COLUMNS": "Par statut",
       "VIEW_TIMELINE": "Frise mensuelle",
       "PREV": "Mois précédent",
@@ -10803,18 +10886,50 @@
     },
     "ADMIN": {
       "TITLE": "Stages",
-      "SUBTITLE": "Paramètres du module « Gestion des stages ».",
+      "SUBTITLE": "Questionnaires de clôture (encadrant et RH) et paramètres du module « Gestion des stages ».",
+      "SETTINGS": "Réglages du module",
       "HORIZON": "Horizon « prochainement »",
       "DAYS": "jours",
       "HORIZON_HINT": "Nombre de jours utilisé par les listes « commencent / se terminent prochainement » du tableau de bord des stages, actuellement masqué (1 à 365).",
       "RANGE": "Entre 1 et 365 jours",
       "LISTS_INFO": "Les listes Type de stage, Niveau d'études, Établissement et Type de document stagiaire se gèrent dans les listes configurables.",
       "LISTS_LINK": "Ouvrir les listes configurables",
+        "TEAMS": {
+          "TITLE": "Réunions Microsoft Teams",
+          "CONFIGURED": "Serveur configuré",
+          "NOT_CONFIGURED": "Serveur non configuré",
+          "ENABLE": "Créer les réunions de suivi dans Outlook avec un lien Teams",
+          "HINT": "Chaque réunion planifiée est ajoutée à l'agenda du RH organisateur, avec l'encadrant en invité et un lien Teams. Désactivé : les réunions restent dans DAF360, sans événement Outlook.",
+          "SERVER_HINT": "Les identifiants Microsoft Graph (tenant, client id, secret) ne sont pas renseignés sur le serveur RH : aucune réunion Teams ne peut être créée. Ils se règlent dans les variables MS_GRAPH_* du service, pas sur cette page.",
+          "TEST": "Tester la connexion",
+          "RESYNC": "Synchroniser les réunions à venir",
+          "RESYNC_HINT": "Crée l'événement Teams des réunions à venir restées « Teams non configuré » ou en échec",
+          "RESYNCED": "{{n}} réunion(s) envoyée(s) à Outlook / Teams. Leur statut se met à jour dans quelques secondes.",
+          "RESULT": {
+            "OK": "Connexion réussie : le calendrier de {{email}} est accessible.",
+            "NOT_CONFIGURED": "Microsoft Graph n'est pas configuré sur le serveur (variables MS_GRAPH_* vides).",
+            "TOKEN_FAILED": "Jeton refusé par Microsoft : vérifiez le tenant, le client id et le secret (expiré ?).",
+            "NO_EMAIL": "Jeton obtenu, mais votre compte n'a pas d'adresse e-mail pour tester le calendrier.",
+            "MAILBOX_NOT_FOUND": "Jeton obtenu, mais aucune boîte Microsoft 365 n'existe pour {{email}}.",
+            "FORBIDDEN": "Jeton obtenu, mais l'application n'a pas la permission Calendars.ReadWrite (consentement administrateur).",
+            "FAILED": "Microsoft Graph ne répond pas comme prévu."
+          }
+        },
       "QUESTION_SETS": {
+        "AUDIENCE_MEETING": "PV de réunion",
+        "MEETING_SECTION": "PV de réunion (chaque réunion de suivi)",
         "TITLE": "Questionnaires",
         "HINT": "Le questionnaire appliqué est le plus précis : type + département, puis type, puis département, puis « tous ». Un seul questionnaire actif par combinaison.",
         "SUPERVISOR_SECTION": "Questionnaires encadrant (réunion de clôture)",
         "HR_SECTION": "Questionnaires RH (clôture du stage)",
+        "SEARCH": "Rechercher un questionnaire, un type ou un département…",
+        "QUESTIONS_N": "{{n}} question(s)",
+        "AUDIENCE_SUPERVISOR": "Encadrant",
+        "AUDIENCE_HR": "RH",
+        "ACTIVATE": "Activer",
+        "DEACTIVATE": "Désactiver",
+        "ALL_AUDIENCES": "Tous les publics",
+        "ALL_STATES": "Tous les états",
         "NEW": "Nouveau questionnaire",
         "EDIT": "Modifier le questionnaire",
         "DELETE": "Supprimer le questionnaire",
@@ -10896,12 +11011,49 @@
     "MEETINGS": {
       "TITLE": "Réunions de suivi",
       "EMPTY": "Aucune réunion de suivi planifiée.",
+      "SYNC_DISABLED_NOTICE": "Teams n'est pas configuré : ces réunions n'ont pas de lien de connexion ni d'invitation.",
+      "NEXT": "Prochaine réunion",
+      "NEXT_TODAY": "aujourd'hui",
+      "NEXT_TOMORROW": "demain",
+      "NEXT_IN": "dans {{n}} jours",
+      "TEAMS_OFF": "Teams non configuré",
+      "SEE_CALENDAR": "Voir dans le calendrier",
+      "PV": {
+        "TITLE": "PV d'entretien",
+        "SUPERVISOR": "Encadrant",
+        "AVERAGE": "Moyenne",
+        "SUMMARY": "Synthèse de l'encadrant",
+        "PDF": "Compte rendu (PDF)",
+        "PDF_ERROR": "Le compte rendu n'a pas pu être généré."
+      },
+      "FEEDBACK_RECEIVED": "PV déposé",
+      "NONE_UPCOMING": "Aucune réunion à venir.",
+      "NONE_DONE": "Aucune réunion réalisée.",
+      "NONE_CANCELLED": "Aucune réunion annulée.",
+      "COUNT_DONE": "Réalisées",
+      "COUNT_UPCOMING": "À venir",
+      "COUNT_CANCELLED": "Annulées",
+      "SHOW_MORE": "Voir les {{n}} autres",
+      "SHOW_LESS": "Réduire",
+      "PAST": "Réunions passées et annulées ({{n}})",
+      "MENU": "Actions de la réunion",
+      "CANCEL_TITLE": "Annuler la réunion",
       "PLAN": "Planifier",
       "REPLAN": "Replanifier",
       "ADD": "Ajouter une réunion",
       "PLAN_TITLE": "Planifier les réunions de suivi",
       "ADD_TITLE": "Ajouter une réunion de suivi",
       "PLAN_SUBMIT": "Planifier",
+      "PLAN_SUBMIT_ONE": "Planifier 1 réunion",
+      "PLAN_SUBMIT_N": "Planifier {{n}} réunions",
+      "RHYTHM": {
+        "WEEKLY": "Chaque {{day}}, de {{from}} à {{to}}.",
+        "BIWEEKLY": "Un {{day}} sur deux, de {{from}} à {{to}}.",
+        "MONTHLY": "Le {{n}} de chaque mois, de {{from}} à {{to}}.",
+        "MONTHLY_CLAMP": "Le {{n}} de chaque mois (le dernier jour pour les mois plus courts), de {{from}} à {{to}}.",
+        "CUSTOM": "Choisissez chaque date une par une, toutes de {{from}} à {{to}}.",
+        "PICK_DATE": "La date de la première réunion fixe le jour des suivantes."
+      },
       "FREQUENCY": "Fréquence",
       "FREQ": {
         "WEEKLY": "Chaque semaine",
@@ -10914,6 +11066,11 @@
       "TIME": "Heure",
       "DURATION": "Durée",
       "MINUTES": "min",
+      "START_TIME": "Heure de début",
+      "END_TIME": "Heure de fin",
+      "DURATION_IS": "Durée : {{d}}",
+      "END_BEFORE_START": "L'heure de fin doit être après l'heure de début.",
+      "DURATION_RANGE": "Une réunion dure entre {{min}} min et {{maxH}} h.",
       "CUSTOM_ADD": "Ajouter une date",
       "CUSTOM_REMOVE": "Retirer cette date",
       "PREVIEW": "{{n}} réunion(s) du {{from}} au {{to}} ; la dernière est la réunion de clôture.",
@@ -10923,7 +11080,7 @@
       "BEFORE_START": "Une réunion précède le début du stage.",
       "AFTER_END": "Une réunion dépasse la fin du stage.",
       "NO_DATE": "Choisissez au moins une date et une heure.",
-      "INCOMPLETE": "Chaque ligne doit avoir une date et une heure.",
+      "INCOMPLETE": "Chaque ligne doit avoir une date.",
       "REPLACE_WARNING": "Les {{n}} réunion(s) à venir seront annulées et remplacées (invitations Teams annulées). Les réunions passées sont conservées.",
       "ORGANIZER_HINT": "Contactez l'encadrant avant de planifier : les réunions sont figées une fois planifiées (il peut seulement reporter une réunion avant la suivante). Vous êtes l'organisateur Teams ; l'encadrant est invité.",
       "NUMBER": "Réunion n° {{n}}",
@@ -10944,8 +11101,8 @@
       },
       "RESYNC": "Réessayer la synchronisation",
       "POSTPONED_FROM": "Reportée du {{from}} — {{reason}} (par {{by}})",
-      "FEEDBACK": "Retour de {{by}}, le {{date}}",
-      "FEEDBACK_DUE": "Retour attendu",
+      "FEEDBACK": "Déposé par {{by}}, le {{date}}",
+      "FEEDBACK_DUE": "PV attendu",
       "REMINDERS": "{{n}} relance(s)",
       "CANCELLED_BY": "Annulée le {{date}} par {{by}}",
       "CANCEL": "Annuler",
@@ -10998,7 +11155,7 @@
     "LIST": {
       "WELCOME": {
         "TITLE": "Liste des stagiaires",
-        "TEXT": "Un stagiaire par ligne avec son stage le plus récent. Cliquez une ligne pour ouvrir le dossier."
+        "TEXT": "Un stagiaire par carte, avec son stage le plus récent ; la vue tableau est à un clic dans la barre de recherche. Cliquez une carte ou une ligne pour ouvrir le dossier."
       },
       "TOOLBAR": {
         "TITLE": "Recherche et filtres",
@@ -11019,30 +11176,38 @@
         "TEXT": "Créez le stagiaire et son premier stage en une fois."
       },
       "BLOCKS": {
-        "TITLE": "Quatre blocs",
-        "TEXT": "A : informations personnelles ; B : informations académiques (établissement de la liste ou saisie libre) ; C : le stage (type, sujet, département, encadrant actif, dates, gratification, commentaire) ; D : documents (plusieurs fichiers, un type par fichier, envoyés juste après la création)."
+        "TITLE": "Cinq étapes",
+        "TEXT": "1. Stagiaire : pays de rattachement, identité, coordonnées ; 2. Parcours : établissement (de la liste ou saisie libre), spécialité, niveau, année ; 3. Stage : type, sujet, département, encadrant actif, dates, gratification ; 4. Documents (facultatif, un type par fichier, envoyés juste après la création) ; 5. Récapitulatif. Le rail permet de revenir sur une étape déjà vue."
       },
       "CHECKS": {
         "TITLE": "Contrôles",
-        "TEXT": "Champs obligatoires, email valide, date de fin postérieure au début, encadrant actif du pays, type et format de chaque document. Le matricule (STG-TN-2026-001) et l'identifiant du stage (ST-TN-2026-001) sont générés."
+        "TEXT": "« Suivant » ne s'active que lorsque l'étape est complète : le point manquant est affiché sous la carte (champs obligatoires, email valide, date de fin postérieure au début, type et format de chaque document). Le matricule (STG-TN-2026-001) et l'identifiant du stage (ST-TN-2026-001) sont générés."
       }
     },
     "DOSSIER": {
       "WELCOME": {
         "TITLE": "Dossier stagiaire",
-        "TEXT": "Identité, informations académiques, stages, documents et historique des actions."
+        "TEXT": "Comme la fiche collaborateur : la carte d'identité reste à gauche, le contenu du dossier est rangé en onglets à droite."
+      },
+      "IDENTITY": {
+        "TITLE": "Carte d'identité",
+        "TEXT": "Statut et type du stage en cours, établissement, encadrant, période, téléphone et email cliquables, et le nombre de pièces fournies (un clic ouvre l'onglet Documents)."
+      },
+      "TABS": {
+        "TITLE": "Onglets",
+        "TEXT": "Stage en cours, Parcours et identité, Historique des stages, Documents. L'onglet choisi est gardé dans l'adresse."
       },
       "INTERNSHIPS": {
         "TITLE": "Stages",
-        "TEXT": "Le stage courant en tête, les précédents dans « Historique des stages ». Actions selon vos droits et le statut : modifier, suspendre, annuler, reprendre, clôturer, rouvrir, date effective de fin, appréciation RH."
+        "TEXT": "La barre montre où en est la période (jour, jours restants, en orange dans les 15 derniers jours). L'action principale est un bouton (Clôturer, Reprendre ou Rouvrir) ; les autres sont dans le menu ⋮ selon vos droits et le statut."
       },
       "DOCUMENTS": {
         "TITLE": "Documents",
-        "TEXT": "Pièces du dossier (CV, convention, attestation…) : consulter, télécharger, supprimer selon le droit."
+        "TEXT": "La liste des pièces attendues (types de document configurés) indique ce qui est fourni ou manquant, avec « Déposer » pour ajouter directement la pièce ; le tableau en dessous : consulter, télécharger, supprimer selon le droit."
       },
       "HISTORY": {
         "TITLE": "Historique",
-        "TEXT": "Toutes les actions sur le dossier et ses stages, avec l'auteur et la date."
+        "TEXT": "« Activité », en bas de la carte d'identité, ouvre en panneau latéral toutes les actions sur le dossier et ses stages, avec l'auteur et la date."
       }
     },
     "DOCUMENTS": {
@@ -11050,13 +11215,21 @@
         "TITLE": "Documents et conventions",
         "TEXT": "Toutes les pièces des dossiers stagiaires ; chaque pièce est rattachée à un dossier, éventuellement à un stage précis."
       },
+      "KPIS": {
+        "TITLE": "Indicateurs",
+        "TEXT": "Calculés sur les documents affichés : ils suivent la recherche et les filtres."
+      },
       "TOOLBAR": {
         "TITLE": "Filtres",
-        "TEXT": "Type de document, stagiaire, stage du stagiaire et recherche (nom, matricule, nom de fichier)."
+        "TEXT": "Recherche (nom, matricule, nom de fichier) et panneau Filtres : type de document, stagiaire, puis stage de ce stagiaire."
+      },
+      "ITEMS": {
+        "TITLE": "Tableau",
+        "TEXT": "Cliquez une ligne pour ouvrir le document, ou le nom du stagiaire pour son dossier. Colonnes triables ; consulter, télécharger ou supprimer avec les boutons de fin de ligne."
       },
       "ADD": {
         "TITLE": "Ajouter",
-        "TEXT": "Choisissez le stagiaire, le stage (facultatif), le type et le fichier (PDF, JPG, PNG, DOC, DOCX, 10 Mo)."
+        "TEXT": "Choisissez le stagiaire, le stage (facultatif), le type, puis déposez le fichier ou cliquez pour le choisir (PDF, JPG, PNG, DOC, DOCX, 10 Mo)."
       }
     },
     "PLANNING": {
@@ -11064,9 +11237,13 @@
         "TITLE": "Planning des stages",
         "TEXT": "Suivez les stages par statut ou dans le temps."
       },
+      "KPIS": {
+        "TITLE": "Indicateurs",
+        "TEXT": "Stages en cours, puis les arrivées, fins de stage et réunions à venir du mois affiché, avec les filtres appliqués."
+      },
       "VIEWS": {
         "TITLE": "Deux vues",
-        "TEXT": "« Par statut » : cinq colonnes. « Frise mensuelle » : une barre par stage, couleur du statut, navigation par mois. Cliquez pour ouvrir le dossier."
+        "TEXT": "« Calendrier » : les réunions de suivi (à l'heure du pays du stagiaire), arrivées et fins de stage, jour par jour. « Par statut » : une colonne par statut, comme le Pipeline RH. Cliquez pour ouvrir le dossier."
       }
     }
   }
