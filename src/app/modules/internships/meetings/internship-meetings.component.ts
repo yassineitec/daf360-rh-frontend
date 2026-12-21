@@ -6,9 +6,10 @@ import { RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
-  ActionMenuComponent, ButtonComponent, ChipGroupComponent, FormFieldComponent, SkeletonComponent, StatusBadgeComponent,
+  ActionMenuComponent, ButtonComponent, ChipGroupComponent, FormFieldComponent, MultiDatePickerComponent, SkeletonComponent,
+  StatusBadgeComponent, TimePickerComponent,
 } from '@khalilrebhiitec/daf360';
-import type { ActionMenuItem, BadgeVariant, ChipOption } from '@khalilrebhiitec/daf360';
+import type { ActionMenuItem, BadgeVariant, ChipOption, TimePickerValue } from '@khalilrebhiitec/daf360';
 
 import { UserStore } from '../../../core/user.store';
 import { NotificationService } from '../../../core/notification.service';
@@ -21,7 +22,7 @@ import { Internship, InternshipMeeting, MeetingSyncStatus } from '../internship.
 import { canManageMeetings } from '../internship-access';
 import { errorMessage, localeOf, STAGES_BASE } from '../internship-display';
 import {
-  browserZone, CANCEL_REASON_MAX, formatInZone, MEETING_STATUS_VARIANTS, meetingLabelKey, SYNC_VARIANTS,
+  atTime, browserZone, CANCEL_REASON_MAX, formatInZone, todayIn, wallClockAt, zonedInstant, MEETING_STATUS_VARIANTS, meetingLabelKey, SYNC_VARIANTS,
 } from './meeting-schedule';
 import { MeetingModalMode, MeetingPlanModalComponent } from './meeting-plan-modal.component';
 import { MeetingPvCardComponent } from './meeting-pv-card.component';
@@ -53,6 +54,7 @@ interface MeetingWhen { day: string; month: string; weekday: string; slot: strin
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     NgTemplateOutlet, RouterLink, ActionMenuComponent, ButtonComponent, ChipGroupComponent, FormFieldComponent, SkeletonComponent, StatusBadgeComponent,
+    MultiDatePickerComponent, TimePickerComponent,
     DafModalComponent, NoticeComponent, EmptyStateComponent, SectionCardComponent, MeetingPlanModalComponent, MeetingPvCardComponent, TranslatePipe,
   ],
   styles: [`
@@ -257,6 +259,54 @@ interface MeetingWhen { day: string; month: string; weekday: string; slot: strin
       </div>
     </app-daf-modal>
 
+    <!-- Postponing ONE meeting (RH): same rules as the supervisor's, who is notified. -->
+    <app-daf-modal
+      [title]="'INTERNSHIPS.MEETINGS.POSTPONE_TITLE' | translate"
+      [visible]="!!postponing()"
+      [hasFooter]="true"
+      size="md"
+      (closed)="closePostpone()">
+      @if (postponing(); as m) {
+        <div class="flex flex-col gap-4">
+          <p class="text-body-md text-on-surface">
+            <span class="font-semibold">{{ meetingLabelKey(m) | translate:{ n: m.seq } }}</span> · {{ dateTime(m.startAt, m.timeZone) }}
+          </p>
+          <rh-notice icon="event_repeat">
+            {{ boundsText(m) }}
+            <span class="mt-1 block">{{ 'INTERNSHIPS.MEETINGS.POSTPONE_KEPT' | translate:{ d: m.durationMinutes } }}</span>
+          </rh-notice>
+          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <daf-multi-date-picker
+              [value]="ppDay()"
+              [config]="{ label: ('INTERNSHIPS.MEETINGS.NEW_DATE' | translate), placeholder: ('INTERNSHIPS.COMMON.SELECT' | translate),
+                          required: true, selectionMode: 'single', fullWidth: true, minDate: ppMinDay(), maxDate: ppMaxDay() }"
+              (valueChange)="onPpDay($event)" />
+            <daf-time-picker
+              [value]="ppTime()"
+              [config]="{ label: ('INTERNSHIPS.MEETINGS.NEW_TIME' | translate), required: true, maxHours: 23, minuteStep: 15,
+                          display: 'time', locale: locale(), fullWidth: true }"
+              (valueChange)="ppTime.set($event)" />
+          </div>
+          <daf-form-field
+            [value]="ppReason()"
+            [options]="{ type: 'textarea', rows: 3, fullWidth: true, maxLength: postponeReasonMax, required: true,
+                         label: ('INTERNSHIPS.MEETINGS.POSTPONE_REASON' | translate) }"
+            (valueChange)="ppReason.set(asText($event)); ppServer.set(null)" />
+          @if (ppError() || ppServer(); as e) {
+            <rh-notice tone="danger">{{ e }}</rh-notice>
+          }
+          <p class="text-body-sm text-on-surface-variant">{{ 'INTERNSHIPS.MEETINGS.POSTPONE_NOTIFY' | translate }}</p>
+        </div>
+      }
+      <div slot="footer">
+        <daf-button [options]="{ variant: 'secondary', label: ('INTERNSHIPS.COMMON.CANCEL' | translate), disabled: !!busyId() }"
+          (onClick)="closePostpone()" />
+        <daf-button [options]="{ variant: 'primary', iconStart: 'event_repeat', label: ('INTERNSHIPS.MEETINGS.POSTPONE' | translate),
+                                 loading: !!busyId(), disabled: !!busyId() || !ppChosen() || !!ppError() || !ppReason().trim() }"
+          (onClick)="postpone()" />
+      </div>
+    </app-daf-modal>
+
     <rh-meeting-plan-modal
       [mode]="modal()" [internship]="internship()" [meetings]="meetings()"
       (closed)="modal.set(null)" (saved)="onSaved($event)" />
@@ -281,6 +331,14 @@ export class InternshipMeetingsComponent {
   protected readonly cancelling = signal<InternshipMeeting | null>(null);
   protected readonly cancelReason = signal('');
   protected readonly busyId = signal<number | null>(null);
+  /** The meeting being postponed (dialog), its new day / time and the reason. */
+  protected readonly postponing = signal<InternshipMeeting | null>(null);
+  protected readonly ppDay = signal<Date | null>(null);
+  protected readonly ppTime = signal<TimePickerValue | null>(null);
+  protected readonly ppReason = signal('');
+  /** The server's refusal (400/422), shown in the dialog that stays open. */
+  protected readonly ppServer = signal<string | null>(null);
+  protected readonly postponeReasonMax = 1000;   // MeetingRules.REASON_MAX
   protected readonly showAll = signal(false);
   protected readonly tab = signal<ListTab>('UPCOMING');
   protected readonly planningLink = [STAGES_BASE, 'planning'];
@@ -300,7 +358,7 @@ export class InternshipMeetingsComponent {
   protected readonly pollGaveUp = signal(false);
   private static readonly POLL_DELAY_MS = 4000;
   private static readonly POLL_MAX = 3;
-  private readonly locale = computed(() => localeOf(this.translate.currentLang()));
+  protected readonly locale = computed(() => localeOf(this.translate.currentLang()));
 
   constructor() {
     // Reloads on every new internship object: a dossier write (closing, cancelling, changing the
@@ -447,6 +505,9 @@ export class InternshipMeetingsComponent {
         && (m.syncStatus === 'FAILED' || (m.syncStatus === 'PENDING' && this.pollGaveUp()))) {
       items.push({ id: 'resync', icon: 'sync', label: t('INTERNSHIPS.MEETINGS.RESYNC'), disabled: busy });
     }
+    if (this.canManage() && m.upcoming && m.postponeLimit) {
+      items.push({ id: 'postpone', icon: 'event_repeat', label: t('INTERNSHIPS.MEETINGS.POSTPONE'), disabled: busy });
+    }
     if (this.canManage() && m.upcoming) {
       items.push({ id: 'cancel', icon: 'event_busy', label: t('INTERNSHIPS.MEETINGS.CANCEL'), variant: 'danger', disabled: busy });
     }
@@ -457,6 +518,93 @@ export class InternshipMeetingsComponent {
     if (id === 'refresh') this.refresh();
     else if (id === 'resync') this.resync(m);
     else if (id === 'cancel') { this.cancelReason.set(''); this.cancelling.set(m); }
+    else if (id === 'postpone') this.startPostpone(m);
+  }
+
+  // ── Report d'une réunion (RH) ──
+  private zoneOf(m: InternshipMeeting): string { return m.timeZone || this.internship().timeZone || browserZone(); }
+
+  private startPostpone(m: InternshipMeeting): void {
+    const w = wallClockAt(new Date(m.startAt), this.zoneOf(m));
+    this.ppDay.set(new Date(w.getUTCFullYear(), w.getUTCMonth(), w.getUTCDate()));
+    this.ppTime.set({ hours: w.getUTCHours(), minutes: w.getUTCMinutes(), seconds: 0 });
+    this.ppReason.set('');
+    this.ppServer.set(null);
+    this.postponing.set(m);
+  }
+
+  protected closePostpone(): void {
+    if (this.busyId()) return;
+    this.postponing.set(null);
+  }
+
+  protected onPpDay(v: unknown): void {
+    const d = Array.isArray(v) ? v[0] : v;
+    this.ppDay.set(d instanceof Date ? d : d ? new Date(String(d)) : null);
+  }
+
+  /** The chosen instant, read in the meeting's zone (not the browser's). */
+  protected readonly ppChosen = computed<Date | null>(() => {
+    const m = this.postponing(), d = this.ppDay(), t = this.ppTime();
+    if (!m || !d || !t) return null;
+    return zonedInstant(atTime(d, t.hours, t.minutes), this.zoneOf(m));
+  });
+
+  protected readonly ppMinDay = computed(() => { const m = this.postponing(); return m ? todayIn(this.zoneOf(m)) : undefined; });
+
+  /** Last selectable day: the day before the limit's instant (exclusive bound), in the meeting's zone. */
+  protected readonly ppMaxDay = computed(() => {
+    const m = this.postponing();
+    if (!m?.postponeLimit) return undefined;
+    const w = wallClockAt(new Date(Date.parse(m.postponeLimit) - 60_000), this.zoneOf(m));
+    return new Date(w.getUTCFullYear(), w.getUTCMonth(), w.getUTCDate());
+  });
+
+  /** Same bounds as MeetingRules (the server has the last word). */
+  protected readonly ppError = computed<string | null>(() => {
+    this.translate.currentLang();
+    const m = this.postponing(), c = this.ppChosen();
+    if (!m || !c) return null;
+    const t = (k: string) => this.translate.instant('INTERNSHIPS.MEETINGS.' + k);
+    if (c.getTime() <= Date.now()) return t('POSTPONE_ERR_PAST');
+    if (m.postponeAfter && c.getTime() <= Date.parse(m.postponeAfter)) return t('POSTPONE_ERR_EARLY');
+    if (c.getTime() === Date.parse(m.startAt)) return t('POSTPONE_ERR_SAME');
+    if (m.postponeLimit && c.getTime() >= Date.parse(m.postponeLimit)) return t('POSTPONE_ERR_LATE');
+    return null;
+  });
+
+  /** « Entre le … et le … » / « au plus tard le … (fin du stage) ». */
+  protected boundsText(m: InternshipMeeting): string {
+    this.translate.currentLang();
+    const zone = this.zoneOf(m);
+    const after = m.postponeAfter ? formatInZone(m.postponeAfter, zone, this.locale()) : null;
+    let before: string;
+    if (m.isFinal && m.postponeLimit) {
+      const day = new Date(Date.parse(m.postponeLimit) - 60_000)
+        .toLocaleDateString(this.locale(), { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: zone });
+      before = this.translate.instant('INTERNSHIPS.MEETINGS.POSTPONE_LAST_DAY', { day });
+    } else {
+      before = this.translate.instant('INTERNSHIPS.MEETINGS.POSTPONE_BEFORE',
+        { limit: m.postponeLimit ? formatInZone(m.postponeLimit, zone, this.locale()) : '—' });
+    }
+    return after ? this.translate.instant('INTERNSHIPS.MEETINGS.POSTPONE_AFTER', { after }) + ' · ' + before : before;
+  }
+
+  protected postpone(): void {
+    const m = this.postponing(), c = this.ppChosen(), reason = this.ppReason().trim();
+    if (!m || !c || !reason || this.ppError() || this.busyId()) return;
+    this.busyId.set(m.id);
+    this.stopReads();
+    this.svc.postponeMeeting(m.id, c.toISOString(), reason).subscribe({
+      next: list => {
+        this.busyId.set(null);
+        this.postponing.set(null);
+        this.written(list);
+        this.notify.success(this.translate.instant('INTERNSHIPS.MEETINGS.POSTPONED_TOAST'));
+      },
+      // 400/422 du serveur (bornes, réunion commencée…) : son libellé, tel quel, dans la fenêtre restée ouverte.
+      error: err => { this.busyId.set(null); this.ppServer.set(errorMessage(err, this.translate)); },
+    });
   }
 
   protected join(url: string): void { window.open(url, '_blank', 'noopener'); }

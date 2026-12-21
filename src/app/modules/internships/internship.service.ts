@@ -144,6 +144,11 @@ export class InternshipService {
     return this.http.get(`${this.base}/meetings/${meetingId}/pv/pdf`, { responseType: 'blob' });
   }
 
+  /** Report d'UNE réunion par le RH (mêmes règles que l'encadrant ; l'encadrant est prévenu). */
+  postponeMeeting(meetingId: number, startAt: string, reason: string): Observable<InternshipMeeting[]> {
+    return this.http.post<InternshipMeeting[]>(`${this.base}/meetings/${meetingId}/postpone`, { startAt, reason });
+  }
+
   resyncMeeting(meetingId: number): Observable<InternshipMeeting[]> {
     return this.http.post<InternshipMeeting[]>(`${this.base}/meetings/${meetingId}/resync`, {});
   }
