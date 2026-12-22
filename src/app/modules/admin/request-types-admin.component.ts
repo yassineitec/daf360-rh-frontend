@@ -161,7 +161,7 @@ const PAGE_SIZE = 5;
               [options]="paysOptions()"
               [selected]="formPaysId() ? [formPaysId()] : []"
               [config]="{ label: ('ADMIN.multiPays.paysLabel' | translate), hint: ('ADMIN.multiPays.paysHint' | translate), searchable: true, fullWidth: true }"
-              (selectedChange)="formPaysId.set($event[0] ?? '')" />
+              (selectedChange)="formPaysId.set($event.at(0) ?? '')" />
           </div>
         }
         <div class="field-row">

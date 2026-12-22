@@ -475,7 +475,7 @@ const STATUS_VARIANTS: Record<SharePointStatus, BadgeVariant> = {
               [selected]="formPaysId() != null ? [formPaysId()!.toString()] : []"
               [config]="{ label: ('ADMIN.multiPays.paysLabel' | translate), hint: ('ADMIN.multiPays.paysHint' | translate),
                           disabled: !!editingPath(), searchable: true, fullWidth: true }"
-              (selectedChange)="onFormPaysChange($event[0] ?? null)" />
+              (selectedChange)="onFormPaysChange($event.at(0) ?? null)" />
           } @else {
             <daf-form-field
               [options]="{ label: ('ADMIN.sharepoint.paths.paysId' | translate), type: 'number',

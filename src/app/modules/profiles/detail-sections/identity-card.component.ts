@@ -9,6 +9,7 @@ import { IdentitySectionComponent } from './identity-section.component';
 import { avatarUrl } from '../../../shared/utils/avatar.utils';
 import { asText } from './field-bridges';
 import { formatFirstName, formatLastName } from '../../../shared/utils/person-name.utils';
+import { PointagePresenceBadgeComponent } from '../../../shared/presence/pointage-presence-badge.component';
 
 export interface IdentityPill {
   label: string;
@@ -33,7 +34,7 @@ export interface IdentityPill {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     CardComponent, ButtonComponent, FormFieldComponent, StatusBadgeComponent,
-    IdentitySectionComponent, TranslatePipe,
+    IdentitySectionComponent, TranslatePipe, PointagePresenceBadgeComponent,
   ],
   host: { class: 'block' },
   template: `
@@ -108,6 +109,11 @@ export interface IdentityPill {
         @if (gradeLabel() ?? profile().grade; as grade) {
           <p class="max-w-full wrap-break-word text-[14px] font-medium text-outline">{{ grade }}</p>
         }
+
+        <!-- Live pointage status (log V13) — same badge as the shell annuaire. -->
+        <div class="mt-2 flex justify-center">
+          <rh-pointage-presence-badge [userId]="profile().userId" />
+        </div>
 
         @if (pills().length) {
           <div class="mt-3 flex flex-wrap justify-center gap-2">
