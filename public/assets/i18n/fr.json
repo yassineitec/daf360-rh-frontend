@@ -5341,6 +5341,8 @@
       "LOAD_ERROR": "Impossible de charger ce profil.",
       "BACK_TO_LIST": "Retour à la liste",
       "PHOTO_ALT": "Photo",
+      "PRESENCE_OFFLINE": "Hors ligne",
+      "PRESENCE_SINCE": "Statut de pointage depuis {{time}}",
       "PHOTO_UPLOADING": "Téléversement…",
       "PHOTO_CHANGE": "Changer la photo",
       "CHANGE_STATUS": "Changer le statut",

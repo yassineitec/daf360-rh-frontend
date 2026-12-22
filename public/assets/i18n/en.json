@@ -5341,6 +5341,8 @@
       "LOAD_ERROR": "Unable to load this profile.",
       "BACK_TO_LIST": "Back to list",
       "PHOTO_ALT": "Photo",
+      "PRESENCE_OFFLINE": "Offline",
+      "PRESENCE_SINCE": "Pointage status since {{time}}",
       "PHOTO_UPLOADING": "Uploading…",
       "PHOTO_CHANGE": "Change photo",
       "CHANGE_STATUS": "Change status",

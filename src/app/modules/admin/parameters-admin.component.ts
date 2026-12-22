@@ -171,7 +171,7 @@ const PARAMETER_SORT: Record<string, (p: ParameterSet) => string | number | null
             [options]="paysOptions()"
             [selected]="newPaysId() ? [newPaysId()] : []"
             [config]="{ label: ('ADMIN.multiPays.paysLabel' | translate), hint: ('ADMIN.multiPays.paysHint' | translate), searchable: true, fullWidth: true }"
-            (selectedChange)="newPaysId.set($event[0] ?? '')" />
+            (selectedChange)="newPaysId.set($event[0])" />
         }
         <daf-form-field
           [options]="{ label: ('ADMIN.data.parameters.KEY' | translate), placeholder: ('ADMIN.data.parameters.KEY_PLACEHOLDER' | translate), required: true, fullWidth: true }"
