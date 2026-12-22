@@ -56,7 +56,11 @@ const GUIDE_STEPS: GuideStep[] = [
 @Component({
   selector: 'app-onboarding-form',
   standalone: true,
-  host: { '(window:beforeunload)': 'onBeforeUnload($event)' },
+  host: {
+    '(window:beforeunload)': 'onBeforeUnload($event)',
+    // Back on the tab while the file is locked: IT may have assigned the email meanwhile.
+    '(window:focus)': 'onWindowFocus()',
+  },
   imports: [
     CardComponent,
     ButtonComponent,
@@ -180,7 +184,7 @@ export class OnboardingFormComponent implements OnInit, HasUnsavedChanges {
     return {
       chrome:         'header-only',
       labelDensity:   'quiet',
-      clickableSteps: true,
+      clickableSteps: !this.itBlocked(),
       stepperLabel:   this.translate.instant('ONBOARDING.STEPPER_ARIA'),
     };
   });
@@ -201,6 +205,23 @@ export class OnboardingFormComponent implements OnInit, HasUnsavedChanges {
   readonly lastName    = computed(() => this.draftData().lastName   ?? this.formData()?.lastName  ?? '');
   readonly hasDraft    = computed(() => this.formData()?.hasDraft   ?? false);
   readonly draftSavedAt = computed(() => this.formData()?.draftSavedAt ?? null);
+
+  // ── IT gate (V163) ────────────────────────────────────────────────────────
+  /**
+   * IT has not assigned the Microsoft 365 email: the whole wizard is locked (the server
+   * refuses draft, upload and completion too) and the alert offers « Relancer l'IT ».
+   */
+  readonly itBlocked = computed(() => this.formData()?.itBlocked ?? false);
+  readonly reminding = signal(false);
+  readonly reminderLastAt   = signal<string | null>(null);
+  readonly reminderLastBy   = signal<string | null>(null);
+  readonly reminderNextAt   = signal<string | null>(null);
+  /** One reminder per 24 h per file — the server enforces it, the button mirrors it. */
+  readonly canRemind = computed(() => {
+    const next = this.reminderNextAt();
+    return !this.reminding() && (!next || new Date(next).getTime() <= Date.now());
+  });
+  private refreshing = false;
 
   // Profile photo card
   readonly photoFailed = signal(false);
@@ -244,51 +265,7 @@ export class OnboardingFormComponent implements OnInit, HasUnsavedChanges {
 
     this.service.getOnboardingForm(id).subscribe({
       next: (data) => {
-        this.formData.set(data);
-        this.draftData.set({
-          // Identity
-          firstName:               data.firstName,
-          lastName:                data.lastName,
-          dateOfBirth:             data.dateOfBirth             ?? undefined,
-          nationality:             data.nationality             ?? undefined,
-          nationalityId:           data.nationalityId           ?? undefined,
-          nationalId:              data.nationalId              ?? undefined,
-          gender:                  data.gender                  ?? undefined,
-          passportNumber:          data.passportNumber          ?? undefined,
-          personalPhone:           data.personalPhone           ?? undefined,
-          // Employment
-          contractType:            data.contractType            ?? undefined,
-          hireDate:                data.hireDate                ?? undefined,
-          contractEndDate:         data.contractEndDate         ?? undefined,
-          probationEndDate:        data.probationEndDate        ?? undefined,
-          isOnProbation:           data.isOnProbation           ?? false,
-          // Dimension FK IDs (for dropdowns)
-          gradeId:                 data.gradeId                 ?? undefined,
-          disciplineId:            data.disciplineId            ?? undefined,
-          nogLevelId:              data.nogLevelId              ?? undefined,
-          departmentId:            data.departmentId            ?? undefined,
-          // Regime
-          regimeTemplateId:        data.selectedRegimeId        ?? undefined,
-          // Personal & Social
-          cnssNumber:              data.cnssNumber              ?? undefined,
-          cnssAffiliationDate:     data.cnssAffiliationDate     ?? undefined,
-          maritalStatus:           data.maritalStatus           ?? undefined,
-          numberOfChildren:        data.numberOfChildren        ?? undefined,
-          personalAddress:         data.personalAddress         ?? undefined,
-          // Bank / RIB
-          bankId:                  data.bankId                  ?? undefined,
-          bankName:                data.bankName                ?? undefined,
-          bankAccountNumber:       data.bankAccountNumber       ?? undefined,
-          rib:                     data.rib                     ?? undefined,
-          iban:                    data.iban                    ?? undefined,
-          socialSecurityNumber:    data.socialSecurityNumber    ?? undefined,
-          taxId:                   data.taxId                   ?? undefined,
-          // Emergency contact
-          emergencyContactName:    data.emergencyContactName    ?? undefined,
-          emergencyContactRelation: data.emergencyContactRelation ?? undefined,
-          emergencyContactPhone:   data.emergencyContactPhone   ?? undefined,
-        });
-        this.savedDraft.set(JSON.stringify(this.draftData()));
+        this.applyForm(data);
         this.loading.set(false);
         this.firstLoad.set(false);
       },
@@ -298,6 +275,113 @@ export class OnboardingFormComponent implements OnInit, HasUnsavedChanges {
         this.firstLoad.set(false);
       },
     });
+  }
+
+  /**
+   * The tab regains focus while the file is locked: re-read it, so it unlocks as soon as
+   * IT has assigned the email — without a reload. Nothing can have been typed while locked
+   * (the wizard is inert), so re-seeding the draft loses nothing.
+   */
+  onWindowFocus(): void {
+    if (!this.itBlocked() || this.refreshing || !this.candidateId()) return;
+    this.refreshing = true;
+    this.service.getOnboardingForm(this.candidateId()).subscribe({
+      next: (data) => {
+        this.refreshing = false;
+        if (!data.itBlocked) {
+          this.applyForm(data);
+          this.error.set(null);
+          this.flash(this.translate.instant('ONBOARDING.FORM.IT_GATE.UNLOCKED'));
+        }
+      },
+      error: () => { this.refreshing = false; },
+    });
+  }
+
+  /** « Relancer l'IT » — in-app reminder to the IT team, once per 24 h per file. */
+  onRemindIt(): void {
+    if (!this.canRemind()) return;
+    this.reminding.set(true);
+    this.service.remindIt(this.candidateId()).subscribe({
+      next: (res) => {
+        this.reminding.set(false);
+        this.reminderLastAt.set(res.itReminderLastSentAt);
+        this.reminderLastBy.set(res.itReminderLastSentBy);
+        this.reminderNextAt.set(res.itReminderNextAllowedAt);
+        this.notify.success(this.translate.instant('ONBOARDING.FORM.IT_GATE.REMIND_SENT'));
+      },
+      error: (err) => {
+        this.reminding.set(false);
+        const code = err?.error?.code;
+        if (code === 'ONBOARDING_IT_ALREADY_READY') {
+          // IT finished in the meantime: re-read the file, which unlocks it.
+          this.onWindowFocus();
+          return;
+        }
+        this.notify.error(this.translate.instant(code === 'ONBOARDING_IT_REMINDER_TOO_SOON'
+          ? 'ONBOARDING.FORM.IT_GATE.REMIND_TOO_SOON'
+          : 'ONBOARDING.FORM.IT_GATE.REMIND_FAILED'));
+      },
+    });
+  }
+
+  /** Date + time of a reminder, in the UI language. */
+  formatDateTime(value: string | null | undefined): string {
+    if (!value) return '—';
+    const lang = this.translate.currentLang() || 'fr';
+    const locale = lang === 'en' ? 'en-GB' : lang === 'ar' ? 'ar-TN' : 'fr-FR';
+    return new Date(value).toLocaleString(locale, { dateStyle: 'short', timeStyle: 'short' });
+  }
+
+  private applyForm(data: OnboardingFormData): void {
+    this.formData.set(data);
+    this.reminderLastAt.set(data.itReminderLastSentAt ?? null);
+    this.reminderLastBy.set(data.itReminderLastSentBy ?? null);
+    this.reminderNextAt.set(data.itReminderNextAllowedAt ?? null);
+    this.draftData.set({
+      // Identity
+      firstName:               data.firstName,
+      lastName:                data.lastName,
+      dateOfBirth:             data.dateOfBirth             ?? undefined,
+      nationality:             data.nationality             ?? undefined,
+      nationalityId:           data.nationalityId           ?? undefined,
+      nationalId:              data.nationalId              ?? undefined,
+      gender:                  data.gender                  ?? undefined,
+      passportNumber:          data.passportNumber          ?? undefined,
+      personalPhone:           data.personalPhone           ?? undefined,
+      // Employment
+      contractType:            data.contractType            ?? undefined,
+      hireDate:                data.hireDate                ?? undefined,
+      contractEndDate:         data.contractEndDate         ?? undefined,
+      probationEndDate:        data.probationEndDate        ?? undefined,
+      isOnProbation:           data.isOnProbation           ?? false,
+      // Dimension FK IDs (for dropdowns)
+      gradeId:                 data.gradeId                 ?? undefined,
+      disciplineId:            data.disciplineId            ?? undefined,
+      nogLevelId:              data.nogLevelId              ?? undefined,
+      departmentId:            data.departmentId            ?? undefined,
+      // Regime
+      regimeTemplateId:        data.selectedRegimeId        ?? undefined,
+      // Personal & Social
+      cnssNumber:              data.cnssNumber              ?? undefined,
+      cnssAffiliationDate:     data.cnssAffiliationDate     ?? undefined,
+      maritalStatus:           data.maritalStatus           ?? undefined,
+      numberOfChildren:        data.numberOfChildren        ?? undefined,
+      personalAddress:         data.personalAddress         ?? undefined,
+      // Bank / RIB
+      bankId:                  data.bankId                  ?? undefined,
+      bankName:                data.bankName                ?? undefined,
+      bankAccountNumber:       data.bankAccountNumber       ?? undefined,
+      rib:                     data.rib                     ?? undefined,
+      iban:                    data.iban                    ?? undefined,
+      socialSecurityNumber:    data.socialSecurityNumber    ?? undefined,
+      taxId:                   data.taxId                   ?? undefined,
+      // Emergency contact
+      emergencyContactName:    data.emergencyContactName    ?? undefined,
+      emergencyContactRelation: data.emergencyContactRelation ?? undefined,
+      emergencyContactPhone:   data.emergencyContactPhone   ?? undefined,
+    });
+    this.savedDraft.set(JSON.stringify(this.draftData()));
   }
 
   // ── Unsaved changes ───────────────────────────────────────────────────────
@@ -351,6 +435,7 @@ export class OnboardingFormComponent implements OnInit, HasUnsavedChanges {
   }
 
   onSaveDraft(): void {
+    if (this.itBlocked()) return;
     this.saving.set(true);
     const sent = JSON.stringify(this.draftData());
     this.service.saveDraft(this.candidateId(), this.draftData()).subscribe({
@@ -359,18 +444,20 @@ export class OnboardingFormComponent implements OnInit, HasUnsavedChanges {
         this.saving.set(false);
         this.flash(this.translate.instant('ONBOARDING.FORM.DRAFT_SAVED'));
       },
-      error: () => {
+      error: (err) => {
         this.saving.set(false);
-        this.error.set(this.translate.instant('ONBOARDING.FORM.ERR_SAVE_DRAFT'));
+        this.error.set(this.translate.instant(err?.error?.code === 'ONBOARDING_IT_NOT_READY'
+          ? 'ONBOARDING.FORM.IT_GATE.ERR_LOCKED'
+          : 'ONBOARDING.FORM.ERR_SAVE_DRAFT'));
       },
     });
   }
 
   openConfirmModal(): void {
     const d = this.draftData();
-    // Onboarding runs in parallel with IT: everything can be filled and saved as a draft,
-    // but the profile is created on the Microsoft 365 account IT provides.
-    if (!this.ms365Email()) {
+    // The whole file is locked until IT assigns the Microsoft 365 email (V163); the
+    // profile is created on that account.
+    if (this.itBlocked() || !this.ms365Email()) {
       this.error.set(this.translate.instant('ONBOARDING.FORM.ERR_IT_ACCOUNT_PENDING'));
       return;
     }

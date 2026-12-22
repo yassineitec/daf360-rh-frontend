@@ -37,6 +37,7 @@
         "UPDATE_IT_PROVISIONING": "تحديث التجهيز المعلوماتي",
         "SUBMIT_MS365_EMAIL": "إنشاء حساب Microsoft 365",
         "COMPLETE_IT_PROVISIONING": "اكتمال التجهيز المعلوماتي",
+        "REMIND_IT_PROVISIONING": "تذكير قسم المعلوماتية من الموارد البشرية",
         "COMPLETE_ONBOARDING_PROFILE": "اكتمال ملف الموارد البشرية",
         "INTERVIEW_PLANNED": "برمجة مقابلة",
         "INTERVIEW_CANCELLED": "إلغاء مقابلة",
@@ -5386,7 +5387,22 @@
   },
   "ONBOARDING": {
     "LIST": {
-      "TAB_FILES": "الملفات"
+      "TAB_FILES": "الملفات",
+      "BADGE_IT_BLOCKED": "متوقف — المعلوماتية"
+    },
+    "FORM": {
+      "IT_GATE": {
+        "TITLE": "الإدماج متوقف — التجهيز المعلوماتي غير مكتمل",
+        "TEXT": "لم يُسند قسم المعلوماتية البريد المهني بعد. سيُفتح الملف بمجرد إدخاله.",
+        "REMIND": "تذكير قسم المعلوماتية",
+        "REMIND_SENT": "تم تذكير فريق المعلوماتية.",
+        "REMIND_TOO_SOON": "تم تذكير قسم المعلوماتية منذ أقل من 24 ساعة.",
+        "REMIND_FAILED": "تعذر إرسال التذكير.",
+        "REMIND_NEXT": "التذكير التالي ممكن في {{date}}",
+        "LAST_REMINDER": "آخر تذكير في {{date}} من {{name}}",
+        "UNLOCKED": "تم إسناد البريد المهني: الملف مفتوح الآن.",
+        "ERR_LOCKED": "الملف متوقف إلى أن يُسند قسم المعلوماتية البريد المهني."
+      }
     },
     "ACTIVITY": {
       "BUTTON": "النشاط",
@@ -5423,6 +5439,7 @@
         "UPDATE_IT_PROVISIONING": "تحديث التجهيز المعلوماتي",
         "SUBMIT_MS365_EMAIL": "إنشاء حساب Microsoft 365",
         "COMPLETE_IT_PROVISIONING": "اكتمال التجهيز المعلوماتي",
+        "REMIND_IT_PROVISIONING": "تذكير قسم المعلوماتية من الموارد البشرية",
         "SAVE_ONBOARDING_DRAFT": "حفظ ملف الموارد البشرية (مسودة)",
         "COMPLETE_ONBOARDING_PROFILE": "اكتمال ملف الموارد البشرية",
         "INTERVIEW_PLANNED": "جدولة مقابلة",
@@ -5734,7 +5751,8 @@
         "PROVISIONING_OPENED": "فتح ملف التجهيز",
         "UPDATE_IT_PROVISIONING": "تحديث التجهيز",
         "SUBMIT_MS365_EMAIL": "إنشاء حساب Microsoft 365",
-        "COMPLETE_IT_PROVISIONING": "اكتمال التجهيز"
+        "COMPLETE_IT_PROVISIONING": "اكتمال التجهيز",
+        "REMIND_IT_PROVISIONING": "تذكير من الموارد البشرية (الإدماج متوقف)"
       },
       "FIELDS": {
         "status": "الحالة",

@@ -63,6 +63,10 @@ export interface OnboardingSort {
       <ng-template dafCell="status" let-row>
         <div class="flex flex-wrap items-center gap-1.5">
           <daf-badge [label]="row['status'].label" [options]="row['status'].options" />
+          @if (row['itBlocked']) {
+            <daf-badge [label]="'ONBOARDING.LIST.BADGE_IT_BLOCKED' | translate"
+                       [options]="{ variant: 'danger', size: 'sm', icon: 'lock' }" />
+          }
           @if (row['hasDraft']) {
             <daf-badge [label]="'ONBOARDING.LIST.BADGE_DRAFT' | translate"
                        [options]="{ variant: 'warning', size: 'sm', dot: true }" />
@@ -119,7 +123,8 @@ export class OnboardingTableSectionComponent {
       expectedStartDate: isoDate(item.expectedStartDate),
       status:            this.badge('CANDIDATES.STATUS.', item.candidateStatus),
       hasDraft:          item.hasDraft,
-      maj:               lastUpdated(item),
+      itBlocked:         !!item.itBlocked,
+      maj:              lastUpdated(item),
       _source:           item,
     }));
   });

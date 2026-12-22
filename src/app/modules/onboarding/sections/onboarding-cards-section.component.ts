@@ -82,7 +82,9 @@ export class OnboardingCardsSectionComponent {
           avatar: avatarUrl(item.gender),
           initials: initialsOf(item.candidateFullName),
           // Complete literal classes — a runtime-assembled one is never emitted (§3).
-          badgeBg: item.hasDraft ? 'bg-warning' : 'bg-gradient-to-br from-primary to-secondary',
+          // Red when the IT gate locks the file (V163), amber for a draft.
+          badgeBg: item.itBlocked ? 'bg-danger'
+                 : item.hasDraft ? 'bg-warning' : 'bg-gradient-to-br from-primary to-secondary',
         },
         metadata: {
           title:    item.candidateFullName,
@@ -95,7 +97,9 @@ export class OnboardingCardsSectionComponent {
         metricsColumns: 2,
         metrics: [
           { label: t('ONBOARDING.LIST.COL_EMAIL'),     value: item.ms365Email || '—' },
-          { label: t('ONBOARDING.LIST.COL_IT_STATUS'), value: t('IT_PROVISIONING.STATUS.' + item.itProvisioningStatus) },
+          { label: t('ONBOARDING.LIST.COL_IT_STATUS'),
+            value: t('IT_PROVISIONING.STATUS.' + item.itProvisioningStatus)
+                 + (item.itBlocked ? ' · ' + t('ONBOARDING.LIST.BADGE_IT_BLOCKED') : '') },
           { label: t('ONBOARDING.LIST.COL_START'),     value: isoDate(item.expectedStartDate) },
           {
             label: item.hasDraft ? t('ONBOARDING.LIST.BADGE_DRAFT') : t('ONBOARDING.LIST.COL_UPDATED'),
