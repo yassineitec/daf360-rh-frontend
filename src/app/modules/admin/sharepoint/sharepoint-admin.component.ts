@@ -20,8 +20,8 @@ import { rememberAdminState } from '../admin-section-state';
 import { PageGuideComponent } from '../../../shared/guide/page-guide.component';
 import { GuideStep } from '../../../shared/guide/page-guide.types';
 import {
-  Diagnosis, DocKindInfo, DocumentSyncProgress, DocumentSyncRun, DocumentTypeRow, EmployeeFolderRow, SharePointAdminService,
-  SharePointLocation, SharePointStatus,
+  CandidateCvBackfill, Diagnosis, DocKindInfo, DocumentSyncProgress, DocumentSyncRun, DocumentTypeRow, EmployeeFolderRow,
+  PERSON_FOLDER_KINDS, SharePointAdminService, SharePointLocation, SharePointStatus,
 } from './sharepoint-admin.service';
 
 type Panel = 'paths' | 'required' | 'employees' | 'diagnose';
@@ -188,6 +188,56 @@ const STATUS_VARIANTS: Record<SharePointStatus, BadgeVariant> = {
               [config]="paginationConfig"
               (pageChange)="onPathsPageChange($event)" />
           </div>
+        }
+
+        <!-- Candidate CVs → SharePoint (V166): how many CVs are still on the server disk only,
+             and a manual catch-up — the same pass runs every night at 03:00. Polled every 3 s
+             while it runs. -->
+        @if (cvSync(); as s) {
+          <div class="spa-sync spa-sync--cv">
+            <div class="spa-sync-text">
+              <strong class="spa-sync-title">{{ 'ADMIN.sharepoint.cvSync.title' | translate }}</strong>
+              @if (cvNeedsMigration()) {
+                <span class="spa-problem">{{ 'ADMIN.sharepoint.cvSync.needsMigration' | translate }}</span>
+              } @else if (s.pending) {
+                <span class="spa-detail">{{ 'ADMIN.sharepoint.cvSync.pending' | translate:{ count: s.pending } }}</span>
+              } @else {
+                <span class="spa-detail">{{ 'ADMIN.sharepoint.cvSync.allDone' | translate }}</span>
+              }
+              @if (!s.running && s.finishedAt) {
+                <span class="spa-detail">{{ 'ADMIN.sharepoint.cvSync.last' | translate:{ date: formatRunDate(s.finishedAt) } }}</span>
+              }
+            </div>
+            <daf-button
+              [label]="(s.running ? 'ADMIN.sharepoint.cvSync.running' : 'ADMIN.sharepoint.cvSync.run') | translate"
+              variant="teal"
+              [options]="{ iconStart: 'cloud_upload', disabled: s.running || cvNeedsMigration(), loading: s.running }"
+              (onClick)="startCvSync()" />
+          </div>
+
+          @if (s.total !== null) {
+            @if (s.running) {
+              <div class="spa-progress" role="status" aria-live="polite">
+                <span class="spa-sync-title">{{ 'ADMIN.sharepoint.cvSync.progress' | translate:{ done: s.processed, total: s.total } }}</span>
+                <div class="spa-bar"><div class="spa-bar-fill" [style.width.%]="cvPercent()"></div></div>
+              </div>
+            }
+            @if (s.fatalError) {
+              <div class="spa-outcome spa-outcome--FAILED">
+                <span class="material-symbols-outlined">error</span>
+                <div class="spa-sync-text"><span>{{ s.fatalError }}</span></div>
+              </div>
+            }
+            <div class="spa-tally">
+              <div class="spa-tally-item"><span class="spa-detail">{{ 'ADMIN.sharepoint.cvSync.copied' | translate }}</span><strong class="spa-tally-count">{{ s.copied }}</strong></div>
+              <div class="spa-tally-item"><span class="spa-detail">{{ 'ADMIN.sharepoint.cvSync.noFile' | translate }}</span><strong class="spa-tally-count">{{ s.noFile }}</strong></div>
+              <div class="spa-tally-item"><span class="spa-detail">{{ 'ADMIN.sharepoint.cvSync.noPath' | translate }}</span><strong class="spa-tally-count">{{ s.noPath }}</strong></div>
+              <div class="spa-tally-item">
+                <span [class]="s.failed ? 'spa-problem' : 'spa-detail'">{{ 'ADMIN.sharepoint.cvSync.failed' | translate }}</span>
+                <strong class="spa-tally-count">{{ s.failed }}</strong>
+              </div>
+            </div>
+          }
         }
       }
 
@@ -475,7 +525,7 @@ const STATUS_VARIANTS: Record<SharePointStatus, BadgeVariant> = {
               [selected]="formPaysId() != null ? [formPaysId()!.toString()] : []"
               [config]="{ label: ('ADMIN.multiPays.paysLabel' | translate), hint: ('ADMIN.multiPays.paysHint' | translate),
                           disabled: !!editingPath(), searchable: true, fullWidth: true }"
-              (selectedChange)="onFormPaysChange($event[0] ?? null)" />
+              (selectedChange)="onFormPaysChange($event.at(0) ?? null)" />
           } @else {
             <daf-form-field
               [options]="{ label: ('ADMIN.sharepoint.paths.paysId' | translate), type: 'number',
@@ -622,6 +672,7 @@ const STATUS_VARIANTS: Record<SharePointStatus, BadgeVariant> = {
     .spa-sync-text  { display:flex;flex-direction:column;gap:2px }
     .spa-sync-title { font-size:var(--text-body-md);color:var(--color-on-surface) }
     .spa-sync-error { margin-bottom:14px }
+    .spa-sync--cv   { margin-top:16px }
 
     .spa-progress { display:flex;flex-direction:column;gap:8px;margin-bottom:14px;padding:12px 14px;
                     background:var(--color-surface-container);border-radius:10px }
@@ -866,12 +917,55 @@ export class SharePointAdminComponent implements OnInit {
   private syncPoll: ReturnType<typeof setInterval> | null = null;
   private readonly destroyRef = inject(DestroyRef);
 
+  // Candidate CVs → SharePoint (V166): catch-up status, polled while a pass runs.
+  readonly cvSync = signal<CandidateCvBackfill | null>(null);
+  readonly cvNeedsMigration = computed(() => (this.cvSync()?.pending ?? 0) < 0);
+  readonly cvPercent = computed(() => {
+    const s = this.cvSync();
+    if (!s?.total) return 0;
+    return Math.min(100, Math.round(((s.processed ?? 0) / s.total) * 100));
+  });
+  private cvPoll: ReturnType<typeof setInterval> | null = null;
+
   ngOnInit(): void {
     // Types de document et documents requis : chargés par `followPays`.
     this.loadLocations();
     this.loadEmployees();
     this.loadSyncStatus();
-    this.destroyRef.onDestroy(() => this.stopSyncPoll());
+    this.loadCvSyncStatus();
+    this.destroyRef.onDestroy(() => { this.stopSyncPoll(); this.stopCvPoll(); });
+  }
+
+  // ── Candidate CVs → SharePoint (V166) ─────────────────────────────────────
+
+  startCvSync(): void {
+    const s = this.cvSync();
+    if (s) this.cvSync.set({ ...s, running: true });
+    this.svc.startCandidateCvBackfill().subscribe({
+      // 409 = a pass is already going (nightly or another admin): follow it.
+      next:  () => this.startCvPoll(),
+      error: err => err?.status === 409 ? this.startCvPoll() : (this.loadCvSyncStatus(), this.fail('ADMIN.sharepoint.cvSync.error')),
+    });
+  }
+
+  private loadCvSyncStatus(): void {
+    this.svc.candidateCvBackfillStatus().subscribe({
+      next: s => {
+        this.cvSync.set(s);
+        if (s.running) this.startCvPoll(); else this.stopCvPoll();
+      },
+      // An rh-service without the endpoint: the block stays hidden.
+      error: () => this.stopCvPoll(),
+    });
+  }
+
+  private startCvPoll(): void {
+    if (this.cvPoll) return;
+    this.cvPoll = setInterval(() => this.loadCvSyncStatus(), 3000);
+  }
+
+  private stopCvPoll(): void {
+    if (this.cvPoll) { clearInterval(this.cvPoll); this.cvPoll = null; }
   }
 
   // ── SharePoint → dossier sync ─────────────────────────────────────────────
@@ -1104,6 +1198,8 @@ export class SharePointAdminComponent implements OnInit {
    */
   kindLabel(code: string | null | undefined): string {
     if (!code) return '—';
+    // A person's root folder (interns, candidate CVs): the server's label is French only.
+    if (PERSON_FOLDER_KINDS.includes(code)) return this.i18n.instant('ADMIN.sharepoint.kind.' + code);
     const known = this.kinds().find(k => k.code === code) ?? this.formKinds().find(k => k.code === code);
     if (known && !known.builtIn) return known.label;
 
@@ -1115,8 +1211,10 @@ export class SharePointAdminComponent implements OnInit {
     return known?.label || code;
   }
 
+  /** Header picker = the employee table's kind: no employee is filed under a person-folder kind. */
   readonly kindOptions = computed<SelectOption[]>(() =>
-    this.kinds().map(k => ({ value: k.code, label: this.kindLabel(k.code) })));
+    this.kinds().filter(k => !PERSON_FOLDER_KINDS.includes(k.code))
+      .map(k => ({ value: k.code, label: this.kindLabel(k.code) })));
 
   readonly formKindOptions = computed<SelectOption[]>(() =>
     this.formKinds().map(k => ({ value: k.code, label: this.kindLabel(k.code) })));

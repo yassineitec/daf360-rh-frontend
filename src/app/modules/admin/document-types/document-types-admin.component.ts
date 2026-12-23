@@ -189,7 +189,7 @@ const DOC_TYPE_SORT: Record<string, (t: DocTypeView) => string | number | null> 
               [options]="paysOptions()"
               [selected]="formPaysId() ? [formPaysId()] : []"
               [config]="{ label: ('ADMIN.multiPays.paysLabel' | translate), hint: ('ADMIN.multiPays.paysHint' | translate), searchable: true, fullWidth: true }"
-              (selectedChange)="onFormPaysChange($event[0] ?? '')" />
+              (selectedChange)="onFormPaysChange($event[0] )" />
           }
           <daf-form-field
             [options]="{ label: ('ADMIN.documentTypes.code' | translate),
@@ -197,13 +197,13 @@ const DOC_TYPE_SORT: Record<string, (t: DocTypeView) => string | number | null> 
                          error: codeError() ? (codeError()! | translate) : undefined,
                          disabled: !!editing(), required: true, maxLength: 100, fullWidth: true }"
             [value]="fCode()"
-            (valueChange)="fCode.set($any($event) ?? '')" />
+            (valueChange)="fCode.set($any($event) )" />
 
           <div class="dta-form-row">
             <daf-form-field
               [options]="{ label: ('ADMIN.documentTypes.labelFr' | translate), required: true, maxLength: 200, fullWidth: true }"
               [value]="fLabelFr()"
-              (valueChange)="fLabelFr.set($any($event) ?? '')" />
+              (valueChange)="fLabelFr.set($any($event) )" />
             <daf-form-field
               [options]="{ label: ('ADMIN.documentTypes.sortOrder' | translate),
                            hint: ('ADMIN.documentTypes.sortOrderHint' | translate), type: 'number', fullWidth: true }"
@@ -215,7 +215,7 @@ const DOC_TYPE_SORT: Record<string, (t: DocTypeView) => string | number | null> 
             [options]="{ label: ('ADMIN.documentTypes.labelEn' | translate),
                          hint: ('ADMIN.documentTypes.labelEnHint' | translate), maxLength: 200, fullWidth: true }"
             [value]="fLabelEn()"
-            (valueChange)="fLabelEn.set($any($event) ?? '')" />
+            (valueChange)="fLabelEn.set($any($event) )" />
 
           <daf-toggle
             [checked]="fRequired()"

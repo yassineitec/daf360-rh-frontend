@@ -20,6 +20,8 @@ export interface OnboardingListItem {
   itProvisioningStatus: string;
   ms365EmailCreatedAt: string | null;
   itProvisioningId: number;
+  /** IT has not assigned the Microsoft 365 email yet: the file is locked (V163). */
+  itBlocked?: boolean;
   hasDraft: boolean;
   draftSavedAt: string | null;
   /** Canonical GENDER value_code (MALE/FEMALE/OTHER/…) — drives the avatar tile. */
@@ -110,6 +112,13 @@ export interface OnboardingFormData {
   requestValidatedAt?:     string | null;
   itAccountCreatedAt?:     string | null;
   equipmentAssignedAt?:    string | null;
+  // IT gate (V163) — the whole wizard is locked while IT has not assigned the email
+  itBlocked?:               boolean;
+  itProvisioningId?:        number | null;
+  itReminderLastSentAt?:    string | null;
+  itReminderLastSentBy?:    string | null;
+  /** Next « Relancer l'IT » allowed from (last + 24 h); null = now. */
+  itReminderNextAllowedAt?: string | null;
   // Contrat (step 3) — read-only recruitment evidence + the prefilled agreed terms
   recruitment?:          OnboardingRecruitment | null;
   noticePeriodDays?:     number | null;
@@ -215,6 +224,13 @@ export interface OnboardingProfileDto {
   emergencyContactName?: string | null;
   emergencyContactRelation?: string | null;
   emergencyContactPhone?: string | null;
+}
+
+/** POST /api/hr/onboarding/{candidateId}/it-reminder */
+export interface ItReminderResult {
+  itReminderLastSentAt:    string;
+  itReminderLastSentBy:    string | null;
+  itReminderNextAllowedAt: string;
 }
 
 export interface CompletionResult {

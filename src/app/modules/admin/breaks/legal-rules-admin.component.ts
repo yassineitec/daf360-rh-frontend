@@ -59,14 +59,14 @@ import { rememberAdminState } from '../admin-section-state';
               [options]="paysOptions()"
               [selected]="formPaysId() ? [formPaysId()] : []"
               [config]="{ label: ('ADMIN.multiPays.paysLabel' | translate), hint: ('ADMIN.multiPays.paysHint' | translate), searchable: true, fullWidth: true }"
-              (selectedChange)="formPaysId.set($event[0] ?? '')" />
+              (selectedChange)="formPaysId.set($event[0])" />
           </div>
         }
         <div style="grid-column:span 2">
           <daf-form-field
             [options]="{ label: ('ADMIN.regimes.legal.label' | translate), type: 'text', fullWidth: true }"
             [value]="formLabel"
-            (valueChange)="formLabel = $any($event) ?? ''" />
+            (valueChange)="formLabel = $any($event) " />
         </div>
         <daf-form-field
           [options]="{ label: ('ADMIN.regimes.legal.minHours' | translate), type: 'number', fullWidth: true }"
@@ -92,7 +92,7 @@ import { rememberAdminState } from '../admin-section-state';
         <daf-form-field
           [options]="{ label: ('ADMIN.regimes.legal.effTo' | translate), type: 'date', fullWidth: true }"
           [value]="formEffTo"
-          (valueChange)="formEffTo = $any($event) ?? ''" />
+          (valueChange)="formEffTo = $any($event) " />
       </div>
       <div style="display:flex;justify-content:flex-end;margin-top:14px;">
         <daf-button

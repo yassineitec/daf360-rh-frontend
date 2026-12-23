@@ -3,7 +3,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { HistoryEntry } from '../../shared/history/history.model';
-import { OnboardingListItem, OnboardingFormData, OnboardingProfileDto, CompletionResult, OnboardingKpiStats } from './onboarding.model';
+import { OnboardingListItem, OnboardingFormData, OnboardingProfileDto, CompletionResult, OnboardingKpiStats, ItReminderResult } from './onboarding.model';
 /** The « Activité » feed's line — a different shape from the « Historique » tab's HistoryEntry. */
 import type { HistoryEntry as ActivityEntry } from '../../shared/history/history-table.component';
 
@@ -41,6 +41,11 @@ export class OnboardingService {
 
   saveDraft(candidateId: number, dto: OnboardingProfileDto): Observable<{ candidateId: number; savedAt: string }> {
     return this.http.post<{ candidateId: number; savedAt: string }>(`${this.base}/${candidateId}/draft`, dto);
+  }
+
+  /** « Relancer l'IT » on a file locked by the IT gate — once per 24 h per file (429 otherwise). */
+  remindIt(candidateId: number): Observable<ItReminderResult> {
+    return this.http.post<ItReminderResult>(`${this.base}/${candidateId}/it-reminder`, {});
   }
 
   completeProfile(candidateId: number, dto: OnboardingProfileDto): Observable<CompletionResult> {
