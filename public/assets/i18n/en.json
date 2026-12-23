@@ -7100,7 +7100,24 @@
       "kind": {
         "PHOTO": "Profile photo",
         "PAYSLIP": "Payslips",
-        "SALARY_CERTIFICATE": "Salary certificates"
+        "SALARY_CERTIFICATE": "Salary certificates",
+        "INTERN_DOCUMENT": "Intern files",
+        "CANDIDATE_CV": "Candidate CVs"
+      },
+      "cvSync": {
+        "title": "Candidate CVs → SharePoint",
+        "pending": "{{count}} CV(s) not yet copied to SharePoint (automatic catch-up every night at 03:00)",
+        "allDone": "Every CV is copied to SharePoint (automatic catch-up every night at 03:00)",
+        "needsMigration": "Column missing: apply migration V166 on this server.",
+        "run": "Copy CVs now",
+        "running": "Copying…",
+        "progress": "{{done}} / {{total}} CVs processed",
+        "last": "Last pass: {{date}}",
+        "copied": "Copied",
+        "noFile": "File missing on the server",
+        "noPath": "Country without a « Candidate CVs » path",
+        "failed": "Failures",
+        "error": "The CV catch-up could not be started."
       },
       "panel": {
         "paths": "Paths by country",

@@ -87,6 +87,28 @@ export interface DocumentSyncStatus {
   lastRun: DocumentSyncRun | null;
 }
 
+/**
+ * Catch-up of candidate CVs not yet in SharePoint (V166). Counts are null before the first
+ * pass since the service started; `pending` is -1 when V166 is not applied.
+ */
+export interface CandidateCvBackfill {
+  running: boolean;
+  total: number | null;
+  processed: number | null;
+  copied: number | null;
+  already: number | null;
+  noFile: number | null;
+  noPath: number | null;
+  failed: number | null;
+  startedAt: string | null;
+  finishedAt: string | null;
+  fatalError: string | null;
+  pending: number;
+}
+
+/** Kinds that are a person's own root folder, not an employee document: kept out of the employee table. */
+export const PERSON_FOLDER_KINDS: readonly string[] = ['INTERN_DOCUMENT', 'CANDIDATE_CV'];
+
 export interface SharePointLocation {
   id: number;
   paysId: number;
@@ -198,6 +220,17 @@ export class SharePointAdminService {
   /** Starts a full pass in the background (202). 409 = a run is already going. */
   startDocumentSync(): Observable<void> {
     return this.http.post<void>(`${this.base}/document-sync`, null);
+  }
+
+  // ── Candidate CVs → SharePoint (V166) ─────────────────────────────────────
+
+  candidateCvBackfillStatus(): Observable<CandidateCvBackfill> {
+    return this.http.get<CandidateCvBackfill>(`${this.base}/candidate-cv-backfill`);
+  }
+
+  /** Starts the catch-up in the background (202). 409 = a pass is already going. */
+  startCandidateCvBackfill(): Observable<void> {
+    return this.http.post<void>(`${this.base}/candidate-cv-backfill`, null);
   }
 
   // ── Paths ─────────────────────────────────────────────────────────────────

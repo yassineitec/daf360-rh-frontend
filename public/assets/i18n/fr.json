@@ -7100,7 +7100,24 @@
       "kind": {
         "PHOTO": "Photo de profil",
         "PAYSLIP": "Bulletins de paie",
-        "SALARY_CERTIFICATE": "Attestations de salaire"
+        "SALARY_CERTIFICATE": "Attestations de salaire",
+        "INTERN_DOCUMENT": "Dossiers stagiaires",
+        "CANDIDATE_CV": "CV candidats"
+      },
+      "cvSync": {
+        "title": "CV candidats → SharePoint",
+        "pending": "{{count}} CV pas encore copié(s) sur SharePoint (rattrapage automatique chaque nuit à 03h00)",
+        "allDone": "Tous les CV sont copiés sur SharePoint (rattrapage automatique chaque nuit à 03h00)",
+        "needsMigration": "Colonne absente : appliquez la migration V166 sur ce serveur.",
+        "run": "Copier les CV maintenant",
+        "running": "Copie en cours…",
+        "progress": "{{done}} / {{total}} CV traités",
+        "last": "Dernier passage : {{date}}",
+        "copied": "Copiés",
+        "noFile": "Fichier absent du serveur",
+        "noPath": "Pays sans chemin « CV candidats »",
+        "failed": "Échecs",
+        "error": "Le rattrapage des CV n'a pas pu être lancé."
       },
       "panel": {
         "paths": "Chemins par pays",
