@@ -28,7 +28,8 @@ export interface InternshipPayload {
 }
 
 /** `CreateInternRequest` — blocks A + B + C. */
-export interface CreateInternPayload { intern: InternIdentityPayload; internship: InternshipPayload; }
+/** `workEmail` (facultatif) : e-mail professionnel ; rempli, le profil collaborateur est créé avec le dossier. */
+export interface CreateInternPayload { intern: InternIdentityPayload; internship: InternshipPayload; workEmail?: string | null; }
 
 /** `InternshipDto`. `effectiveEndDate` = `actualEndDate` when set, else `endDate`. */
 export interface Internship {

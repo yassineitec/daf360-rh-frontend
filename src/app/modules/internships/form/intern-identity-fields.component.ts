@@ -198,7 +198,7 @@ export class InternIdentityFieldsComponent {
   }
 
   protected readonly paysSelectOptions = computed<SelectOption[]>(() =>
-    this.paysOptions().map(p => ({ value: String(p.id), label: p.currency ? `${p.label} (${p.currency})` : p.label })));
+    this.paysOptions().map(p => ({ value: String(p.id), label: p.label })));
 
   protected readonly schoolOptions = computed<SelectOption[]>(() => {
     this.translate.currentLang();

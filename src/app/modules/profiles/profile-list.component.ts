@@ -56,7 +56,7 @@ type ViewMode = 'grid' | 'list';
  * The filter panel's field names, which are also the query-param names.
  * No `pays`: the country is the shell header's flag (shared store), not a panel field.
  */
-type FilterKey = 'department' | 'grade' | 'status' | 'contract' | 'hireDate' | 'includeInactive';
+type FilterKey = 'matricule' | 'department' | 'grade' | 'status' | 'contract' | 'hireDate' | 'includeInactive';
 
 const EMPTY_OPTIONS: FilterOptions = {
   departments: [], grades: [], pays: [], contractTypes: [],
@@ -165,7 +165,7 @@ export class ProfileListComponent implements OnInit {
    */
   readonly internsApplicable = computed(() => {
     const f = this.filters();
-    return this.canSeeInterns() && !f.status && !f.grade && !f.contract && !f.hireDate;
+    return this.canSeeInterns() && !f.matricule && !f.status && !f.grade && !f.contract && !f.hireDate;
   });
   readonly selectedIds = signal<Set<number>>(new Set());
   /** Server-side sort from the table header (Spring `sort`, e.g. `hireDate,asc`); null = newest hire first. */
@@ -300,6 +300,11 @@ export class ProfileListComponent implements OnInit {
     const opt = { departments: loc(raw.departments), grades: loc(raw.grades) };
     return [
       {
+        // employee_profiles.payroll_matricule, recherche partielle (« 20 » trouve « 206 »).
+        name: 'matricule', label: t('PROFILES.FILTERS.MATRICULE'), type: 'text',
+        placeholder: t('PROFILES.FILTERS.MATRICULE_PLACEHOLDER'),
+      },
+      {
         name: 'department', label: t('PROFILES.FILTERS.DEPARTMENT'), type: 'select',
         placeholder: t('PROFILES.FILTERS.ALL'), searchable: true,
         options: opt.departments,
@@ -380,6 +385,7 @@ export class ProfileListComponent implements OnInit {
       align:        'right',
       panelWidth:   340,
       initialValues: {
+        matricule:  f.matricule ?? '',
         department: sel(f.department),
         grade:      sel(f.grade),
         status:     sel(f.status),
@@ -487,6 +493,7 @@ export class ProfileListComponent implements OnInit {
       size:         this.isGrid() ? GRID_BATCH : this.pageSize(),
       search:       this.searchText() || undefined,
       pays:         this.paysParam(),
+      matricule:    f.matricule,
       department:   f.department,
       grade:        f.grade,
       status:       f.status,
@@ -524,6 +531,7 @@ export class ProfileListComponent implements OnInit {
 
   applyFilters(result: FilterResult): void {
     this.filters.set({
+      matricule:  this.asString(typeof result['matricule'] === 'string' ? result['matricule'].trim() : null),
       department: this.asString(result['department']),
       grade:      this.asString(result['grade']),
       status:     this.asString(result['status']),

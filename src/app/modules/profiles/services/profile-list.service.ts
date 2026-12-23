@@ -10,6 +10,8 @@ export interface EmployeeListParams {
   search?:       string;
   /** One or several numeric pays_id, comma-separated (`179,64`) — the navbar's flags. */
   pays?:         string;
+  /** employee_profiles.payroll_matricule, recherche partielle. */
+  matricule?:    string;
   department?:   string;
   grade?:        string;
   status?:       string;
@@ -98,6 +100,7 @@ export class ProfileListService {
     let p = new HttpParams();
     if (params.search)       p = p.set('search',       params.search);
     if (params.pays)         p = p.set('pays',         params.pays);
+    if (params.matricule)    p = p.set('matricule',    params.matricule);
     if (params.department)   p = p.set('department',   params.department);
     if (params.grade)        p = p.set('grade',        params.grade);
     if (params.status)       p = p.set('status',       params.status);

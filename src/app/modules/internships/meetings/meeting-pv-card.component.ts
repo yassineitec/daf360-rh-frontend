@@ -1,10 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, model, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, model, output, signal } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
   AccordionCardComponent, AvatarComponent, ButtonComponent, CardComponent, GaugeComponent, ProgressBarComponent, StatusBadgeComponent,
 } from '@khalilrebhiitec/daf360';
 import type { CardAccent, ProgressVariant } from '@khalilrebhiitec/daf360';
 
+import { DafModalComponent } from '../../../shared/daf-modal.component';
 import { Answer, InternshipMeeting } from '../internship.model';
 
 /** A free-text answer shown as a lib card (Points forts, À améliorer, Objectifs…), its accent from the lib palette. */
@@ -28,26 +30,50 @@ const ACCENT_TEXT: Record<CardAccent, string> = {
  * - daf-accordion-card: closed, a summary line (average score · on track); a PDF icon button (headerAction) downloads it;
  * - open: the supervisor (daf-avatar) and the PV state (daf-badge), the average in a daf-gauge (red → green ramp) with the
  *   yes/no answers as badges, one daf-progress-bar per 1–5 rating (red ≤ 2, amber 3, green ≥ 4), the supervisor's summary as
- *   a quote, then the free-text answers as tinted cards.
+ *   a quote, then the free-text answers as tinted cards;
+ * - an « Afficher en grand » icon button opens the same content in the lib pop-up (app-daf-modal: resizable, maximizable).
  */
 @Component({
   selector: 'rh-meeting-pv-card',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AccordionCardComponent, AvatarComponent, ButtonComponent, CardComponent, GaugeComponent, ProgressBarComponent, StatusBadgeComponent, TranslatePipe],
+  imports: [NgTemplateOutlet, DafModalComponent, AccordionCardComponent, AvatarComponent, ButtonComponent, CardComponent, GaugeComponent, ProgressBarComponent, StatusBadgeComponent, TranslatePipe],
   template: `
     <daf-accordion-card
       [options]="{ title: ('INTERNSHIPS.MEETINGS.PV.TITLE' | translate), subtitle: byLine(), icon: 'description',
                    state: 'done', statusLabel: statusLabel(), variant: 'outlined', radius: 'lg' }"
       [(open)]="open">
-      <div headerAction>
-        <!-- One action: a direct icon button (an action menu's panel is portaled at z-50, under the lib modal). -->
+      <div headerAction class="flex items-center gap-1">
+        <!-- Direct icon buttons (an action menu's panel is portaled at z-50, under the lib modal). -->
+        <daf-button
+          [options]="{ variant: 'ghost', size: 'sm', iconStart: 'open_in_full', title: ('INTERNSHIPS.MEETINGS.PV.EXPAND' | translate) }"
+          (onClick)="popup.set(true)" />
         <daf-button
           [options]="{ variant: 'ghost', size: 'sm', iconStart: 'picture_as_pdf', loading: pdfLoading(),
                        title: ('INTERNSHIPS.MEETINGS.PV.PDF' | translate) }"
           (onClick)="download.emit()" />
       </div>
 
+      <ng-container [ngTemplateOutlet]="content" />
+    </daf-accordion-card>
+
+    <!-- The same PV in the lib pop-up (resizable, maximizable), with its PDF in the footer. -->
+    <app-daf-modal
+      [title]="('INTERNSHIPS.MEETINGS.PV.TITLE' | translate) + ' · ' + byLine()"
+      [visible]="popup()"
+      [hasFooter]="true"
+      size="xl"
+      (closed)="popup.set(false)">
+      <ng-container [ngTemplateOutlet]="content" />
+      <div slot="footer">
+        <daf-button
+          [options]="{ variant: 'secondary', size: 'md', iconStart: 'picture_as_pdf', loading: pdfLoading(),
+                       label: ('INTERNSHIPS.MEETINGS.PV.PDF' | translate) }"
+          (onClick)="download.emit()" />
+      </div>
+    </app-daf-modal>
+
+    <ng-template #content>
       <div class="flex flex-col gap-5">
         <!-- 1. Who filed it -->
         <div class="flex flex-wrap items-center justify-between gap-3">
@@ -116,7 +142,7 @@ const ACCENT_TEXT: Record<CardAccent, string> = {
           </div>
         }
       </div>
-    </daf-accordion-card>
+    </ng-template>
   `,
 })
 export class MeetingPvCardComponent {
@@ -129,6 +155,8 @@ export class MeetingPvCardComponent {
   readonly pdfError = input(false);
   readonly open = model(false);
   readonly download = output<void>();
+  /** The PV shown in the pop-up. */
+  protected readonly popup = signal(false);
 
   private readonly answers = computed<Answer[]>(() =>
     [...(this.meeting().pvAnswers ?? [])].sort((a, b) => a.order - b.order));

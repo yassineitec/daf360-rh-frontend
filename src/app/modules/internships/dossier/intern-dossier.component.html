@@ -19,8 +19,6 @@
         <div pageActions class="flex items-center gap-2">
           <daf-button [options]="{ variant: 'teal', iconStart: 'add', label: ('INTERNSHIPS.ACTIONS.NEW_INTERNSHIP' | translate) }"
             (onClick)="internshipModal.set({ mode: 'new', internship: null })" />
-          <daf-action-menu [items]="headerMenu()" [config]="{ label: ('INTERNSHIPS.CARD.MORE_ACTIONS' | translate) }"
-            (itemClick)="onHeaderMenu($event.id)" />
         </div>
       } @else if (d.archived && canManage()) {
         <daf-button pageActions [options]="{ variant: 'teal', iconStart: 'unarchive', label: ('INTERNSHIPS.ACTIONS.UNARCHIVE' | translate), loading: busy() }"
@@ -82,6 +80,21 @@
                   <rh-profile-field [class]="row.wide ? 'col-span-2' : ''" [label]="row.label" [value]="row.value" />
                 }
               </div>
+
+              <!-- Actions at the foot of the card, as on /rh/profiles/:id: « Modifier » first; archiving, the
+                   one-way action, on its own full-width row in danger tone, never flush beside it. -->
+              @if (manageable()) {
+                <div class="mt-8 flex flex-col gap-3">
+                  <daf-button class="block"
+                    [options]="{ variant: 'teal', fullWidth: true, size: 'sm', iconStart: 'edit',
+                                 label: ('INTERNSHIPS.ACTIONS.EDIT_DOSSIER' | translate) }"
+                    (onClick)="onHeaderMenu('edit')" />
+                  <daf-button class="block"
+                    [options]="{ variant: 'danger', fullWidth: true, size: 'sm', iconStart: 'inventory_2', loading: busy(),
+                                 label: ('INTERNSHIPS.ACTIONS.ARCHIVE' | translate) }"
+                    (onClick)="onHeaderMenu('archive')" />
+                </div>
+              }
             </div>
 
             <button type="button"

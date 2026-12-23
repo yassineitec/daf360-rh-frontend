@@ -4,7 +4,7 @@ import { Router } from '@angular/router';
 import { catchError, concatMap, forkJoin, from, map, of, switchMap, toArray } from 'rxjs';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
-  ButtonComponent, CardComponent, PageComponent, PageHeaderComponent, StepperComponent,
+  ButtonComponent, CardComponent, FormFieldComponent, PageComponent, PageHeaderComponent, StepperComponent,
 } from '@khalilrebhiitec/daf360';
 import type {
   BreadcrumbItem, ButtonOptions, PageHeaderBadge, StepperConfig, StepperStep,
@@ -24,7 +24,7 @@ import {
   InternDossier, InternIdentityPayload, InternshipPayload, PaysOption, SupervisorOption,
 } from '../internship.model';
 import {
-  dossierLink, errorMessage, FormError, formatAmount, localeDate, localeOf, STAGES_BASE, translateErrors,
+  dossierLink, EMAIL_PATTERN, errorMessage, FormError, formatAmount, localeDate, localeOf, STAGES_BASE, translateErrors,
 } from '../internship-display';
 import {
   cleanIdentity, emptyIdentity, identityErrors, InternIdentityFieldsComponent,
@@ -77,7 +77,7 @@ interface RecapSection { step: Step; icon: string; title: string; rows: RecapRow
   selector: 'rh-intern-new-page',
   standalone: true,
   imports: [
-    PageComponent, PageHeaderComponent, ButtonComponent, CardComponent, StepperComponent, WizardStepCardComponent,
+    PageComponent, PageHeaderComponent, ButtonComponent, CardComponent, FormFieldComponent, StepperComponent, WizardStepCardComponent,
     InternIdentityFieldsComponent, InternshipFieldsComponent, PendingDocumentsBlockComponent, TranslatePipe,
     PageGuideComponent,
   ],
@@ -107,6 +107,14 @@ export class InternNewPageComponent implements OnInit {
   readonly paysOptions = signal<PaysOption[]>([]);
   readonly identity = signal<InternIdentityPayload>(emptyIdentity());
   readonly internship = signal<InternshipPayload>(emptyInternship());
+  /** Step 1 — e-mail professionnel (facultatif) : rempli, le profil collaborateur est créé avec le dossier. */
+  readonly workEmail = signal('');
+  readonly workEmailError = computed(() => {
+    this.lang();
+    const e = this.workEmail().trim();
+    return e && !EMAIL_PATTERN.test(e) ? this.translate.instant('INTERNSHIPS.FORM.ERR.EMAIL') : '';
+  });
+  onWorkEmail(v: string | number | null): void { this.workEmail.set(v == null ? '' : String(v)); }
   /** Step 4 — sent after the creation. */
   readonly documents = signal<PendingDocument[]>([]);
 
@@ -166,7 +174,10 @@ export class InternNewPageComponent implements OnInit {
 
   private stepErrors(step: Step): FormError[] {
     switch (step) {
-      case 1: return identityErrors(this.identity(), true).filter(e => !isAcademic(e));
+      case 1: return [
+        ...identityErrors(this.identity(), true).filter(e => !isAcademic(e)),
+        ...(this.workEmailError() ? [{ key: 'INTERNSHIPS.FORM.ERR.EMAIL' }] : []),
+      ];
       case 2: return identityErrors(this.identity(), true).filter(isAcademic);
       case 3: return internshipErrors(this.internship());
       case 4: return pendingDocErrors(this.documents().map(d => ({ name: d.file.name, size: d.file.size, typeId: d.typeId })));
@@ -263,6 +274,8 @@ export class InternNewPageComponent implements OnInit {
         { label: f('FIRST_NAME'), value: id.firstName },
         { label: f('PHONE'), value: id.phone },
         { label: f('EMAIL'), value: id.email },
+        { label: 'INTERNSHIPS.NEW.WORK_EMAIL', value: this.workEmail().trim()
+            || this.translate.instant('INTERNSHIPS.NEW.WORK_EMAIL_NONE') },
         { label: f('ID_NUMBER'), value: id.idNumber ?? '' },
         { label: f('BIRTH_DATE'), value: id.birthDate ? localeDate(id.birthDate, loc) : '' },
         { label: f('ADDRESS'), value: id.address ?? '', wide: true },
@@ -338,7 +351,8 @@ export class InternNewPageComponent implements OnInit {
     const invalid = ([1, 2, 3, 4] as Step[]).find(s => this.stepErrors(s).length);
     if (invalid) return this.goTo(invalid);
     this.submitting.set(true);
-    this.svc.create({ intern: cleanIdentity(this.identity()), internship: cleanInternship(this.internship()) })
+    this.svc.create({ intern: cleanIdentity(this.identity()), internship: cleanInternship(this.internship()),
+                      workEmail: this.workEmail().trim().toLowerCase() || null })
       .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: dossier => {
         const internshipId = dossier.internships[0]?.id ?? null;
@@ -363,6 +377,7 @@ export class InternNewPageComponent implements OnInit {
   private done(dossier: InternDossier, failed: string[]): void {
     this.submitting.set(false);
     this.notify.success(this.translate.instant('INTERNSHIPS.TOAST.CREATED', { matricule: dossier.matricule }));
+    if (dossier.userId) this.notify.success(this.translate.instant('INTERNSHIPS.PROFILE.CREATED'));
     void this.router.navigate(dossierLink(dossier.id), { state: { uploadFailures: failed } });
   }
 

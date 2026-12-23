@@ -3,10 +3,10 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { catchError, EMPTY, Observable, of, Subscription } from 'rxjs';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
-  ActionMenuComponent, ButtonComponent, CardComponent, PageComponent, PageHeaderBadge, PageHeaderComponent,
+  ButtonComponent, CardComponent, PageComponent, PageHeaderBadge, PageHeaderComponent,
   DrawerComponent, FormFieldComponent, StatusBadgeComponent, TabsComponent, tabParam,
 } from '@khalilrebhiitec/daf360';
-import type { ActionMenuItem, BadgeVariant, DrawerConfig, TabItem } from '@khalilrebhiitec/daf360';
+import type { BadgeVariant, DrawerConfig, TabItem } from '@khalilrebhiitec/daf360';
 
 import { UserStore } from '../../../core/user.store';
 import { NotificationService } from '../../../core/notification.service';
@@ -68,7 +68,7 @@ const AREA_BADGE: Record<string, BadgeVariant> = { INTERN: 'primary', INTERNSHIP
   selector: 'rh-intern-dossier',
   standalone: true,
   imports: [
-    PageComponent, PageHeaderComponent, ButtonComponent, ActionMenuComponent, CardComponent, DrawerComponent, StatusBadgeComponent, TabsComponent,
+    PageComponent, PageHeaderComponent, ButtonComponent, CardComponent, DrawerComponent, StatusBadgeComponent, TabsComponent,
     NoticeComponent, EmptyStateComponent, SectionCardComponent, ProfileFieldComponent,
     HistoryTableComponent, InternshipCardComponent, InternshipActionDialogComponent, InternDocumentsAccordionComponent,
     InternEditModalComponent, InternshipModalComponent, DocumentUploadModalComponent, CloseInternshipDialogComponent,
@@ -248,15 +248,6 @@ export class InternDossierComponent implements OnInit {
     ];
   });
 
-  readonly headerMenu = computed<ActionMenuItem[]>(() => {
-    this.translate.currentLang();
-    const t = (k: string) => this.translate.instant(k);
-    return [
-      { id: 'edit', icon: 'edit', label: t('INTERNSHIPS.ACTIONS.EDIT_DOSSIER') },
-      { id: 'archive', icon: 'inventory_2', label: t('INTERNSHIPS.ACTIONS.ARCHIVE'), variant: 'danger', disabled: this.busy() },
-    ];
-  });
-
   actionsOf(s: Internship): InternshipActions {
     this.userStore.permissions();
     return internshipActions(s, !!this.dossier()?.archived, this.has);
@@ -339,7 +330,8 @@ export class InternDossierComponent implements OnInit {
     });
   }
 
-  onHeaderMenu(id: string): void {
+  /** « Modifier le dossier » / « Archiver », at the foot of the identity card. */
+  onHeaderMenu(id: 'edit' | 'archive'): void {
     const d = this.dossier();
     if (!d) return;
     if (id === 'edit') this.editingIntern.set(d);

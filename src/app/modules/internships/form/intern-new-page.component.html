@@ -29,6 +29,18 @@
         <rh-intern-identity-fields block="A"
           [value]="identity()" [paysOptions]="paysOptions()"
           (valueChange)="onIdentity($event)" />
+        <!-- Profil collaborateur créé avec le dossier quand l'e-mail professionnel est connu (sinon : bouton du dossier). -->
+        <div class="mt-5 flex flex-col gap-2 rounded-xl bg-surface-container-low p-4">
+          <div class="flex items-center gap-2 text-body-md font-semibold text-on-surface">
+            <span class="material-symbols-outlined text-[18px] text-tertiary">badge</span>
+            {{ 'INTERNSHIPS.NEW.WORK_EMAIL_TITLE' | translate }}
+          </div>
+          <daf-form-field [value]="workEmail()"
+            [options]="{ label: ('INTERNSHIPS.NEW.WORK_EMAIL' | translate), type: 'email', maxLength: 255, fullWidth: true,
+                         prefixIcon: 'alternate_email', error: workEmailError(),
+                         hint: ('INTERNSHIPS.NEW.WORK_EMAIL_HINT' | translate) }"
+            (valueChange)="onWorkEmail($event)" />
+        </div>
       }
       @case (2) {
         <rh-intern-identity-fields block="B"
