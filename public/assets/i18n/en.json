@@ -779,11 +779,11 @@
           },
           "APPROVE": {
             "Q": "How do I approve an HR request?",
-            "A": "From the list, « Approve the request » then « Approve » (the comment « Approuvé » is added). Or open the request, enter a comment and click « Approve »."
+            "A": "From the list or the request page, « Accept ». A window shows what will be done (old and new value, document or answer); confirm to carry out and close the request."
           },
           "REFUSE": {
             "Q": "How do I reject an HR request?",
-            "A": "Not from the list: open the request (« View detail »), enter the « Comment » (required) then « Reject ». The decision is final."
+            "A": "Open the request (« View detail »), « Reject », then enter the reason (required). The request is closed and the employee receives the reason."
           },
           "CANCEL": {
             "Q": "Who can cancel an HR request?",
@@ -791,7 +791,7 @@
           },
           "STATUSES": {
             "Q": "What do the HR request statuses mean?",
-            "A": "« Submitted »: filed (still cancellable). « In progress »: being handled. « Awaiting L2 »: waiting for the second validation, by finance. Then « Approved », « Rejected » or « Cancelled »."
+            "A": "« Submitted »: filed (still cancellable). « In progress »: handled by someone in HR. « Awaiting L2 »: approved once, a second person must confirm. Then « Approved », « Rejected » or « Cancelled »."
           },
           "RECRUIT_VALIDATE": {
             "Q": "Where do I approve a hiring request?",
@@ -805,11 +805,11 @@
         "REQ_DETAIL": {
           "DECIDE": {
             "Q": "How do I handle an HR request from its detail?",
-            "A": "« Take charge » takes you to the « Processing action » block: enter a comment (required, even to approve), then « Approve » or « Reject ». No confirmation: the decision is final."
+            "A": "« Take charge » puts the request in your name (optional). « Accept » opens a window showing what will be done, then carries out and closes the request. « Reject » closes it with a reason. If it cannot be carried out, the request stays open and the error is shown."
           },
           "L2": {
             "Q": "What does « Awaiting L2 » mean?",
-            "A": "Some request types need a double validation: HR then finance. After the HR validation, the request waits for the second validation, by finance."
+            "A": "Some types, and always bank details, need two approvals by two different people. After the first one, the request waits for someone allowed to approve sensitive requests."
           },
           "DOCS": {
             "Q": "Where do I find an HR request's documents?",
@@ -833,7 +833,7 @@
         "REQ_DEMAND": {
           "DECIDE": {
             "Q": "How do I approve or reject a hiring request from its detail?",
-            "A": "« Process the request » block, shown to an approver on a « Pending » request that isn't theirs: an optional comment, then « Approve » or « Reject ». No confirmation."
+            "A": "« Process the request » block, shown to an approver on a « Pending » request that isn't theirs: a comment (required to reject), then « Approve » or « Reject ». No confirmation."
           },
           "CANCEL": {
             "Q": "How do I cancel a hiring request?",
@@ -913,7 +913,7 @@
           },
           "REQUEST_TYPES": {
             "Q": "Where do I configure HR request types?",
-            "A": "« Request types » section: code, labels, category, approval level (L1, or L2 for a double HR + finance validation) and SLA in days. « Initialise the 15 default types » creates the base catalogue."
+            "A": "« Request types » section: code, labels, category, what accepting does (update the profile, provide a document, send an answer), approval level (L1, or L2 for two people) and SLA in days. « Initialize the 15 default types » creates the base catalogue."
           },
           "REF_DATA": {
             "Q": "Where do I add a grade, a department or a bank?",
@@ -2941,7 +2941,7 @@
       "ADDITIONAL_NOTES": "Additional notes",
       "DECISION": "Decision",
       "PROCESS": "Process the request",
-      "COMMENT_OPTIONAL": "Comment (optional)",
+      "COMMENT_OPTIONAL": "Comment (required to reject)",
       "APPROVE": "Approve",
       "REJECT": "Reject",
       "CANCEL_DEMAND": "Cancel this request",
@@ -3988,7 +3988,7 @@
       },
       "ITEMS": {
         "TITLE": "The requests",
-        "TEXT": "Each request shows the employee, type, status, reference and urgency. « Approve the request » approves it directly; to reject, open the request (« View detail »). The requester can « Cancel request » while it is « Submitted »."
+        "TEXT": "Each request shows the employee, type, status, reference and urgency. « Accept the request » opens a window showing what will be done; to take charge or reject, open the request. The requester can « Cancel request » while it is « Submitted »."
       },
       "RECRUITMENT": {
         "TITLE": "Hiring requests",
@@ -4006,11 +4006,11 @@
       },
       "HEADER": {
         "TITLE": "The header",
-        "TEXT": "« Take charge » takes you to the decision block. The breadcrumb brings you back to the inbox, or to the history if you came from there."
+        "TEXT": "« Take charge » puts the request in your name: it moves to « In progress » and the employee can no longer cancel it. A colleague can take it over. The breadcrumb brings you back to the inbox, or to the history if you came from there."
       },
       "ACTION": {
         "TITLE": "Processing action",
-        "TEXT": "Enter a « Comment » (required), then « Approve » or « Reject ». There is no confirmation: the decision is final."
+        "TEXT": "« Accept » carries out the request and closes it: profile updated, document provided or answer sent. A window first shows what will be done. « Reject » closes it without changing anything, with a required reason."
       },
       "CONTENT": {
         "TITLE": "Reason, documents and history",
@@ -4019,6 +4019,10 @@
       "END": {
         "TITLE": "You're all set!",
         "TEXT": "You can replay this guide at any time from « Help & guides », « Requests » tab. You will also find this page's frequently asked questions there."
+      },
+      "VALUES": {
+        "TITLE": "Profile information",
+        "TEXT": "For a data change: the current value, the one the employee asks for and, once accepted, the one that was applied."
       }
     },
     "HISTORY": {
@@ -4054,7 +4058,7 @@
       },
       "DECIDE": {
         "TITLE": "Process the request",
-        "TEXT": "For a « Pending » request that isn't yours: « Process the request », an optional comment, then « Approve » or « Reject ». The creator can « Cancel this request » while it is pending."
+        "TEXT": "For a « Pending » request that isn't yours: « Process the request », a comment (required to reject), then « Approve » or « Reject ». The creator can « Cancel this request » while it is pending."
       },
       "END": {
         "TITLE": "You're all set!",
@@ -4579,7 +4583,7 @@
     },
     "FORM": {
       "TITLE": "The type form",
-      "TEXT": "Code (upper case, unique within the entity), French and English labels, category, approval level, SLA in days and descriptions. « L2 (double) » requires a second approval after the first one. Once one and a half times the SLA has passed, an alert is sent to the HR manager."
+      "TEXT": "Code (upper case, unique within the entity), French and English labels, category, approval level, SLA in days and descriptions. « When the request is accepted » sets what accepting does: update the profile (with the information concerned, which also makes the employee's form), provide a document or send an answer. « L2 (double) » requires a second approval by another person; it is enforced for bank details. Once one and a half times the SLA has passed, an alert is sent to the HR manager."
     },
     "TOOLBAR": {
       "TITLE": "Search",
@@ -8332,7 +8336,22 @@
         "colActions": "Actions",
         "error": "Error",
         "deactivateTitle": "Deactivate type",
-        "deactivateBody": "Deactivate \"{{name}}\"?"
+        "deactivateBody": "Deactivate \"{{name}}\"?",
+        "fieldAction": "When the request is accepted",
+        "colAction": "On acceptance",
+        "action": {
+          "UPDATE_PROFILE": "Update the profile",
+          "PROVIDE_DOCUMENT": "Provide a document",
+          "REPLY": "Send an answer"
+        },
+        "actionHint": {
+          "UPDATE_PROFILE": "The new value replaces the one on the employee's profile.",
+          "PROVIDE_DOCUMENT": "The PDF is generated by the application when it can, otherwise attached by HR.",
+          "REPLY": "HR writes an answer, with an optional PDF."
+        },
+        "fieldTargets": "Information to update",
+        "targetsHint": "It also makes the form the employee fills in.",
+        "bankNeedsTwo": "Bank details always need two approvals."
       },
       "holidays": {
         "title": "Public holidays",
@@ -8819,7 +8838,8 @@
       "SELECT_ROW_ARIA": "Select request {{ref}}",
       "VIEW_GRID": "Card view",
       "VIEW_TABLE": "Table view",
-      "VIEW_ARIA": "Display mode"
+      "VIEW_ARIA": "Display mode",
+      "ERR_LOAD": "The requests could not be loaded. Refresh the page; if the error remains, tell your administrator."
     },
     "DETAIL": {
       "NOT_FOUND": "Request not found.",
@@ -8857,7 +8877,10 @@
       "DOC_GEN_TITLE": "Document generation",
       "DOC_GEN_DESC": "Generate the official document from the defined template.",
       "GENERATE_DOC": "Generate the document",
-      "ERROR_PROCESSING": "Error while processing"
+      "ERROR_PROCESSING": "Error while processing",
+      "ACCEPT": "Accept",
+      "TAKE_OVER": "Take over the request",
+      "TAKEN": "The request is now in your name. The employee can no longer cancel it."
     },
     "TIMELINE": {
       "SUBMITTED_LABEL": "Submitted",
@@ -8870,7 +8893,10 @@
       "REJECTED_LABEL": "Rejected",
       "FINAL_LABEL": "Final decision",
       "APPROVED_MSG": "Request approved.",
-      "REJECTED_MSG": "Request rejected."
+      "REJECTED_MSG": "Request rejected.",
+      "TAKEN_BY": "Handled by {{name}}.",
+      "FIRST_APPROVAL_LABEL": "First approval",
+      "PENDING_L2_MSG": "Approved. Waiting for a second person."
     },
     "INBOX": {
       "TITLE": "HR inbox",
@@ -8992,14 +9018,29 @@
         "APPROVAL_APPROVED": "Approval granted",
         "APPROVAL_REJECTED": "Approval refused",
         "APPROVAL_RETURNED": "Returned for more information",
-        "DOCUMENT_GENERATED": "Document generated"
+        "DOCUMENT_GENERATED": "Document generated",
+        "TAKE_CHARGE_REQUEST": "Request taken in charge",
+        "TAKE_OVER_REQUEST": "Request taken over by a colleague",
+        "DOCUMENT_UPLOADED": "Document attached"
       },
       "FIELDS": {
         "requestType": "Request type",
         "channel": "Channel",
         "status": "Status",
         "level": "Level",
-        "documentType": "Document"
+        "documentType": "Document",
+        "officer": "Assigned officer",
+        "personalAddress": "Home address",
+        "personalEmail": "Personal email",
+        "personalPhone": "Personal phone",
+        "emergencyContactName": "Emergency contact: name",
+        "emergencyContactRelation": "Emergency contact: relationship",
+        "emergencyContactPhone": "Emergency contact: phone",
+        "bank": "Bank",
+        "iban": "IBAN",
+        "rib": "RIB",
+        "bankAccountNumber": "Account number",
+        "photo": "Profile photo"
       },
       "VALUES": {
         "WEB": "Web",
@@ -9015,6 +9056,85 @@
       "MISSING": "Photo not found",
       "HINT": "Approving the request automatically replaces the current photo on the profile.",
       "APPLIED": "Request approved: this photo was applied to the profile."
+    },
+    "FIELDS": {
+      "personalAddress": "Home address",
+      "personalEmail": "Personal email",
+      "personalPhone": "Personal phone",
+      "emergencyContactName": "Emergency contact: name",
+      "emergencyContactRelation": "Emergency contact: relationship",
+      "emergencyContactPhone": "Emergency contact: phone",
+      "bank": "Bank",
+      "iban": "IBAN",
+      "rib": "RIB",
+      "bankAccountNumber": "Account number",
+      "photo": "Profile photo"
+    },
+    "VALUES": {
+      "TITLE": "Profile information",
+      "CURRENT": "Current value",
+      "BEFORE": "Previous value",
+      "REQUESTED": "Requested value",
+      "NEW": "New value",
+      "TO_APPLY": "Value to apply",
+      "APPLIED": "Applied value",
+      "UNCHANGED": "Unchanged",
+      "NOT_GIVEN": "Not specified: see the message"
+    },
+    "TAKE_OVER": {
+      "TITLE": "Take over the request",
+      "MESSAGE": "{{name}} is already handling this request. Take it over in your name?",
+      "CONFIRM": "Take over"
+    },
+    "DECISION": {
+      "ACCEPT_TITLE": "Accept the request",
+      "REFUSE_TITLE": "Reject the request",
+      "LOADING": "Loading the request…",
+      "FIRST_STEP": "This request needs two approvals. The information you approve is applied only once a second person agrees.",
+      "SECOND_STEP": "Second approval: accepting carries out the request and closes it.",
+      "MASKED": "You cannot read this employee's bank details: someone allowed to view them must do this approval.",
+      "FIELDS_HELP": "Check the new value, correct it if needed, or type it from the employee's message. It replaces the current value on their profile.",
+      "BLANK_HINT": "Leave blank to keep this information unchanged.",
+      "NO_BANK": "No bank is set up for this country (HR administration, Reference data).",
+      "DOC_AT_SECOND": "The document will be generated or attached at the second approval.",
+      "DOC_MODE": "Document to provide",
+      "DOC_GENERATE": "Generate the document with the application",
+      "DOC_EXISTING": "Use the document already generated",
+      "DOC_UPLOAD": "Attach a PDF",
+      "DOC_UPLOAD_ONLY": "The application does not generate this document: attach the PDF for the employee.",
+      "DOC_LANG": "Document language",
+      "LANG_fr": "French",
+      "LANG_en": "English",
+      "PREVIEW": "Preview",
+      "FILE": "PDF document",
+      "FILE_OPTIONAL": "PDF document (optional)",
+      "REPLY_HELP": "Write your answer: the employee receives it and the request is closed.",
+      "REFUSE_HELP": "The request is closed and nothing is changed. The employee receives the reason.",
+      "REASON": "Reason for rejection",
+      "REASON_PH": "Explain why the request is rejected…",
+      "ANSWER": "Answer to the employee",
+      "ANSWER_PH": "Your answer…",
+      "COMMENT": "Comment (optional)",
+      "COMMENT_PH": "Visible to the employee…",
+      "CANCEL": "Cancel",
+      "SUBMIT_REFUSE": "Reject and close",
+      "SUBMIT_FIRST": "Approve the first step",
+      "SUBMIT_APPLY": "Apply and close",
+      "SUBMIT_ACCEPT": "Accept and close",
+      "DONE_APPROVED": "Request accepted and closed.",
+      "DONE_PENDING_L2": "First approval saved. A second person must now approve.",
+      "DONE_REJECTED": "Request rejected and closed.",
+      "EFFECT": {
+        "UPDATE_PROFILE": "Accepting updates the employee's profile and closes the request. You see the old and new values before confirming.",
+        "PROVIDE_DOCUMENT": "Accepting gives the employee the document, generated by the application or attached by you, and closes the request.",
+        "REPLY": "Accepting sends your answer to the employee and closes the request.",
+        "FIRST": "Accepting saves the first approval. A second person must confirm before the request is carried out."
+      },
+      "WHY_NOT": {
+        "OWN": "This is your own request: an HR colleague must handle it.",
+        "SAME_APPROVER": "You gave the first approval: someone else must give the second one.",
+        "NO_RIGHT": "You are not allowed to decide at this step of the request."
+      }
     }
   },
   "IT_PROVISIONING": {

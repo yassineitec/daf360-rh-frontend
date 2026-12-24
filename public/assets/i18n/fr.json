@@ -779,11 +779,11 @@
           },
           "APPROVE": {
             "Q": "Comment approuver une demande RH ?",
-            "A": "Depuis la liste, « Approuver la demande » puis « Approuver » (le commentaire « Approuvé » est ajouté). Ou ouvrez la demande, saisissez un commentaire et cliquez sur « Approuver »."
+            "A": "Depuis la liste ou la page de la demande, « Accepter ». Une fenêtre montre ce qui sera fait (ancienne et nouvelle valeur, document ou réponse) ; confirmez pour exécuter et clôturer la demande."
           },
           "REFUSE": {
             "Q": "Comment refuser une demande RH ?",
-            "A": "Pas depuis la liste : ouvrez la demande (« Voir le détail »), saisissez le « Commentaire » (obligatoire) puis « Refuser ». La décision est définitive."
+            "A": "Ouvrez la demande (« Voir le détail »), « Refuser », puis saisissez le motif (obligatoire). La demande est clôturée et le collaborateur reçoit le motif."
           },
           "CANCEL": {
             "Q": "Qui peut annuler une demande RH ?",
@@ -791,7 +791,7 @@
           },
           "STATUSES": {
             "Q": "Que signifient les statuts des demandes RH ?",
-            "A": "« Soumis » : déposée (encore annulable). « En traitement » : en cours. « Attente L2 » : en attente de la deuxième validation, par la finance. Puis « Approuvée », « Refusée » ou « Annulée »."
+            "A": "« Soumis » : déposée (encore annulable). « En traitement » : prise en charge par une personne des RH. « Attente L2 » : validée une fois, une deuxième personne doit confirmer. Puis « Approuvée », « Refusée » ou « Annulée »."
           },
           "RECRUIT_VALIDATE": {
             "Q": "Où valider une demande de recrutement ?",
@@ -805,11 +805,11 @@
         "REQ_DETAIL": {
           "DECIDE": {
             "Q": "Comment traiter une demande RH depuis son détail ?",
-            "A": "« Prendre en charge » vous amène au bloc « Action de traitement » : saisissez un commentaire (obligatoire, même pour approuver), puis « Approuver » ou « Refuser ». Pas de confirmation : la décision est définitive."
+            "A": "« Prendre en charge » met la demande à votre nom (facultatif). « Accepter » ouvre une fenêtre qui montre ce qui sera fait, puis exécute et clôture la demande. « Refuser » la clôture avec un motif. Si l'exécution échoue, la demande reste ouverte et l'erreur s'affiche."
           },
           "L2": {
             "Q": "Que veut dire « Attente L2 » ?",
-            "A": "Certains types de demande exigent une double validation : RH puis finance. Après la validation RH, la demande attend la deuxième validation, par la finance."
+            "A": "Certains types, dont toujours les données bancaires, exigent deux validations par deux personnes différentes. Après la première, la demande attend une personne ayant le droit de validation des demandes sensibles."
           },
           "DOCS": {
             "Q": "Où trouver les documents d'une demande RH ?",
@@ -833,7 +833,7 @@
         "REQ_DEMAND": {
           "DECIDE": {
             "Q": "Comment approuver ou rejeter une demande de recrutement depuis son détail ?",
-            "A": "Bloc « Traiter la demande », visible pour un valideur sur une demande « En attente » qui n'est pas la sienne : un commentaire facultatif, puis « Approuver » ou « Rejeter ». Pas de confirmation."
+            "A": "Bloc « Traiter la demande », visible pour un valideur sur une demande « En attente » qui n'est pas la sienne : un commentaire (obligatoire pour rejeter), puis « Approuver » ou « Rejeter ». Pas de confirmation."
           },
           "CANCEL": {
             "Q": "Comment annuler une demande de recrutement ?",
@@ -913,7 +913,7 @@
           },
           "REQUEST_TYPES": {
             "Q": "Où configurer les types de demandes RH ?",
-            "A": "Section « Types de demandes » : code, libellés, catégorie, niveau de validation (L1, ou L2 pour une double validation RH + finance) et SLA en jours. « Initialiser les 15 types par défaut » crée le catalogue de base."
+            "A": "Section « Types de demandes » : code, libellés, catégorie, ce que fait l'acceptation (mettre à jour le dossier, remettre un document, envoyer une réponse), niveau de validation (L1, ou L2 pour deux personnes) et SLA en jours. « Initialiser les 15 types par défaut » crée le catalogue de base."
           },
           "REF_DATA": {
             "Q": "Où ajouter un grade, un département ou une banque ?",
@@ -2941,7 +2941,7 @@
       "ADDITIONAL_NOTES": "Notes complémentaires",
       "DECISION": "Décision",
       "PROCESS": "Traiter la demande",
-      "COMMENT_OPTIONAL": "Commentaire (optionnel)",
+      "COMMENT_OPTIONAL": "Commentaire (obligatoire pour rejeter)",
       "APPROVE": "Approuver",
       "REJECT": "Rejeter",
       "CANCEL_DEMAND": "Annuler cette demande",
@@ -3988,7 +3988,7 @@
       },
       "ITEMS": {
         "TITLE": "Les demandes",
-        "TEXT": "Chaque demande montre l'employé, le type, le statut, la référence et l'urgence. « Approuver la demande » valide directement ; pour refuser, ouvrez la demande (« Voir le détail »). Le requérant peut « Annuler la demande » tant qu'elle est « Soumis »."
+        "TEXT": "Chaque demande montre l'employé, le type, le statut, la référence et l'urgence. « Accepter la demande » ouvre une fenêtre qui montre ce qui sera fait ; pour prendre en charge ou refuser, ouvrez la demande. Le requérant peut « Annuler la demande » tant qu'elle est « Soumis »."
       },
       "RECRUITMENT": {
         "TITLE": "Les demandes de recrutement",
@@ -4006,11 +4006,11 @@
       },
       "HEADER": {
         "TITLE": "L'en-tête",
-        "TEXT": "« Prendre en charge » vous amène au bloc de décision. Le fil d'Ariane ramène à la boîte de réception, ou à l'historique si vous venez de là."
+        "TEXT": "« Prendre en charge » met la demande à votre nom : elle passe « En traitement » et le collaborateur ne peut plus l'annuler. Un collègue peut la reprendre. Le fil d'Ariane ramène à la boîte de réception, ou à l'historique si vous venez de là."
       },
       "ACTION": {
         "TITLE": "Action de traitement",
-        "TEXT": "Saisissez un « Commentaire » (obligatoire), puis « Approuver » ou « Refuser ». Il n'y a pas de confirmation : la décision est définitive."
+        "TEXT": "« Accepter » exécute la demande et la clôture : dossier mis à jour, document remis ou réponse envoyée. Une fenêtre montre d'abord ce qui sera fait. « Refuser » clôture sans rien modifier, avec un motif obligatoire."
       },
       "CONTENT": {
         "TITLE": "Motif, documents et historique",
@@ -4019,6 +4019,10 @@
       "END": {
         "TITLE": "C'est terminé !",
         "TEXT": "Vous pouvez relancer ce guide à tout moment depuis « Aide & guides », onglet « Demandes ». Vous y trouverez aussi les questions fréquentes de cette page."
+      },
+      "VALUES": {
+        "TITLE": "Informations du dossier",
+        "TEXT": "Pour un changement de données : la valeur actuelle, celle que demande le collaborateur et, une fois acceptée, celle qui a été appliquée."
       }
     },
     "HISTORY": {
@@ -4054,7 +4058,7 @@
       },
       "DECIDE": {
         "TITLE": "Traiter la demande",
-        "TEXT": "Pour une demande « En attente » qui n'est pas la vôtre : « Traiter la demande », un commentaire facultatif, puis « Approuver » ou « Rejeter ». Le créateur peut « Annuler cette demande » tant qu'elle est en attente."
+        "TEXT": "Pour une demande « En attente » qui n'est pas la vôtre : « Traiter la demande », un commentaire (obligatoire pour rejeter), puis « Approuver » ou « Rejeter ». Le créateur peut « Annuler cette demande » tant qu'elle est en attente."
       },
       "END": {
         "TITLE": "C'est terminé !",
@@ -4579,7 +4583,7 @@
     },
     "FORM": {
       "TITLE": "Le formulaire d'un type",
-      "TEXT": "Code (en majuscules, unique dans l'entité), libellés français et anglais, catégorie, niveau d'approbation, SLA en jours et descriptions. « L2 (double) » demande une seconde validation après la première. Passé une fois et demie le SLA, une alerte part au responsable RH."
+      "TEXT": "Code (en majuscules, unique dans l'entité), libellés français et anglais, catégorie, niveau d'approbation, SLA en jours et descriptions. « Quand la demande est acceptée » choisit ce que fait l'acceptation : mettre à jour le dossier (avec les informations concernées, qui forment aussi le formulaire du collaborateur), remettre un document ou envoyer une réponse. « L2 (double) » demande une seconde validation par une autre personne ; elle est imposée pour les données bancaires. Passé une fois et demie le SLA, une alerte part au responsable RH."
     },
     "TOOLBAR": {
       "TITLE": "La recherche",
@@ -8332,7 +8336,22 @@
         "colActions": "Actions",
         "error": "Erreur",
         "deactivateTitle": "Désactiver le type",
-        "deactivateBody": "Désactiver \"{{name}}\" ?"
+        "deactivateBody": "Désactiver \"{{name}}\" ?",
+        "fieldAction": "Quand la demande est acceptée",
+        "colAction": "À l'acceptation",
+        "action": {
+          "UPDATE_PROFILE": "Mettre à jour le dossier",
+          "PROVIDE_DOCUMENT": "Remettre un document",
+          "REPLY": "Envoyer une réponse"
+        },
+        "actionHint": {
+          "UPDATE_PROFILE": "La nouvelle valeur remplace celle du dossier du collaborateur.",
+          "PROVIDE_DOCUMENT": "Le PDF est généré par l'application quand elle sait le faire, sinon joint par les RH.",
+          "REPLY": "Les RH écrivent une réponse, avec un PDF facultatif."
+        },
+        "fieldTargets": "Informations à mettre à jour",
+        "targetsHint": "Elles forment aussi le formulaire que remplit le collaborateur.",
+        "bankNeedsTwo": "Les données bancaires demandent toujours deux validations."
       },
       "holidays": {
         "title": "Jours fériés",
@@ -8819,7 +8838,8 @@
       "SELECT_ROW_ARIA": "Sélectionner la demande {{ref}}",
       "VIEW_GRID": "Vue cartes",
       "VIEW_TABLE": "Vue tableau",
-      "VIEW_ARIA": "Mode d'affichage"
+      "VIEW_ARIA": "Mode d'affichage",
+      "ERR_LOAD": "Les demandes n'ont pas pu être chargées. Actualisez la page ; si l'erreur persiste, prévenez l'administrateur."
     },
     "DETAIL": {
       "NOT_FOUND": "Demande introuvable.",
@@ -8857,7 +8877,10 @@
       "DOC_GEN_TITLE": "Génération de document",
       "DOC_GEN_DESC": "Générer le document officiel depuis le modèle défini.",
       "GENERATE_DOC": "Générer le document",
-      "ERROR_PROCESSING": "Erreur lors du traitement"
+      "ERROR_PROCESSING": "Erreur lors du traitement",
+      "ACCEPT": "Accepter",
+      "TAKE_OVER": "Reprendre la demande",
+      "TAKEN": "La demande est maintenant à votre nom. Le collaborateur ne peut plus l'annuler."
     },
     "TIMELINE": {
       "SUBMITTED_LABEL": "Soumis",
@@ -8870,7 +8893,10 @@
       "REJECTED_LABEL": "Refusée",
       "FINAL_LABEL": "Décision finale",
       "APPROVED_MSG": "Demande approuvée.",
-      "REJECTED_MSG": "Demande refusée."
+      "REJECTED_MSG": "Demande refusée.",
+      "TAKEN_BY": "Prise en charge par {{name}}.",
+      "FIRST_APPROVAL_LABEL": "Première validation",
+      "PENDING_L2_MSG": "Validée. En attente d'une deuxième personne."
     },
     "INBOX": {
       "TITLE": "Boîte de réception RH",
@@ -8992,14 +9018,29 @@
         "APPROVAL_APPROVED": "Validation accordée",
         "APPROVAL_REJECTED": "Validation refusée",
         "APPROVAL_RETURNED": "Demande renvoyée pour complément",
-        "DOCUMENT_GENERATED": "Document généré"
+        "DOCUMENT_GENERATED": "Document généré",
+        "TAKE_CHARGE_REQUEST": "Demande prise en charge",
+        "TAKE_OVER_REQUEST": "Demande reprise par un collègue",
+        "DOCUMENT_UPLOADED": "Document joint"
       },
       "FIELDS": {
         "requestType": "Type de demande",
         "channel": "Canal",
         "status": "Statut",
         "level": "Niveau",
-        "documentType": "Document"
+        "documentType": "Document",
+        "officer": "Chargé de la demande",
+        "personalAddress": "Adresse personnelle",
+        "personalEmail": "E-mail personnel",
+        "personalPhone": "Téléphone personnel",
+        "emergencyContactName": "Contact d'urgence : nom",
+        "emergencyContactRelation": "Contact d'urgence : lien",
+        "emergencyContactPhone": "Contact d'urgence : téléphone",
+        "bank": "Banque",
+        "iban": "IBAN",
+        "rib": "RIB",
+        "bankAccountNumber": "N° de compte",
+        "photo": "Photo de profil"
       },
       "VALUES": {
         "WEB": "Web",
@@ -9015,6 +9056,85 @@
       "MISSING": "Photo introuvable",
       "HINT": "En approuvant la demande, la nouvelle photo remplace automatiquement l'actuelle sur le profil.",
       "APPLIED": "Demande approuvée : cette photo a été appliquée au profil."
+    },
+    "FIELDS": {
+      "personalAddress": "Adresse personnelle",
+      "personalEmail": "E-mail personnel",
+      "personalPhone": "Téléphone personnel",
+      "emergencyContactName": "Contact d'urgence : nom",
+      "emergencyContactRelation": "Contact d'urgence : lien",
+      "emergencyContactPhone": "Contact d'urgence : téléphone",
+      "bank": "Banque",
+      "iban": "IBAN",
+      "rib": "RIB",
+      "bankAccountNumber": "N° de compte",
+      "photo": "Photo de profil"
+    },
+    "VALUES": {
+      "TITLE": "Informations du dossier",
+      "CURRENT": "Valeur actuelle",
+      "BEFORE": "Ancienne valeur",
+      "REQUESTED": "Valeur demandée",
+      "NEW": "Nouvelle valeur",
+      "TO_APPLY": "Valeur à appliquer",
+      "APPLIED": "Valeur appliquée",
+      "UNCHANGED": "Inchangée",
+      "NOT_GIVEN": "Non précisée : voir le message"
+    },
+    "TAKE_OVER": {
+      "TITLE": "Reprendre la demande",
+      "MESSAGE": "Cette demande est déjà prise en charge par {{name}}. La reprendre à votre nom ?",
+      "CONFIRM": "Reprendre"
+    },
+    "DECISION": {
+      "ACCEPT_TITLE": "Accepter la demande",
+      "REFUSE_TITLE": "Refuser la demande",
+      "LOADING": "Chargement de la demande…",
+      "FIRST_STEP": "Cette demande exige deux validations. Les informations que vous validez ne seront appliquées qu'après l'accord d'une deuxième personne.",
+      "SECOND_STEP": "Deuxième validation : en acceptant, la demande est exécutée et clôturée.",
+      "MASKED": "Vous ne pouvez pas lire les données bancaires de ce collaborateur : une personne autorisée à les consulter doit faire cette validation.",
+      "FIELDS_HELP": "Vérifiez la nouvelle valeur, corrigez-la si besoin, ou saisissez-la d'après le message du collaborateur. Elle remplace la valeur actuelle de son dossier.",
+      "BLANK_HINT": "Laissez vide pour ne pas changer cette information.",
+      "NO_BANK": "Aucune banque n'est configurée pour ce pays (Administration RH, Données de référence).",
+      "DOC_AT_SECOND": "Le document sera généré ou joint à la deuxième validation.",
+      "DOC_MODE": "Document à remettre",
+      "DOC_GENERATE": "Générer le document avec l'application",
+      "DOC_EXISTING": "Utiliser le document déjà généré",
+      "DOC_UPLOAD": "Joindre un PDF",
+      "DOC_UPLOAD_ONLY": "L'application ne génère pas ce document : joignez le PDF à remettre au collaborateur.",
+      "DOC_LANG": "Langue du document",
+      "LANG_fr": "Français",
+      "LANG_en": "Anglais",
+      "PREVIEW": "Aperçu",
+      "FILE": "Document PDF",
+      "FILE_OPTIONAL": "Document PDF (facultatif)",
+      "REPLY_HELP": "Écrivez votre réponse : le collaborateur la reçoit et la demande est clôturée.",
+      "REFUSE_HELP": "La demande est clôturée sans rien modifier. Le collaborateur reçoit le motif.",
+      "REASON": "Motif du refus",
+      "REASON_PH": "Expliquez pourquoi la demande est refusée…",
+      "ANSWER": "Réponse au collaborateur",
+      "ANSWER_PH": "Votre réponse…",
+      "COMMENT": "Commentaire (facultatif)",
+      "COMMENT_PH": "Visible par le collaborateur…",
+      "CANCEL": "Annuler",
+      "SUBMIT_REFUSE": "Refuser et clôturer",
+      "SUBMIT_FIRST": "Valider la première étape",
+      "SUBMIT_APPLY": "Appliquer et clôturer",
+      "SUBMIT_ACCEPT": "Accepter et clôturer",
+      "DONE_APPROVED": "Demande acceptée et clôturée.",
+      "DONE_PENDING_L2": "Première validation enregistrée. Une deuxième personne doit maintenant valider.",
+      "DONE_REJECTED": "Demande refusée et clôturée.",
+      "EFFECT": {
+        "UPDATE_PROFILE": "Accepter met à jour le dossier du collaborateur et clôture la demande. Vous verrez l'ancienne et la nouvelle valeur avant de confirmer.",
+        "PROVIDE_DOCUMENT": "Accepter remet le document au collaborateur, généré par l'application ou joint par vous, et clôture la demande.",
+        "REPLY": "Accepter envoie votre réponse au collaborateur et clôture la demande.",
+        "FIRST": "Accepter enregistre la première validation. Une deuxième personne devra confirmer avant que la demande soit exécutée."
+      },
+      "WHY_NOT": {
+        "OWN": "C'est votre propre demande : un collègue des RH doit la traiter.",
+        "SAME_APPROVER": "Vous avez fait la première validation : une autre personne doit faire la deuxième.",
+        "NO_RIGHT": "Vous n'avez pas le droit de décider à cette étape de la demande."
+      }
     }
   },
   "IT_PROVISIONING": {

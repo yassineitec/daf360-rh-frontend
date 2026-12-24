@@ -38,7 +38,8 @@ import {
   RecruitmentValidationSectionComponent,
   RECRUITMENT_APPROVE_PERMISSION,
 } from '../recruitment-demands/recruitment-validation-section.component';
-import { REQUESTS_ACCESS } from './requests-access';
+import { REQUESTS_ACCESS, decisionAccess } from './requests-access';
+import { RequestDecisionModalComponent } from './request-decision-modal.component';
 type MainTab = 'other' | 'recruitment';
 
 const ACTIVE_STATUSES: RequestStatus[] = ['SUBMITTED', 'IN_REVIEW', 'PENDING_L2'];
@@ -86,6 +87,8 @@ interface RequestCard {
   cancelDisabledReason: string | null;
   /** The caller's own request — four-eyes: no « Approuver » on it (review RH-017). */
   isOwn: boolean;
+  /** The caller may decide on it at its current step (V167). */
+  canDecide: boolean;
   source: EmployeeRequest;
 }
 
@@ -104,6 +107,7 @@ interface RequestCard {
     TabsComponent,
     TranslatePipe,
     PageGuideComponent,
+    RequestDecisionModalComponent,
   ],
   template: `
     <!-- Canonical page per UI-PLAYBOOK §1: daf-page owns the 32px rhythm, so there are no
@@ -197,6 +201,13 @@ interface RequestCard {
           (viewChange)="setView($event)"
           [table]="tableSection()?.table() ?? null" />
 
+        @if (loadError(); as message) {
+          <div class="flex flex-wrap items-center gap-2 rounded-xl bg-danger/10 px-4 py-3 text-[13px] text-danger" role="alert">
+            <span class="material-symbols-outlined text-[18px]">error</span>
+            {{ message }}
+          </div>
+        }
+
         <!-- Both views render at every width: the card grid goes 1 → 2 → 3 columns, the
              table scrolls horizontally inside daf-data-table (same as /rh/it-provisioning). -->
         @if (viewMode() === 'grid') {
@@ -238,6 +249,13 @@ interface RequestCard {
 
     </daf-page>
 
+    <!-- « Accepter »: same window as the request page, it shows what will be done. -->
+    <app-request-decision-modal
+      [requestId]="acceptId()"
+      mode="accept"
+      (closed)="acceptId.set(null)"
+      (decided)="onDecided($event)" />
+
     <!-- The guide opens the tab each step is about (tabChange carries the tab id). -->
     <rh-page-guide storageKey="requests" [steps]="guideSteps()" (tabChange)="onMainTabChange($event)" />
   `,
@@ -277,6 +295,9 @@ export class RequestListComponent implements OnInit {
    */
   firstLoad = signal(true);
   loading = signal(false);
+  loadError = signal<string | null>(null);
+  /** The request whose « Accepter » window is open. */
+  acceptId = signal<number | null>(null);
   allRows = signal<EmployeeRequest[]>([]);
   total = signal(0);
   totalPages = signal(1);
@@ -320,8 +341,8 @@ export class RequestListComponent implements OnInit {
   protected readonly statusBadge = (s: string) => statusBadge(s, this.translate);
 
   /**
-   * The « Demande RH » tab, its KPIs and « Approuver » — review RH-017: exactly what
-   * POST /api/hr/requests/{id}/process checks (HR_UPDATE_PROFILE), not isHrManager | isAdmin.
+   * The « Demande RH » tab and its KPIs — review RH-017: what GET /api/hr/requests accepts (the
+   * HR desk, or the second approver), not isHrManager | isAdmin. Who may accept: `canDecide`.
    */
   canViewInbox = computed(() =>
     REQUESTS_ACCESS.HR_REQUESTS.some(p => this.userStore.hasPermission(p)));
@@ -411,8 +432,8 @@ export class RequestListComponent implements OnInit {
   }
 
   currentPaysId = computed(() => this.userStore.currentUser()?.paysId ?? 1);
-  /** Officer id for `processRequest` — same field the officer inbox uses, distinct from
-   *  `currentProfileId` (the employee-side id used for ownership checks and cancelling). */
+  /** The signed-in user as an approver — distinct from `currentProfileId` (the employee-side
+   *  id used for ownership checks and cancelling). */
   currentUserId = computed(() => this.userStore.currentUser()?.userId ?? 0);
   currentProfileId = computed(() => {
     const u = this.userStore.currentUser();
@@ -604,6 +625,11 @@ export class RequestListComponent implements OnInit {
         submissionDate: r.submissionDate,
         cancelDisabledReason: this.cancelDisabledReason(r),
         isOwn: r.employeeProfileId === this.currentProfileId(),
+        canDecide: decisionAccess(r, {
+          userId: this.currentUserId(),
+          profileId: this.currentProfileId(),
+          has: code => this.userStore.hasPermission(code),
+        }) === 'OK',
         source: r,
       };
     });
@@ -617,7 +643,7 @@ export class RequestListComponent implements OnInit {
   onItemAction(action: RequestCardAction, item: RequestCardItem): void {
     switch (action) {
       case 'view':    this.viewDetail(item.id); break;
-      case 'approve': this.approve(item.source); break;
+      case 'approve': this.acceptId.set(item.id); break;
       case 'cancel':
         // The table greys the button out; this guard also covers a stale click.
         if (!item.cancelDisabledReason) this.cancel(item.source);
@@ -722,7 +748,9 @@ export class RequestListComponent implements OnInit {
     const sort = this.sort() ?? undefined;
     // Vue RH : les drapeaux de la navbar (absent = tout le périmètre du rôle), au lieu du
     // pays de l'utilisateur (`?? 1`) — que le serveur, sans statut, ignorait (tous les pays).
-    const filter = { paysId: this.pays(), sort, page: this.page(), size: this.pageSize() };
+    // `open` : les demandes à traiter seulement. Sans lui, la page rapportait tous les statuts et
+    // une demande ouverte pouvait rester cachée derrière une page de demandes déjà décidées.
+    const filter = { paysId: this.pays(), sort, page: this.page(), size: this.pageSize(), open: true };
     const seq = ++this.loadSeq;
     this.svc
       .listRequests(filter)
@@ -739,6 +767,8 @@ export class RequestListComponent implements OnInit {
         // Cleared whether or not the call succeeded: on failure the page must render its
         // real (empty) state, not sit on a skeleton forever.
         this.firstLoad.set(false);
+        // A failed load must not read as « no request ».
+        this.loadError.set(res ? null : this.translate.instant('REQUESTS.LIST.ERR_LOAD'));
         if (res) {
           this.allRows.set(res.content);
           this.total.set(res.totalElements);
@@ -786,27 +816,9 @@ export class RequestListComponent implements OnInit {
       });
   }
 
-  /** processRequest — gated by `canViewInbox` (HR_UPDATE_PROFILE), never on one's own request. */
-  async approve(row: EmployeeRequest) {
-    if (!(await this.confirm.ask({
-      title: this.translate.instant('REQUESTS.APPROVE.TITLE'),
-      message: this.translate.instant('REQUESTS.APPROVE.MESSAGE'),
-      confirmLabel: this.translate.instant('REQUESTS.APPROVE.CONFIRM'),
-      cancelLabel: this.translate.instant('REQUESTS.APPROVE.BACK'),
-    }))) return;
-    this.svc
-      .processRequest(row.id, this.currentUserId(), 'APPROVED', this.translate.instant('REQUESTS.DRAWER.DEFAULT_APPROVE_COMMENT'))
-      .pipe(catchError(() => of(null)))
-      .subscribe((updated) => {
-        if (updated) {
-          this.allRows.update((rs) => rs.map((r) => (r.id === updated.id ? updated : r)));
-          this.notification.success(
-            this.translate.instant('REQUESTS.APPROVE.SUCCESS'),
-            this.translate.instant('REQUESTS.APPROVE.SUCCESS_TITLE'));
-        } else {
-          this.notification.error(this.translate.instant('REQUESTS.APPROVE.ERROR'));
-        }
-      });
+  /** Accepted: a closed request leaves the page (activeRows), a first approval changes status. */
+  onDecided(updated: EmployeeRequest): void {
+    this.allRows.update((rs) => rs.map((r) => (r.id === updated.id ? updated : r)));
   }
 
   /** Computes a pseudo SLA deadline from submission + defaultSlaDays (we use 3 days as default). */

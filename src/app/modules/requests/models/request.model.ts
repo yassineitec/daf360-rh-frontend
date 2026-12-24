@@ -19,6 +19,24 @@ export const STATUS_STEPS: RequestStatus[] = [
 // ─────────────────────────────────────────────────────────────────────────────
 // API DTOs
 // ─────────────────────────────────────────────────────────────────────────────
+/** What accepting a request does (V167) — set per type in /rh/admin › Types de demandes. */
+export type RequestAction = 'UPDATE_PROFILE' | 'PROVIDE_DOCUMENT' | 'REPLY';
+
+/** One profile field of a request: what the employee has, asked for, and what HR kept. */
+export interface RequestFieldValue {
+  field:        string;
+  current:      string | null;
+  requested:    string | null;
+  /** Id behind `requested` when it comes from a list (bank). */
+  requestedRef: string | null;
+  applied:      string | null;
+  appliedRef:   string | null;
+  maxLength:    number;
+  sensitive:    boolean;
+  /** The caller may not read it: the values are hidden. */
+  masked:       boolean;
+}
+
 export interface RequestType {
   id:                  number;
   paysId:              number;
@@ -31,6 +49,8 @@ export interface RequestType {
   defaultSlaDays:      number;
   documentTemplateUrl: string | null;
   isActive:            boolean;
+  acceptanceAction?:   RequestAction;
+  targetFields?:       string[];
 }
 
 export interface EmployeeRequest {
@@ -57,6 +77,38 @@ export interface EmployeeRequest {
   /** `pays.english_label` — null when absent (the UI then shows `paysName`). */
   paysNameEn?:         string | null;
   approvals?:          ApprovalSummary[];
+  // ── V167: a request is completed when it is accepted ──
+  takenInChargeAt?:     string | null;
+  assignedOfficerName?: string | null;
+  /** What the employee wrote. */
+  employeeMessage?:     string | null;
+  /** Refusal reason or acceptance answer. */
+  decisionComment?:     string | null;
+  acceptanceAction?:    RequestAction;
+  approvalLevel?:       'L1' | 'L2';
+  canGenerateDocument?: boolean;
+  /** Languages the application can really write it in; request page only. */
+  documentLanguages?:   ('fr' | 'en')[] | null;
+  /** Request page only, null in lists. */
+  fields?:              RequestFieldValue[] | null;
+}
+
+/** Body of POST /requests/{id}/process. */
+export interface RequestDecision {
+  decision: 'APPROVED' | 'REJECTED';
+  comment?: string;
+  /** Values to write, by field code (the bank by its id). */
+  changes?: Record<string, string>;
+  lang?:    'fr' | 'en';
+}
+
+/**
+ * What the employee wrote. The fallback covers an rh-service older than V167, which kept the
+ * message and the refusal reason in the same column.
+ */
+export function employeeMessageOf(r: EmployeeRequest): string | null {
+  if (r.employeeMessage) return r.employeeMessage;
+  return r.decisionComment || r.status === 'REJECTED' ? null : r.closureComment;
 }
 
 export interface ApprovalSummary {
@@ -88,6 +140,8 @@ export interface RequestFilter {
   sort?:      string;
   page?:      number;
   size?:      number;
+  /** Undecided requests only. */
+  open?:      boolean;
 }
 
 export interface PageResponse<T> {
