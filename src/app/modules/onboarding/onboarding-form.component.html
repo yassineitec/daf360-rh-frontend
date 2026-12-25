@@ -42,9 +42,30 @@
       {{ successMsg() }}
     </div>
   }
+  <!-- Already hired: the employee file exists (onboarding submitted, or hired straight
+       from the candidate page). The server refuses draft and completion, so the wizard
+       is locked read-only and the banner links to the profile. -->
+  @if (alreadyHired()) {
+    <div class="flex flex-col gap-3 rounded-xl bg-success/10 px-4 py-3 text-success sm:flex-row sm:items-center sm:justify-between"
+         role="status" data-guide="already-hired">
+      <div class="flex items-start gap-2">
+        <span class="material-symbols-outlined mt-0.5 text-[18px]">how_to_reg</span>
+        <div class="flex flex-col gap-0.5">
+          <p class="text-sm font-bold">{{ 'ONBOARDING.FORM.HIRED.TITLE' | translate }}</p>
+          <p class="text-[13px]">{{ (hiredProfileId() ? 'ONBOARDING.FORM.HIRED.TEXT' : 'ONBOARDING.FORM.HIRED.TEXT_NO_PROFILE') | translate }}</p>
+        </div>
+      </div>
+      @if (hiredProfileId()) {
+        <daf-button class="shrink-0"
+          [options]="{ variant: 'secondary', size: 'sm', iconStart: 'person',
+                       label: ('ONBOARDING.FORM.HIRED.OPEN_PROFILE' | translate) }"
+          (onClick)="openHiredProfile()" />
+      }
+    </div>
+  }
   <!-- IT gate (V163): the whole file is locked until IT assigns the Microsoft 365 email.
        Same banner shape as above, with a title and the « Relancer l'IT » action. -->
-  @if (itBlocked()) {
+  @if (itBlocked() && !alreadyHired()) {
     <div class="flex flex-col gap-3 rounded-xl bg-danger/10 px-4 py-3 text-danger sm:flex-row sm:items-center sm:justify-between"
          role="alert" data-guide="it-gate">
       <div class="flex items-start gap-2">
@@ -114,7 +135,7 @@
                      the input (same fix as the profile page). -->
                 <daf-button
                   class="absolute -bottom-1 -right-1 opacity-70 transition-opacity hover:opacity-100"
-                  [options]="{ variant: 'primary', pill: true, size: 'sm', iconStart: 'photo_camera', disabled: itBlocked() }"
+                  [options]="{ variant: 'primary', pill: true, size: 'sm', iconStart: 'photo_camera', disabled: locked() }"
                   [title]="'ONBOARDING.FORM.PHOTO_CHANGE' | translate"
                   (onClick)="photoInput.click()" />
                 <input #photoInput type="file" accept="image/jpeg,image/png,image/webp" hidden
@@ -354,8 +375,8 @@
           <!-- `inert` while the IT gate is closed: nothing in the step can be focused or
                typed into (lib fields included), and the faded look says why. -->
           <div class="min-h-64" style="--color-primary: var(--color-tertiary);"
-               [class.opacity-50]="itBlocked()" [class.pointer-events-none]="itBlocked()"
-               [attr.inert]="itBlocked() ? '' : null">
+               [class.opacity-50]="locked()" [class.pointer-events-none]="locked()"
+               [attr.inert]="locked() ? '' : null">
             @if (currentStep() === 1) {
               <app-step-identity [data]="draftData()" [formInfo]="fd" (changed)="onStepChanged($event)" />
             }
@@ -408,7 +429,7 @@
         (onClick)="goBack()" />
       @if (currentStep() > 1) {
         <daf-button
-          [options]="{ variant: 'ghost', label: ('ONBOARDING.FORM.PREV' | translate), iconStart: 'arrow_back', disabled: itBlocked() }"
+          [options]="{ variant: 'ghost', label: ('ONBOARDING.FORM.PREV' | translate), iconStart: 'arrow_back', disabled: locked() }"
           (onClick)="prevStep()" />
       }
     </div>
@@ -417,16 +438,16 @@
          stays so HR can leave. -->
     <div class="flex items-center gap-2.5">
       <daf-button
-        [options]="{ variant: 'secondary', label: ((saving() ? 'ONBOARDING.FORM.SAVING' : 'ONBOARDING.FORM.SAVE_DRAFT') | translate), iconStart: 'save', disabled: saving() || itBlocked(), loading: saving() }"
+        [options]="{ variant: 'secondary', label: ((saving() ? 'ONBOARDING.FORM.SAVING' : 'ONBOARDING.FORM.SAVE_DRAFT') | translate), iconStart: 'save', disabled: saving() || locked(), loading: saving() }"
         (onClick)="onSaveDraft()" />
 
       @if (currentStep() < totalSteps) {
         <daf-button
-          [options]="{ variant: 'teal', label: ((currentStep() === 1 ? 'ONBOARDING.FORM.CREATE_AND_NEXT' : 'ONBOARDING.FORM.NEXT') | translate), iconEnd: 'arrow_forward', disabled: itBlocked() }"
+          [options]="{ variant: 'teal', label: ((currentStep() === 1 ? 'ONBOARDING.FORM.CREATE_AND_NEXT' : 'ONBOARDING.FORM.NEXT') | translate), iconEnd: 'arrow_forward', disabled: locked() }"
           (onClick)="nextStep()" />
       } @else {
         <daf-button
-          [options]="{ variant: 'teal', label: ('ONBOARDING.FORM.SUBMIT_CREATE' | translate), iconEnd: 'arrow_forward', disabled: submitting() || itBlocked(), loading: submitting() }"
+          [options]="{ variant: 'teal', label: ('ONBOARDING.FORM.SUBMIT_CREATE' | translate), iconEnd: 'arrow_forward', disabled: submitting() || locked(), loading: submitting() }"
           (onClick)="openConfirmModal()" />
       }
     </div>

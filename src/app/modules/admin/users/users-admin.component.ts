@@ -1,7 +1,7 @@
 import { Component, OnInit, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import {
-  AvatarComponent, AvatarData,
+  ActionMenuComponent, ActionMenuItem, AvatarComponent, AvatarData,
   ButtonComponent, DafCellDirective, DataTableComponent, FilterField, FilterResult,
   FormFieldComponent, MetricCardComponent, PaginationComponent, SearchToolbarComponent,
   SearchToolbarFilterConfig, SelectComponent, SelectOption, StatusBadgeComponent,
@@ -11,7 +11,6 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { environment } from '../../../../environments/environment';
 import { injectHeaderPays, paysHttpParam } from '../../../core/header-pays';
 import { DafModalComponent } from '../../../shared/daf-modal.component';
-import { TableActionComponent } from '../../../shared/table-action.component';
 import { NotificationService } from '../../../core/notification.service';
 import { getAvatarUrl, getInitials } from '../../../shared/utils/avatar.utils';
 import { BilingualRoleName, roleLabel } from '../../../shared/utils/admin-label.utils';
@@ -138,9 +137,9 @@ const PAGE_SIZE_OPTIONS = [10, 20, 50, 100];
   selector: 'app-users-admin',
   standalone: true,
   imports: [
-    MetricCardComponent, SearchToolbarComponent, PaginationComponent, DataTableComponent,
+    ActionMenuComponent, MetricCardComponent, SearchToolbarComponent, PaginationComponent, DataTableComponent,
     DafCellDirective, StatusBadgeComponent, AvatarComponent, ButtonComponent,
-    FormFieldComponent, SelectComponent, ToggleComponent, DafModalComponent, TableActionComponent,
+    FormFieldComponent, SelectComponent, ToggleComponent, DafModalComponent,
     TranslatePipe, PageGuideComponent,
   ],
   template: `
@@ -214,6 +213,9 @@ const PAGE_SIZE_OPTIONS = [10, 20, 50, 100];
                 @if (!u.lastLoginAt) {
                   <daf-badge [label]="'ADMIN.users.badges.neverLoggedIn' | translate" [options]="{ variant: 'neutral', size: 'sm', dot: true }" />
                 }
+                @if (!u.active) {
+                  <daf-badge [label]="'ADMIN.users.badges.archived' | translate" [options]="{ variant: 'danger', size: 'sm', dot: true }" />
+                }
               </div>
               <dl class="grid grid-cols-3 gap-2 text-center">
                 <div><dt class="text-body-sm text-on-surface-variant">{{ 'ADMIN.users.balances.conge' | translate }}</dt>
@@ -227,6 +229,12 @@ const PAGE_SIZE_OPTIONS = [10, 20, 50, 100];
                 <daf-button [label]="'ADMIN.users.editBalances' | translate" variant="secondary"
                             [options]="{ size: 'sm', iconStart: 'edit_calendar', fullWidth: true }"
                             (onClick)="openBalances(u)" />
+                @if (u.id !== myUserId()) {
+                  <daf-button [label]="(u.active ? 'ADMIN.users.archive' : 'ADMIN.users.unarchive') | translate"
+                              [variant]="u.active ? 'danger' : 'secondary'"
+                              [options]="{ size: 'sm', iconStart: u.active ? 'archive' : 'unarchive', fullWidth: true }"
+                              (onClick)="askArchive(u)" />
+                }
               }
             </div>
           } @empty {
@@ -261,26 +269,19 @@ const PAGE_SIZE_OPTIONS = [10, 20, 50, 100];
                 <daf-badge [label]="'ADMIN.users.badges.noProfileShort' | translate" [options]="{ variant: 'warning', size: 'sm', dot: true }" />
               }
               @if (!row['_s'].active) {
-                <daf-badge [label]="'ADMIN.users.badges.disabled' | translate" [options]="{ variant: 'danger', size: 'sm', dot: true }" />
+                <daf-badge [label]="'ADMIN.users.badges.archived' | translate" [options]="{ variant: 'danger', size: 'sm', dot: true }" />
               }
             </div>
           </ng-template>
 
           <ng-template dafCell="_actions" let-row>
             @if (canUpdate()) {
-            <div class="flex items-center justify-end gap-2">
-              <!-- A calendar, not a piggy bank: these are days off, not money. -->
-              <rh-table-action id="edit" icon="edit_calendar" [tooltip]="'ADMIN.users.editBalancesTooltip' | translate"
-                               (action)="openBalances(row['_s'])" />
-              <!-- The icon shows what the click WILL DO, not what the row currently is:
-                   on a person it offers to withdraw them, on a technical account to restore. -->
-              <rh-table-action id="toggle"
-                               [icon]="row['_s'].employee ? 'person_remove' : 'person_add'"
-                               [tooltip]="(row['_s'].employee
-                                 ? 'ADMIN.users.toTechnicalTooltip'
-                                 : 'ADMIN.users.toPersonTooltip') | translate"
-                               (action)="onToggleEmployee(row['_s'])" />
-            </div>
+              <!-- Un menu ⋮ par ligne : Modifier les soldes, Reclasser, Archiver / Désarchiver
+                   (absent sur sa propre ligne — voir rowMenu). -->
+              <div class="flex justify-end">
+                <daf-action-menu [items]="row['_menu']" [config]="{ label: ('ADMIN.users.actionsMenu' | translate) }"
+                                 (itemClick)="onRowMenu(row['_s'], $event.id)" />
+              </div>
             }
           </ng-template>
 
@@ -337,6 +338,33 @@ const PAGE_SIZE_OPTIONS = [10, 20, 50, 100];
         <daf-button [label]="'ADMIN.users.actions.save' | translate" variant="teal"
                     [options]="{ loading: savingBalances() }"
                     (onClick)="submitBalances()" />
+      </div>
+    </app-daf-modal>
+
+    <!-- ── Archiver / Désarchiver ─────────────────────────────────────────── -->
+    <app-daf-modal [title]="((archiveTarget()?.active ?? true) ? 'ADMIN.users.archiveModal.title' : 'ADMIN.users.archiveModal.unarchiveTitle') | translate"
+               [visible]="!!archiveTarget()" size="md" [hasFooter]="true" (closed)="archiveTarget.set(null)">
+      @if (archiveTarget(); as u) {
+        <div class="flex flex-col gap-4">
+          <div class="flex items-center gap-3">
+            <daf-avatar [data]="avatarData(u)" size="lg" />
+            <div class="min-w-0">
+              <p class="truncate font-semibold">{{ u.fullName }}</p>
+              <p class="truncate text-body-sm text-on-surface-variant">{{ u.email }}</p>
+            </div>
+          </div>
+          <p class="rounded-lg px-3 py-2 text-body-sm"
+             [class]="u.active ? 'bg-danger/10 text-danger' : 'bg-surface-container-low text-on-surface-variant'">
+            {{ (u.active ? 'ADMIN.users.archiveModal.archiveHelp' : 'ADMIN.users.archiveModal.unarchiveHelp') | translate }}
+          </p>
+        </div>
+      }
+      <div slot="footer">
+        <daf-button [label]="'ADMIN.users.actions.cancel' | translate" variant="secondary" (onClick)="archiveTarget.set(null)" />
+        <daf-button [label]="((archiveTarget()?.active ?? true) ? 'ADMIN.users.archive' : 'ADMIN.users.unarchive') | translate"
+                    [variant]="(archiveTarget()?.active ?? true) ? 'danger' : 'teal'"
+                    [options]="{ loading: archiving() }"
+                    (onClick)="confirmArchive()" />
       </div>
     </app-daf-modal>
 
@@ -399,6 +427,8 @@ export class UsersAdminComponent implements OnInit {
    * a GET_USERS reader saw them and got a 403.
    */
   readonly canUpdate = computed(() => this.userStore.hasPermission('UPDATE_USER'));
+  /** Sa propre ligne n'a pas de bouton Archiver (le serveur refuse aussi l'auto-archivage). */
+  readonly myUserId = computed(() => this.userStore.currentUser()?.userId ?? null);
   private readonly notify = inject(NotificationService);
   private readonly translate = inject(TranslateService);
   private readonly base = `${environment.hrApiUrl}/api/hr/admin/users`;
@@ -416,6 +446,8 @@ export class UsersAdminComponent implements OnInit {
   readonly employeeFilter = signal<string>('');
   readonly roleFilter = signal<string>('');
   readonly onlyMissing = signal(false);
+  /** '' = tous, 'active' = actifs, 'archived' = archivés. */
+  readonly statusFilter = signal<string>('');
   readonly currentPage = signal(0);
   readonly pageSize = signal(PAGE_SIZE);
   readonly pageSizeOptions = PAGE_SIZE_OPTIONS;
@@ -424,11 +456,15 @@ export class UsersAdminComponent implements OnInit {
   /** Vue, recherche, filtres et page gardés tant qu'on reste dans /rh/admin (voir `rememberAdminState`). */
   private readonly memory = rememberAdminState('users', {
     viewMode: this.viewMode, search: this.search, employeeFilter: this.employeeFilter,
-    roleFilter: this.roleFilter, onlyMissing: this.onlyMissing,
+    roleFilter: this.roleFilter, onlyMissing: this.onlyMissing, statusFilter: this.statusFilter,
     currentPage: this.currentPage, pageSize: this.pageSize,
   });
 
   readonly propagating = signal(false);
+
+  /** Compte dont la pop-up Archiver / Désarchiver est ouverte (null = fermée). */
+  readonly archiveTarget = signal<AdminUserRow | null>(null);
+  readonly archiving = signal(false);
 
   readonly showCreate = signal(false);
   readonly creating = signal(false);
@@ -527,6 +563,14 @@ export class UsersAdminComponent implements OnInit {
         placeholder: this.t('ADMIN.users.filters.all'),
         options: this.roleOptions().map(o => ({ value: String(o.value), label: o.label })),
       },
+      {
+        name: 'status', label: this.t('ADMIN.users.filters.status'), type: 'select',
+        placeholder: this.t('ADMIN.users.filters.all'),
+        options: [
+          { value: 'active', label: this.t('ADMIN.users.filters.statusActive') },
+          { value: 'archived', label: this.t('ADMIN.users.filters.statusArchived') },
+        ],
+      },
       { name: 'missing', label: this.t('ADMIN.users.filters.onlyMissing'), type: 'checkbox' },
     ];
   });
@@ -541,6 +585,7 @@ export class UsersAdminComponent implements OnInit {
       initialValues: {
         employee: this.employeeFilter() ? [this.employeeFilter()] : [],
         role:     this.roleFilter()     ? [this.roleFilter()]     : [],
+        status:   this.statusFilter()   ? [this.statusFilter()]   : [],
         missing:  this.onlyMissing(),
       },
     };
@@ -553,6 +598,7 @@ export class UsersAdminComponent implements OnInit {
     const emp = this.employeeFilter();
     const role = this.roleFilter();
     const missing = this.onlyMissing();
+    const status = this.statusFilter();
     return this.users().filter(u => {
       const matchesTerm = !term
         || u.fullName.toLowerCase().includes(term)
@@ -561,7 +607,8 @@ export class UsersAdminComponent implements OnInit {
         || (u.employeeId ?? '').toLowerCase().includes(term);
       const matchesEmp = !emp || String(u.employee) === emp;
       const matchesRole = !role || String(u.roleId) === role;
-      return matchesTerm && matchesEmp && matchesRole
+      const matchesStatus = !status || (status === 'archived' ? !u.active : u.active);
+      return matchesTerm && matchesEmp && matchesRole && matchesStatus
         && (!missing || !u.hasProfile);
     });
   });
@@ -629,7 +676,7 @@ export class UsersAdminComponent implements OnInit {
       sortAccessor: (r) => (r['_s'] as AdminUserRow).lastLoginAt ?? '' },
     // A real width, not `1%`: `resizableColumns` puts the table in `table-layout: fixed`,
     // where a declared width is honoured literally and 1% would collapse the icons.
-    { key: '_actions', label: '', align: 'right', width: '104px' },
+    { key: '_actions', label: '', align: 'right', width: '64px' },
   ]; });
 
   readonly tableRows = computed<TableRow[]>(() => {
@@ -644,6 +691,7 @@ export class UsersAdminComponent implements OnInit {
       soldeMaladie: this.days(u.soldeMaladie),
       soldeTeletravail: this.days(u.soldeTeletravail),
       _avatar: this.avatarData(u),
+      _menu: this.rowMenu(u),
       // `_s` keeps the source row reachable from the custom cells.
       _s: u,
     }));
@@ -747,6 +795,7 @@ export class UsersAdminComponent implements OnInit {
     this.employeeFilter.set(this.scalar(r['employee']) ?? '');
     this.roleFilter.set(this.scalar(r['role']) ?? '');
     this.onlyMissing.set(r['missing'] === true);
+    this.statusFilter.set(this.scalar(r['status']) ?? '');
     this.currentPage.set(0);
   }
 
@@ -868,6 +917,62 @@ export class UsersAdminComponent implements OnInit {
         this.propagate({ silentOnSuccess: true });
       },
       error: () => this.notify.error(this.t('ADMIN.users.messages.toggleError')),
+    });
+  }
+
+  // ── Row menu ──────────────────────────────────────────────────────────────
+
+  /** Les entrées du menu ⋮ d'une ligne — Archiver n'y est pas pour son propre compte. */
+  rowMenu(u: AdminUserRow): ActionMenuItem[] {
+    const items: ActionMenuItem[] = [
+      { id: 'balances', icon: 'edit_calendar', label: this.t('ADMIN.users.editBalances') },
+      { id: 'toggle', icon: u.employee ? 'person_remove' : 'person_add',
+        label: this.t(u.employee ? 'ADMIN.users.toTechnical' : 'ADMIN.users.toPerson') },
+    ];
+    if (u.id !== this.myUserId()) {
+      items.push(u.active
+        ? { id: 'archive', icon: 'archive', label: this.t('ADMIN.users.archive'), variant: 'danger' }
+        : { id: 'archive', icon: 'unarchive', label: this.t('ADMIN.users.unarchive') });
+    }
+    return items;
+  }
+
+  onRowMenu(u: AdminUserRow, id: string): void {
+    if (id === 'balances') this.openBalances(u);
+    else if (id === 'toggle') this.onToggleEmployee(u);
+    else if (id === 'archive') this.askArchive(u);
+  }
+
+  // ── Archive ───────────────────────────────────────────────────────────────
+
+  askArchive(u: AdminUserRow): void {
+    if (!this.canUpdate() || u.id === this.myUserId()) return;
+    this.archiveTarget.set(u);
+  }
+
+  /**
+   * Archiver = `Users.isActive = 0` : plus de connexion, plus de rafraîchissement de session,
+   * plus aucun appel accepté par le portail et le RH. Réversible, la fiche RH n'est pas
+   * touchée. Propagé ensuite à finance et à la paie, comme le changement de type de compte.
+   */
+  confirmArchive(): void {
+    const u = this.archiveTarget();
+    if (!u || this.archiving()) return;
+    const next = !u.active;
+    this.archiving.set(true);
+    this.http.patch<AdminUserRow>(`${this.base}/${u.id}/active`, { active: next }).subscribe({
+      next: updated => {
+        this.archiving.set(false);
+        this.archiveTarget.set(null);
+        this.users.update(list => list.map(x => (x.id === updated.id ? updated : x)));
+        this.notify.success(this.t(next ? 'ADMIN.users.messages.unarchived' : 'ADMIN.users.messages.archived',
+          { name: updated.fullName }));
+        this.propagate({ silentOnSuccess: true });
+      },
+      error: err => {
+        this.archiving.set(false);
+        this.notify.error(err?.error?.message ?? this.t('ADMIN.users.messages.archiveError'));
+      },
     });
   }
 

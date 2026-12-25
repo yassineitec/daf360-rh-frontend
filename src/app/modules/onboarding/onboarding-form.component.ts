@@ -184,7 +184,7 @@ export class OnboardingFormComponent implements OnInit, HasUnsavedChanges {
     return {
       chrome:         'header-only',
       labelDensity:   'quiet',
-      clickableSteps: !this.itBlocked(),
+      clickableSteps: !this.itBlocked(),   // a hired file stays browsable, read-only
       stepperLabel:   this.translate.instant('ONBOARDING.STEPPER_ARIA'),
     };
   });
@@ -212,6 +212,20 @@ export class OnboardingFormComponent implements OnInit, HasUnsavedChanges {
    * refuses draft, upload and completion too) and the alert offers « Relancer l'IT ».
    */
   readonly itBlocked = computed(() => this.formData()?.itBlocked ?? false);
+  /**
+   * The candidate is already HIRED: the employee file exists and the server refuses any
+   * draft or completion (ONBOARDING_STATUS_INVALID). The wizard stays readable but locked.
+   */
+  readonly alreadyHired   = computed(() => this.formData()?.candidateStatus === 'HIRED');
+  readonly hiredProfileId = computed(() => this.formData()?.employeeProfileId ?? null);
+  /** Nothing can be edited: IT gate, or the file is already closed. */
+  readonly locked = computed(() => this.itBlocked() || this.alreadyHired());
+
+  openHiredProfile(): void {
+    const id = this.hiredProfileId();
+    if (id) this.router.navigate(['/rh/profiles', id]);
+  }
+
   readonly reminding = signal(false);
   readonly reminderLastAt   = signal<string | null>(null);
   readonly reminderLastBy   = signal<string | null>(null);
@@ -435,7 +449,7 @@ export class OnboardingFormComponent implements OnInit, HasUnsavedChanges {
   }
 
   onSaveDraft(): void {
-    if (this.itBlocked()) return;
+    if (this.locked()) return;
     this.saving.set(true);
     const sent = JSON.stringify(this.draftData());
     this.service.saveDraft(this.candidateId(), this.draftData()).subscribe({
@@ -455,6 +469,7 @@ export class OnboardingFormComponent implements OnInit, HasUnsavedChanges {
 
   openConfirmModal(): void {
     const d = this.draftData();
+    if (this.alreadyHired()) return;
     // The whole file is locked until IT assigns the Microsoft 365 email (V163); the
     // profile is created on that account.
     if (this.itBlocked() || !this.ms365Email()) {

@@ -127,6 +127,8 @@ export interface OnboardingFormData {
   contractDocumentName?: string | null;
   // Meta
   candidateStatus: string;
+  /** Set only when the candidate is HIRED: the employee profile already created. */
+  employeeProfileId?: number | null;
   hasDraft:        boolean;
   draftSavedAt:    string | null;
 }
