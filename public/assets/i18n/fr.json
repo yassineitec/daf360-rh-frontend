@@ -3134,6 +3134,12 @@
       "IT_PENDING": "Compte IT en préparation",
       "TRACKER_IT_PENDING": "En cours côté IT — le dossier est bloqué en attendant",
       "ERR_IT_ACCOUNT_PENDING": "L'équipe IT n'a pas encore attribué l'email Microsoft 365. Le dossier est bloqué jusqu'à la fin du provisioning IT.",
+      "HIRED": {
+        "TITLE": "Candidat déjà embauché — dossier finalisé",
+        "TEXT": "L'onboarding est terminé : le dossier employé a déjà été créé. Ce formulaire est en lecture seule ; les modifications se font sur la fiche du collaborateur.",
+        "TEXT_NO_PROFILE": "Le candidat est marqué comme embauché, mais aucune fiche employé active n'a été trouvée. Contactez l'administrateur pour vérifier le dossier.",
+        "OPEN_PROFILE": "Voir la fiche"
+      },
       "IT_GATE": {
         "TITLE": "Onboarding bloqué — provisioning IT non terminé",
         "TEXT": "L'email professionnel n'a pas encore été attribué par l'IT. Le dossier sera débloqué dès que l'IT l'aura saisi.",
@@ -6868,7 +6874,8 @@
         "noProfile": "Sans dossier RH",
         "noProfileShort": "Sans dossier",
         "neverLoggedIn": "Jamais connecté",
-        "disabled": "Désactivé"
+        "disabled": "Désactivé",
+        "archived": "Archivé"
       },
       "balances": {
         "conge": "Congés",
@@ -6879,6 +6886,19 @@
       "editBalancesTooltip": "Modifier les soldes de congés",
       "toTechnicalTooltip": "Reclasser en compte technique — retire ce compte de toutes les listes de personnes",
       "toPersonTooltip": "Reclasser en personne réelle — le compte réapparaîtra dans les listes",
+      "archive": "Archiver",
+      "unarchive": "Restaurer",
+      "actionsMenu": "Actions",
+      "toTechnical": "Reclasser en compte technique",
+      "toPerson": "Reclasser en personne réelle",
+      "archiveTooltip": "Archiver ce compte — la personne ne pourra plus se connecter ni rien faire avec ce compte",
+      "unarchiveTooltip": "Restaurer ce compte — la personne pourra de nouveau se connecter",
+      "archiveModal": {
+        "title": "Archiver ce compte ?",
+        "unarchiveTitle": "Restaurer ce compte ?",
+        "archiveHelp": "La personne ne pourra plus se connecter, sa session en cours sera coupée et aucune action ne sera acceptée avec ce compte. Sa fiche RH n’est pas modifiée. Vous pourrez restaurer le compte à tout moment.",
+        "unarchiveHelp": "Le compte redevient actif : la personne pourra de nouveau se connecter et utiliser DAF360 avec ses droits habituels."
+      },
       "empty": "Aucun compte ne correspond à ces critères.",
       "perPage": "par page",
       "balanceModal": {
@@ -6923,6 +6943,9 @@
         "entity": "Entité",
         "role": "Rôle",
         "onlyMissing": "Sans dossier RH uniquement",
+        "status": "Statut",
+        "statusActive": "Actifs",
+        "statusArchived": "Archivés",
         "title": "Filtres",
         "apply": "Appliquer",
         "cancel": "Annuler",
@@ -6956,7 +6979,10 @@
         "syncNone": "Aucun module configuré pour la synchronisation.",
         "syncError": "Synchronisation impossible. La reprise automatique aura lieu sous 15 min.",
         "created": "Compte créé pour {{name}}.",
-        "createError": "Erreur lors de la création du compte."
+        "createError": "Erreur lors de la création du compte.",
+        "archived": "Compte de {{name}} archivé.",
+        "unarchived": "Compte de {{name}} restauré.",
+        "archiveError": "Erreur lors de l’archivage du compte."
       }
     },
     "contractAlerts": {

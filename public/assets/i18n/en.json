@@ -3134,6 +3134,12 @@
       "IT_PENDING": "IT account in progress",
       "TRACKER_IT_PENDING": "In progress on the IT side — the file is locked meanwhile",
       "ERR_IT_ACCOUNT_PENDING": "IT has not assigned the Microsoft 365 email yet. The file is locked until IT provisioning is done.",
+      "HIRED": {
+        "TITLE": "Candidate already hired — file completed",
+        "TEXT": "Onboarding is complete: the employee file has already been created. This form is read-only; changes are made on the employee's profile.",
+        "TEXT_NO_PROFILE": "The candidate is marked as hired, but no active employee profile was found. Contact the administrator to check the file.",
+        "OPEN_PROFILE": "Open profile"
+      },
       "IT_GATE": {
         "TITLE": "Onboarding locked — IT provisioning not finished",
         "TEXT": "IT has not assigned the work email yet. The file will unlock as soon as IT enters it.",
@@ -6868,7 +6874,8 @@
         "noProfile": "No HR file",
         "noProfileShort": "No file",
         "neverLoggedIn": "Never signed in",
-        "disabled": "Disabled"
+        "disabled": "Disabled",
+        "archived": "Archived"
       },
       "balances": {
         "conge": "Leave",
@@ -6879,6 +6886,19 @@
       "editBalancesTooltip": "Edit leave balances",
       "toTechnicalTooltip": "Reclassify as technical account — removes this account from every list of people",
       "toPersonTooltip": "Reclassify as real person — the account will reappear in the lists",
+      "archive": "Archive",
+      "unarchive": "Restore",
+      "actionsMenu": "Actions",
+      "toTechnical": "Reclassify as technical account",
+      "toPerson": "Reclassify as real person",
+      "archiveTooltip": "Archive this account — the person will no longer be able to sign in or do anything with it",
+      "unarchiveTooltip": "Restore this account — the person will be able to sign in again",
+      "archiveModal": {
+        "title": "Archive this account?",
+        "unarchiveTitle": "Restore this account?",
+        "archiveHelp": "The person will no longer be able to sign in, their current session will be cut off and no action will be accepted from this account. Their HR file is not changed. You can restore the account at any time.",
+        "unarchiveHelp": "The account becomes active again: the person will be able to sign in and use DAF360 with their usual rights."
+      },
       "empty": "No account matches these criteria.",
       "perPage": "per page",
       "balanceModal": {
@@ -6923,6 +6943,9 @@
         "entity": "Entity",
         "role": "Role",
         "onlyMissing": "Without HR file only",
+        "status": "Status",
+        "statusActive": "Active",
+        "statusArchived": "Archived",
         "title": "Filters",
         "apply": "Apply",
         "cancel": "Cancel",
@@ -6956,7 +6979,10 @@
         "syncNone": "No module configured for synchronization.",
         "syncError": "Synchronization failed. Automatic recovery will run within 15 min.",
         "created": "Account created for {{name}}.",
-        "createError": "Error while creating the account."
+        "createError": "Error while creating the account.",
+        "archived": "{{name}}’s account archived.",
+        "unarchived": "{{name}}’s account restored.",
+        "archiveError": "Error while archiving the account."
       }
     },
     "contractAlerts": {
