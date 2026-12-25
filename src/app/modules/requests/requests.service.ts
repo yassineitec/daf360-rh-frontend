@@ -4,7 +4,7 @@ import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import {
   EmployeeRequest, GeneratedDocument, PageResponse,
-  RequestFilter, RequestStatus, RequestType,
+  RequestDecision, RequestFilter, RequestStatus, RequestType,
 } from './models/request.model';
 
 @Injectable({ providedIn: 'root' })
@@ -26,6 +26,7 @@ export class RequestsService {
     if (filter.status)            params = params.set('status',    filter.status);
     if (filter.typeId   != null)  params = params.set('typeId',    filter.typeId);
     if (filter.paysId   != null)  params = params.set('paysId',    filter.paysId);
+    if (filter.open)              params = params.set('open',      true);
     if (filter.sort)              params = params.set('sort',      filter.sort);
     if (filter.page     != null)  params = params.set('page',      filter.page);
     if (filter.size     != null)  params = params.set('size',      filter.size ?? 20);
@@ -69,10 +70,28 @@ export class RequestsService {
   }
 
   // ── Officer processing ────────────────────────────────────────────────────
-  processRequest(id: number, officerId: number, decision: 'APPROVED' | 'REJECTED', comment: string): Observable<EmployeeRequest> {
-    return this.http.post<EmployeeRequest>(`${this.base}/requests/${id}/process`, {
-      officerId, decision, comment,
-    });
+  /** « Prendre en charge », or take over a colleague's request. */
+  takeCharge(id: number): Observable<EmployeeRequest> {
+    return this.http.post<EmployeeRequest>(`${this.base}/requests/${id}/take-charge`, null);
+  }
+
+  /** Accept (does the work and closes) or refuse; `file` = the PDF handed to the employee. */
+  processRequest(id: number, decision: RequestDecision, file?: File | null): Observable<EmployeeRequest> {
+    const url = `${this.base}/requests/${id}/process`;
+    if (!file) return this.http.post<EmployeeRequest>(url, decision);
+    const fd = new FormData();
+    fd.append('decision', new Blob([JSON.stringify(decision)], { type: 'application/json' }));
+    fd.append('file', file, file.name);
+    return this.http.post<EmployeeRequest>(url, fd);
+  }
+
+  /** The PDF as accepting would generate it — nothing is saved. */
+  previewDocument(id: number, lang: 'fr' | 'en'): Observable<Blob> {
+    return this.http.get(`${this.base}/requests/${id}/document/preview`, { params: { lang }, responseType: 'blob' });
+  }
+
+  documentFile(id: number, documentId: number): Observable<Blob> {
+    return this.http.get(`${this.base}/requests/${id}/document/${documentId}/file`, { responseType: 'blob' });
   }
 
   // ── Documents ─────────────────────────────────────────────────────────────

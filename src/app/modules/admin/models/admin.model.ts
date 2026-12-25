@@ -142,7 +142,13 @@ export interface RequestTypeCatalog {
   defaultSlaDays:      number;
   documentTemplateUrl: string | null;
   isActive:            boolean;
+  /** What accepting a request of this type does (V167). */
+  acceptanceAction?:   RequestAcceptanceAction;
+  /** Profile fields it changes — UPDATE_PROFILE only. */
+  targetFields?:       string[] | null;
 }
+
+export type RequestAcceptanceAction = 'UPDATE_PROFILE' | 'PROVIDE_DOCUMENT' | 'REPLY';
 
 export interface RequestTypeDto {
   paysId:       number;
@@ -155,6 +161,9 @@ export interface RequestTypeDto {
   category:     string;
   approvalLevel: 'L1' | 'L2';
   defaultSlaDays: number;
+  /** Absent = unchanged. */
+  acceptanceAction?: RequestAcceptanceAction;
+  targetFields?:     string[];
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

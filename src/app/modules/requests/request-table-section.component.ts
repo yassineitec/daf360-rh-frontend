@@ -166,8 +166,8 @@ export class RequestTableSectionComponent {
       actions: [
         { id: 'view', icon: 'visibility', tooltip: t('REQUESTS.LIST.VIEW_DETAIL'),
           onClick: (row) => this.emit('view', row) },
-        { id: 'approve', icon: 'check_circle', tooltip: t('REQUESTS.DETAIL.APPROVE_BTN'),
-          hidden: (row) => !this.canApprove() || !item(row).isActive || !!item(row).isOwn,
+        { id: 'approve', icon: 'check_circle', tooltip: t('REQUESTS.DECISION.ACCEPT_TITLE'),
+          hidden: (row) => !this.canApprove() || !item(row).isActive || !(item(row).canDecide ?? !item(row).isOwn),
           onClick: (row) => this.emit('approve', row) },
         // Kept visible but greyed when not allowed, like the card list's disabled button.
         { id: 'cancel', icon: 'cancel', variant: 'danger', tooltip: t('REQUESTS.DETAIL.CANCEL_BTN'),

@@ -3,7 +3,7 @@ import { catchError, of, tap } from 'rxjs';
 import { injectAdminViewPays, loadPerPays } from './admin-view-pays';
 import { AdminService }        from './admin.service';
 import { UserStore }           from '../../core/user.store';
-import { RequestTypeCatalog }  from './models/admin.model';
+import { RequestAcceptanceAction, RequestTypeCatalog }  from './models/admin.model';
 import { SpinnerComponent }    from '../../shared/spinner.component';
 import {
   SelectComponent, SelectOption,
@@ -39,6 +39,19 @@ const REQUEST_TYPE_SORT: Record<string, (t: RequestTypeCatalog) => string | numb
   defaultSlaDays: t => t.defaultSlaDays ?? null,       // the number, not "2 j"
   isActive:       t => (t.isActive ? 1 : 0),           // inactive first on an ascending sort
 };
+
+/**
+ * Profile fields a request may change — rh-service `RequestField` (V167): the server refuses any
+ * other, so keep them in step. Bank data needs two approvals; the photo only goes with its type.
+ */
+const PROFILE_FIELDS = [
+  'personalAddress', 'personalEmail', 'personalPhone',
+  'emergencyContactName', 'emergencyContactRelation', 'emergencyContactPhone',
+  'bank', 'iban', 'rib', 'bankAccountNumber',
+];
+const BANK_FIELDS = ['bank', 'iban', 'rib', 'bankAccountNumber'];
+const PHOTO_TYPE  = 'CHANGEMENT_PHOTO';
+const ACTIONS: RequestAcceptanceAction[] = ['UPDATE_PROFILE', 'PROVIDE_DOCUMENT', 'REPLY'];
 
 const CATEGORIES = ['DOCUMENT','PERSONAL_DATA_CHANGE','BANK_DETAILS','CAREER','OTHER'];
 const PAGE_SIZE = 5;
@@ -198,7 +211,8 @@ const PAGE_SIZE = 5;
             <daf-select
               [selected]="[form.approvalLevel]"
               [options]="approvalLevelOptions()"
-              [config]="{ label: ('ADMIN.catalog.requestTypes.fieldApprovalLevel' | translate), fullWidth: true }"
+              [config]="{ label: ('ADMIN.catalog.requestTypes.fieldApprovalLevel' | translate), fullWidth: true, disabled: needsTwo(),
+                          hint: needsTwo() ? ('ADMIN.catalog.requestTypes.bankNeedsTwo' | translate) : '' }"
               (selectedChange)="onApprovalLevelChange($event[0])"
             />
           </div>
@@ -210,6 +224,27 @@ const PAGE_SIZE = 5;
             />
           </div>
         </div>
+        <!-- What « Accepter » does on /rh/requests; the fields also make the self-service form. -->
+        <div class="field-row">
+          <daf-select
+            [selected]="[form.acceptanceAction]"
+            [options]="actionOptions()"
+            [config]="{ label: ('ADMIN.catalog.requestTypes.fieldAction' | translate), required: true, fullWidth: true,
+                        hint: ('ADMIN.catalog.requestTypes.actionHint.' + form.acceptanceAction | translate) }"
+            (selectedChange)="onActionChange($event[0])"
+          />
+        </div>
+        @if (form.acceptanceAction === 'UPDATE_PROFILE') {
+          <div class="field-row">
+            <daf-select
+              [selected]="form.targetFields"
+              [options]="targetFieldOptions()"
+              [config]="{ label: ('ADMIN.catalog.requestTypes.fieldTargets' | translate), required: true, multiple: true, fullWidth: true,
+                          hint: ('ADMIN.catalog.requestTypes.targetsHint' | translate) }"
+              (selectedChange)="onTargetFieldsChange($event)"
+            />
+          </div>
+        }
         <div class="field-row">
           <daf-form-field
             [options]="{ label: ('ADMIN.catalog.requestTypes.fieldDescription' | translate), type: 'textarea', rows: 2, fullWidth: true }"
@@ -231,7 +266,7 @@ const PAGE_SIZE = 5;
         <daf-button
           [label]="(editTarget() ? 'ADMIN.catalog.requestTypes.save' : 'ADMIN.catalog.requestTypes.create') | translate"
           variant="teal"
-          [options]="{ disabled: !form.typeCode || !form.displayNameFr || saving(), loading: saving() }"
+          [options]="{ disabled: !form.typeCode || !form.displayNameFr || saving() || (form.acceptanceAction === 'UPDATE_PROFILE' && !form.targetFields.length), loading: saving() }"
           (onClick)="save()"
         />
       </div>
@@ -347,6 +382,7 @@ export class RequestTypesAdminComponent {
     ...REQUEST_TYPE_SORT,
     displayNameFr: t => this.typeName(t) || null,
     category:      t => (t.category ? this.categoryLabel(t.category) : null),
+    acceptanceAction: t => this.actionLabel(t.acceptanceAction) || null,
   };
   readonly approvalLevelOptions = computed<SelectOption[]>(() => {
     this.translate.currentLang();
@@ -356,7 +392,43 @@ export class RequestTypesAdminComponent {
     ];
   });
 
-  form = { typeCode:'', displayNameFr:'', displayNameEn:'', description:'', descriptionEn:'', category:'DOCUMENT', approvalLevel:'L1' as 'L1'|'L2', defaultSlaDays:2 };
+  form = this.emptyForm();
+
+  private emptyForm() {
+    return { typeCode:'', displayNameFr:'', displayNameEn:'', description:'', descriptionEn:'', category:'DOCUMENT', approvalLevel:'L1' as 'L1'|'L2', defaultSlaDays:2,
+             acceptanceAction:'PROVIDE_DOCUMENT' as RequestAcceptanceAction, targetFields:[] as string[] };
+  }
+
+  /** What accepting does, in words. */
+  actionLabel(a: RequestAcceptanceAction | undefined): string {
+    return a ? this.translate.instant('ADMIN.catalog.requestTypes.action.' + a) : '';
+  }
+  readonly actionOptions = computed<SelectOption[]>(() => {
+    this.translate.currentLang();
+    return ACTIONS.map(a => ({ value: a, label: this.actionLabel(a) }));
+  });
+
+  /** The photo goes alone, with its own type. */
+  targetFieldOptions(): SelectOption[] {
+    this.translate.currentLang();
+    const codes = this.form.typeCode.trim() === PHOTO_TYPE ? ['photo'] : PROFILE_FIELDS;
+    return codes.map(c => ({ value: c, label: this.translate.instant('REQUESTS.FIELDS.' + c) }));
+  }
+
+  /** Bank data: two approvals, always — the server refuses less. */
+  needsTwo(): boolean {
+    return this.form.acceptanceAction === 'UPDATE_PROFILE' && this.form.targetFields.some(f => BANK_FIELDS.includes(f));
+  }
+
+  onActionChange(value: string | undefined): void {
+    this.form.acceptanceAction = ACTIONS.find(a => a === value) ?? 'REPLY';
+    if (this.form.acceptanceAction !== 'UPDATE_PROFILE') this.form.targetFields = [];
+  }
+
+  onTargetFieldsChange(values: string[]): void {
+    this.form.targetFields = [...values];
+    if (this.needsTwo()) this.form.approvalLevel = 'L2';
+  }
 
   readonly columns = computed<TableColumn[]>(() => {
     this.translate.currentLang();
@@ -368,6 +440,7 @@ export class RequestTypesAdminComponent {
       { key: 'displayNameFr', label: this.translate.instant('ADMIN.catalog.requestTypes.colLabel'), sortable: true },
       { key: 'category', label: this.translate.instant('ADMIN.catalog.requestTypes.colCategory'), sortable: true },
       { key: 'approvalLevel', label: this.translate.instant('ADMIN.catalog.requestTypes.colApproval'), sortable: true },
+      { key: 'acceptanceAction', label: this.translate.instant('ADMIN.catalog.requestTypes.colAction'), sortable: true },
       { key: 'defaultSlaDays', label: this.translate.instant('ADMIN.catalog.requestTypes.colSla'), align: 'center', sortable: true },
       { key: 'isActive', label: this.translate.instant('ADMIN.catalog.requestTypes.colActive'), align: 'center', sortable: true },
     ];
@@ -497,6 +570,7 @@ export class RequestTypesAdminComponent {
       displayNameFr: this.typeName(t),
       category: this.categoryLabel(t.category),
       approvalLevel: t.approvalLevel,
+      acceptanceAction: this.actionLabel(t.acceptanceAction),
       defaultSlaDays: t.defaultSlaDays + suffix,
       isActive: t.isActive,
       _source: t,
@@ -551,14 +625,14 @@ export class RequestTypesAdminComponent {
     this.editTarget.set(null);
     const main = this.view.main();
     this.formPaysId.set(main != null ? String(main) : '');
-    this.form = { typeCode:'', displayNameFr:'', displayNameEn:'', description:'', descriptionEn:'', category:'DOCUMENT', approvalLevel:'L1', defaultSlaDays:2 };
+    this.form = this.emptyForm();
     this.modalError.set(null);
     this.openModal(this.translate.instant('ADMIN.catalog.requestTypes.modalTitleNew'));
   }
 
   openEdit(t: RequestTypeCatalog) {
     this.editTarget.set(t);
-    this.form = { typeCode:t.typeCode, displayNameFr:t.displayNameFr, displayNameEn:t.displayNameEn, description:t.description??'', descriptionEn:t.descriptionEn??'', category:t.category, approvalLevel:t.approvalLevel, defaultSlaDays:t.defaultSlaDays };
+    this.form = { typeCode:t.typeCode, displayNameFr:t.displayNameFr, displayNameEn:t.displayNameEn, description:t.description??'', descriptionEn:t.descriptionEn??'', category:t.category, approvalLevel:t.approvalLevel, defaultSlaDays:t.defaultSlaDays, acceptanceAction:t.acceptanceAction ?? 'REPLY', targetFields:[...(t.targetFields ?? [])] };
     this.modalError.set(null);
     this.openModal(this.translate.instant('ADMIN.catalog.requestTypes.modalTitleEdit'));
   }
@@ -581,7 +655,7 @@ export class RequestTypesAdminComponent {
     this.saving.set(true);
     const dto = { paysId: pays, ...this.form };
     const obs = target ? this.svc.updateRequestType(target.id, dto) : this.svc.createRequestType(dto);
-    obs.pipe(catchError(err => { this.modalError.set(err?.error?.message ?? this.translate.instant('ADMIN.catalog.requestTypes.error')); this.saving.set(false); return of(null); }))
+    obs.pipe(catchError(err => { this.modalError.set(err?.error?.detail ?? err?.error?.message ?? this.translate.instant('ADMIN.catalog.requestTypes.error')); this.saving.set(false); return of(null); }))
        .subscribe(r => { this.saving.set(false); if (r) { this.modalRef?.close(); this.load(); } });
   }
 

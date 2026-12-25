@@ -24,6 +24,8 @@ export interface RequestCardItem {
   cancelDisabledReason: string | null;
   /** The caller's own request: no « Approuver » on it (four-eyes, review RH-017). */
   isOwn?: boolean;
+  /** The caller may decide on it at its current step (V167); absent = not told, isOwn decides. */
+  canDecide?: boolean;
   source: EmployeeRequest;
 }
 
@@ -108,8 +110,8 @@ export class RequestCardsSectionComponent {
     return this.items().map((item) => {
       const s = item.source.status;
       const actions: EntityCardAction[] = [];
-      if (this.canApprove() && item.isActive && !item.isOwn) {
-        actions.push({ id: 'approve', icon: 'check_circle', tooltip: t('REQUESTS.DETAIL.APPROVE_BTN'), iconColor: 'text-success' });
+      if (this.canApprove() && item.isActive && (item.canDecide ?? !item.isOwn)) {
+        actions.push({ id: 'approve', icon: 'check_circle', tooltip: t('REQUESTS.DECISION.ACCEPT_TITLE'), iconColor: 'text-success' });
       }
       if (!this.history() && !item.cancelDisabledReason) {
         actions.push({ id: 'cancel', icon: 'cancel', tooltip: t('REQUESTS.DETAIL.CANCEL_BTN'), variant: 'danger' });

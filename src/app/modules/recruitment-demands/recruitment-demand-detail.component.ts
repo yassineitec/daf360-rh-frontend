@@ -897,9 +897,14 @@ export class RecruitmentDemandDetailComponent implements OnInit {
   doReview(approved: boolean): void {
     const d = this.demand();
     if (!d) return;
+    // The server refuses a rejection without its reason.
+    if (!approved && !this.reviewComment.trim()) {
+      this.reviewError.set(this.translate.instant('RECRUITMENT_VALIDATION.ERR_COMMENT_REQUIRED'));
+      return;
+    }
     this.reviewing.set(true);
     this.reviewError.set(null);
-    this.svc.review(d.id, { approved, comment: this.reviewComment || null })
+    this.svc.review(d.id, { approved, comment: this.reviewComment.trim() || null })
       .pipe(catchError(err => { this.reviewError.set(err?.error?.detail ?? err?.error?.message ?? this.translate.instant('RECRUITMENT_DEMANDS.DETAIL.ERR')); this.reviewing.set(false); return of(null); }))
       .subscribe(updated => {
         if (updated) { this.demand.set(updated); }

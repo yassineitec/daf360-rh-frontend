@@ -7,18 +7,20 @@ import { SlicePipe } from '@angular/common';
 import { catchError, of } from 'rxjs';
 import {
   AvatarComponent, BadgeOptions, BreadcrumbItem, ButtonComponent, CardComponent, DrawerComponent,
-  FormFieldComponent, PageComponent, PageHeaderBadge, PageHeaderComponent,
+  PageComponent, PageHeaderBadge, PageHeaderComponent,
 } from '@khalilrebhiitec/daf360';
 import type { DrawerConfig } from '@khalilrebhiitec/daf360';
 import { RequestActivityComponent } from './request-activity.component';
 
 import { RequestsService }      from './requests.service';
-import { EmployeeRequest, GeneratedDocument, requestTypeName } from './models/request.model';
+import { EmployeeRequest, GeneratedDocument, employeeMessageOf, requestTypeName } from './models/request.model';
 import { PdfDownloadButtonComponent } from '../../shared/pdf-download-button/pdf-download-button.component';
 import { PdfDownloadService, GeneratedDocumentResponse } from '../../core/pdf/pdf-download.service';
 import { UserStore }       from '../../core/user.store';
 import { PROFILE_ACCESS }  from '../profiles/profile-access';
-import { REQUESTS_ACCESS } from './requests-access';
+import { REQUESTS_ACCESS, decisionAccess } from './requests-access';
+import { DecisionMode, RequestDecisionModalComponent } from './request-decision-modal.component';
+import { NotificationService } from '../../core/notification.service';
 import { ConfirmService }  from '../../core/confirm.service';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { PageGuideComponent } from '../../shared/guide/page-guide.component';
@@ -56,6 +58,7 @@ const GUIDE_STEPS: GuideStep[] = [
   { icon: 'waving_hand', titleKey: 'REQUESTS_GUIDE.DETAIL.WELCOME.TITLE', textKey: 'REQUESTS_GUIDE.DETAIL.WELCOME.TEXT' },
   { icon: 'bolt', titleKey: 'REQUESTS_GUIDE.DETAIL.HEADER.TITLE', textKey: 'REQUESTS_GUIDE.DETAIL.HEADER.TEXT', target: 'header' },
   { icon: 'gavel', titleKey: 'REQUESTS_GUIDE.DETAIL.ACTION.TITLE', textKey: 'REQUESTS_GUIDE.DETAIL.ACTION.TEXT', target: 'action' },
+  { icon: 'compare_arrows', titleKey: 'REQUESTS_GUIDE.DETAIL.VALUES.TITLE', textKey: 'REQUESTS_GUIDE.DETAIL.VALUES.TEXT', target: 'values' },
   { icon: 'description', titleKey: 'REQUESTS_GUIDE.DETAIL.CONTENT.TITLE', textKey: 'REQUESTS_GUIDE.DETAIL.CONTENT.TEXT' },
   { icon: 'help', titleKey: 'REQUESTS_GUIDE.DETAIL.END.TITLE', textKey: 'REQUESTS_GUIDE.DETAIL.END.TEXT' },
 ];
@@ -66,9 +69,9 @@ const GUIDE_STEPS: GuideStep[] = [
   imports: [
     BodyPortalDirective,
     RouterLink, SlicePipe, PdfDownloadButtonComponent,
-    AvatarComponent, ButtonComponent, CardComponent, FormFieldComponent, PageComponent,
+    AvatarComponent, ButtonComponent, CardComponent, PageComponent,
     PageHeaderComponent, TranslatePipe,
-    PageGuideComponent, DrawerComponent, RequestActivityComponent,
+    PageGuideComponent, DrawerComponent, RequestActivityComponent, RequestDecisionModalComponent,
   ],
   template: `
     <!-- Same daf-page/daf-page-header scaffold as the other detail pages (candidates,
@@ -88,11 +91,11 @@ const GUIDE_STEPS: GuideStep[] = [
               [options]="{ variant: 'ghost', size: 'sm', label: ('REQUESTS.DETAIL.CANCEL_BTN' | translate) }"
               (onClick)="cancelRequest()" />
           }
-          @if (canProcess()) {
+          @if (chargeKey(); as key) {
             <daf-button
-              [options]="{ variant: 'teal', size: 'sm', iconStart: 'task_alt',
-                           label: ('REQUESTS.DETAIL.TAKE_CHARGE' | translate) }"
-              (onClick)="scrollToAction()" />
+              [options]="{ variant: 'teal', size: 'sm', iconStart: 'assignment_ind', label: (key | translate),
+                           loading: charging(), disabled: charging() }"
+              (onClick)="takeCharge()" />
           }
         </ng-container>
       </daf-page-header>
@@ -146,7 +149,7 @@ const GUIDE_STEPS: GuideStep[] = [
                     <div class="flex items-center justify-between gap-3 text-[13px]">
                       <span class="text-on-surface-variant">{{ 'REQUESTS.DETAIL.OFFICER_KEY' | translate }}</span>
                       <span class="font-medium text-on-surface">
-                        {{ 'REQUESTS.DETAIL.OFFICER_NUMBER' | translate:{ id: req()!.assignedOfficerId } }}
+                        {{ req()!.assignedOfficerName || ('REQUESTS.DETAIL.OFFICER_NUMBER' | translate:{ id: req()!.assignedOfficerId }) }}
                       </span>
                     </div>
                   }
@@ -177,33 +180,29 @@ const GUIDE_STEPS: GuideStep[] = [
                 </div>
               </daf-card>
 
-              <!-- Action panel (officer, processable) — right under the Requérant card. -->
-              @if (canProcess()) {
+              <!-- Action panel, right under the Requérant card: what accepting will do, and the two
+                   decisions. When the caller cannot decide, it says why instead of vanishing. -->
+              @if (access() !== 'CLOSED') {
                 <daf-card [options]="{ variant: 'glass', padding: 'lg', radius: 'xl' }" id="rd-action-panel" data-guide="action">
                   <h3 class="m-0 mb-3 flex items-center gap-2 text-[13px] font-semibold uppercase tracking-wider text-on-surface-variant">
                     <span class="material-symbols-outlined text-[18px] text-warning">gavel</span>
                     {{ 'REQUESTS.DETAIL.ACTION_TITLE' | translate }}
                   </h3>
-                  <daf-form-field
-                    [options]="{ label: ('REQUESTS.DETAIL.COMMENT_LABEL' | translate), required: true, type: 'textarea', rows: 3,
-                                 placeholder: ('REQUESTS.DETAIL.COMMENT_PLACEHOLDER' | translate), fullWidth: true }"
-                    [value]="actionComment"
-                    (valueChange)="actionComment = $any($event) ?? ''" />
-                  @if (errorMsg()) {
-                    <p class="m-0 mt-2 text-[12px] text-danger">{{ errorMsg() }}</p>
+                  @if (access() === 'OK') {
+                    <p class="m-0 text-[13px] text-on-surface-variant">{{ effectKey() | translate }}</p>
+                    <div class="mt-4 flex flex-col gap-2.5">
+                      <daf-button
+                        [options]="{ variant: 'teal', size: 'lg', fullWidth: true, iconStart: 'check_circle',
+                                     label: ('REQUESTS.DETAIL.ACCEPT' | translate) }"
+                        (onClick)="decide('accept')" />
+                      <daf-button
+                        [options]="{ variant: 'danger', size: 'lg', fullWidth: true, iconStart: 'cancel',
+                                     label: ('REQUESTS.DETAIL.REJECT' | translate) }"
+                        (onClick)="decide('refuse')" />
+                    </div>
+                  } @else {
+                    <p class="m-0 text-[13px] text-on-surface-variant">{{ 'REQUESTS.DECISION.WHY_NOT.' + access() | translate }}</p>
                   }
-                  <div class="mt-4 flex flex-col gap-2.5">
-                    <daf-button
-                      [options]="{ variant: 'teal', size: 'lg', fullWidth: true, iconStart: 'check_circle',
-                                   disabled: !actionComment.trim() || saving(), loading: saving(),
-                                   label: ('REQUESTS.DETAIL.APPROVE' | translate) }"
-                      (onClick)="process('APPROVED')" />
-                    <daf-button
-                      [options]="{ variant: 'danger', size: 'lg', fullWidth: true, iconStart: 'cancel',
-                                   disabled: !actionComment.trim() || saving(),
-                                   label: ('REQUESTS.DETAIL.REJECT' | translate) }"
-                      (onClick)="process('REJECTED')" />
-                  </div>
                 </daf-card>
               }
             </div>
@@ -219,13 +218,47 @@ const GUIDE_STEPS: GuideStep[] = [
                 {{ 'REQUESTS.DETAIL.REASON_TITLE' | translate }}
               </h3>
               <p class="m-0 whitespace-pre-wrap text-[14px] leading-relaxed text-on-surface">
-                @if (req()!.closureComment) {
-                  "{{ req()!.closureComment }}"
+                @if (message(); as text) {
+                  "{{ text }}"
                 } @else {
                   {{ 'REQUESTS.DETAIL.NO_COMMENT' | translate }}
                 }
               </p>
             </daf-card>
+
+            <!-- Informations du dossier : avant → demandé → appliqué (les deux derniers sont gardés,
+                 les RH pouvant corriger une valeur). -->
+            @if (fields().length) {
+              <daf-card [options]="{ variant: 'glass', padding: 'lg', radius: 'xl' }" data-guide="values">
+                <h3 class="m-0 mb-3 flex items-center gap-2 text-[13px] font-semibold uppercase tracking-wider text-on-surface-variant">
+                  <span class="material-symbols-outlined text-[18px] text-teal">compare_arrows</span>
+                  {{ 'REQUESTS.VALUES.TITLE' | translate }}
+                </h3>
+                <div class="flex flex-col divide-y divide-outline-variant/30">
+                  @for (f of fields(); track f.field) {
+                    <div class="flex flex-col gap-2 py-3">
+                      <p class="m-0 text-[13px] font-semibold text-on-surface">{{ 'REQUESTS.FIELDS.' + f.field | translate }}</p>
+                      <div class="grid gap-3 sm:grid-cols-3">
+                        <div class="min-w-0">
+                          <p class="m-0 text-[11px] text-outline">{{ (access() === 'CLOSED' ? 'REQUESTS.VALUES.BEFORE' : 'REQUESTS.VALUES.CURRENT') | translate }}</p>
+                          <p class="m-0 break-words text-[14px] text-on-surface-variant">{{ f.current || '—' }}</p>
+                        </div>
+                        <div class="min-w-0">
+                          <p class="m-0 text-[11px] text-outline">{{ 'REQUESTS.VALUES.REQUESTED' | translate }}</p>
+                          <p class="m-0 break-words text-[14px] text-on-surface">{{ f.requested || ('REQUESTS.VALUES.NOT_GIVEN' | translate) }}</p>
+                        </div>
+                        @if (f.applied) {
+                          <div class="min-w-0">
+                            <p class="m-0 text-[11px] text-outline">{{ (req()!.status === 'APPROVED' ? 'REQUESTS.VALUES.APPLIED' : 'REQUESTS.VALUES.TO_APPLY') | translate }}</p>
+                            <p class="m-0 break-words text-[14px] font-semibold text-teal">{{ f.applied }}</p>
+                          </div>
+                        }
+                      </div>
+                    </div>
+                  }
+                </div>
+              </daf-card>
+            }
 
             <!-- Mise à jour photo de profil: current photo → proposed one (applied on approval) -->
             @if (isPhotoRequest()) {
@@ -403,6 +436,12 @@ const GUIDE_STEPS: GuideStep[] = [
 
     <rh-page-guide storageKey="request-detail" [steps]="guideSteps" />
 
+    <app-request-decision-modal
+      [requestId]="deciding() ? requestId : null"
+      [mode]="decisionMode()"
+      (closed)="deciding.set(false)"
+      (decided)="loadRequest()" />
+
     <!-- ══ Panneau « Activité » de la demande (position: fixed) ; rechargé à chaque ouverture. ══ -->
     <daf-drawer rhBodyPortal [(open)]="activityLogOpen" [config]="activityLogConfig()">
       @if (activityLogOpen() && requestId) {
@@ -417,6 +456,7 @@ export class RequestDetailComponent implements OnInit {
   private route     = inject(ActivatedRoute);
   private router    = inject(Router);
   private confirm   = inject(ConfirmService);
+  private notify    = inject(NotificationService);
   private svc       = inject(RequestsService);
   private userStore = inject(UserStore);
   private pdfSvc    = inject(PdfDownloadService);
@@ -438,12 +478,13 @@ export class RequestDetailComponent implements OnInit {
     };
   });
   loading      = signal(true);
-  saving       = signal(false);
+  charging     = signal(false);
+  /** The decision window; its mode outlives the closing, so it does not flip while it fades. */
+  deciding     = signal(false);
+  decisionMode = signal<DecisionMode>('accept');
   req          = signal<EmployeeRequest | null>(null);
   documents    = signal<GeneratedDocument[]>([]);
-  errorMsg     = signal<string | null>(null);
   generatedDoc = signal<GeneratedDocumentResponse | null>(null);
-  actionComment = '';
 
   readonly DOCUMENT_TYPES = [
     'ATTESTATION_TRAVAIL',
@@ -453,17 +494,38 @@ export class RequestDetailComponent implements OnInit {
     'ATTESTATION_DOMICILIATION_SALAIRE',
   ];
 
-  /** The RH desk — review RH-019: exactly what POST /process checks, not isHrManager | isAdmin. */
-  isOfficer  = computed(() => REQUESTS_ACCESS.HR_REQUESTS.some(p => this.userStore.hasPermission(p)));
   /** The caller filed this request: may cancel it, may not process it (four-eyes, RH-017/019). */
   isOwn      = computed(() => {
     const r = this.req();
     return !!r && r.employeeProfileId === this.currentProfileId();
   });
-  canProcess = computed(() => {
-    const s = this.req()?.status;
-    return this.isOfficer() && !this.isOwn() && (s === 'SUBMITTED' || s === 'IN_REVIEW' || s === 'PENDING_L2');
+  /** Whether the caller may decide now, else why not — what POST /process checks. */
+  readonly access = computed(() => {
+    const r = this.req();
+    return r ? decisionAccess(r, {
+      userId: this.officerId(),
+      profileId: this.currentProfileId(),
+      has: code => this.userStore.hasPermission(code),
+    }) : 'CLOSED' as const;
   });
+  /** « Prendre en charge », or take over a colleague's request; null = no button. */
+  readonly chargeKey = computed(() => {
+    const r = this.req();
+    if (!r || this.access() !== 'OK') return null;
+    if (r.status === 'SUBMITTED') return 'REQUESTS.DETAIL.TAKE_CHARGE';
+    return r.status === 'IN_REVIEW' && r.assignedOfficerId !== this.officerId() ? 'REQUESTS.DETAIL.TAKE_OVER' : null;
+  });
+  /** What « Accepter » will do, in a sentence. */
+  readonly effectKey = computed(() => {
+    const r = this.req();
+    if (r?.approvalLevel === 'L2' && r.status !== 'PENDING_L2') return 'REQUESTS.DECISION.EFFECT.FIRST';
+    return 'REQUESTS.DECISION.EFFECT.' + (r?.acceptanceAction ?? 'REPLY');
+  });
+  readonly message = computed(() => {
+    const r = this.req();
+    return r ? employeeMessageOf(r) : null;
+  });
+  readonly fields = computed(() => this.req()?.fields ?? []);
   /** « Voir le profil complet » — the codes of /rh/profiles/:id (PROFILE_ACCESS.DETAIL, RH-002). */
   canOpenProfile = computed(() => PROFILE_ACCESS.DETAIL.some(p => this.userStore.hasPermission(p)));
 
@@ -559,6 +621,7 @@ export class RequestDetailComponent implements OnInit {
     const r = this.req();
     if (!r) return [];
 
+    const t = (k: string): string => this.translate.instant('REQUESTS.TIMELINE.' + k);
     const steps: TimelineStep[] = [
       {
         label: this.translate.instant('REQUESTS.TIMELINE.SUBMITTED_LABEL'),
@@ -569,28 +632,40 @@ export class RequestDetailComponent implements OnInit {
     ];
 
     if (r.status === 'CANCELLED') {
-      steps.push({ label: this.translate.instant('REQUESTS.TIMELINE.CANCELLED_LABEL'), done: true, rejected: true, date: r.updatedAt ?? null, msg: r.closureComment ?? this.translate.instant('REQUESTS.TIMELINE.CANCELLED_MSG') });
+      steps.push({ label: this.translate.instant('REQUESTS.TIMELINE.CANCELLED_LABEL'), done: true, rejected: true, date: r.updatedAt ?? null, msg: this.translate.instant('REQUESTS.TIMELINE.CANCELLED_MSG') });
       return steps;
     }
 
-    const inReviewDone = ['IN_REVIEW', 'PENDING_L2', 'APPROVED', 'REJECTED'].includes(r.status);
+    // Taken in charge (or decided directly, which assigns it too).
+    const inReviewDone = r.status !== 'SUBMITTED';
     steps.push({
-      label: r.status === 'PENDING_L2' ? this.translate.instant('REQUESTS.TIMELINE.PENDING_L2_LABEL') : this.translate.instant('REQUESTS.TIMELINE.IN_REVIEW_LABEL'),
+      label: t('IN_REVIEW_LABEL'),
       done: inReviewDone,
-      date: null,
-      msg: inReviewDone ? this.translate.instant('REQUESTS.TIMELINE.IN_REVIEW_MSG') : null,
+      date: r.takenInChargeAt ?? null,
+      msg: !inReviewDone ? null : r.assignedOfficerName
+        ? this.translate.instant('REQUESTS.TIMELINE.TAKEN_BY', { name: r.assignedOfficerName })
+        : t('IN_REVIEW_MSG'),
       estimatedDelay: !inReviewDone ? '24h' : undefined,
     });
 
+    // Two approvals: the first one is a step of its own.
+    const first = r.approvals?.find(a => a.level === 'L1' && a.decision === 'APPROVED');
+    if (r.approvalLevel === 'L2' || r.status === 'PENDING_L2') {
+      steps.push({
+        label: t('FIRST_APPROVAL_LABEL'),
+        done: !!first,
+        date: first?.decisionDate ?? null,
+        msg: first ? first.comment || t('PENDING_L2_MSG') : null,
+      });
+    }
+
     const finalDone = r.status === 'APPROVED' || r.status === 'REJECTED';
     steps.push({
-      label: r.status === 'REJECTED' ? this.translate.instant('REQUESTS.TIMELINE.REJECTED_LABEL') : this.translate.instant('REQUESTS.TIMELINE.FINAL_LABEL'),
+      label: t(r.status === 'REJECTED' ? 'REJECTED_LABEL' : 'FINAL_LABEL'),
       done: finalDone,
       rejected: r.status === 'REJECTED',
       date: r.resolutionDate ?? null,
-      msg: finalDone
-        ? (r.closureComment ?? (r.status === 'APPROVED' ? this.translate.instant('REQUESTS.TIMELINE.APPROVED_MSG') : this.translate.instant('REQUESTS.TIMELINE.REJECTED_MSG')))
-        : null,
+      msg: finalDone ? r.decisionComment || t(r.status === 'APPROVED' ? 'APPROVED_MSG' : 'REJECTED_MSG') : null,
     });
 
     return steps;
@@ -638,8 +713,9 @@ export class RequestDetailComponent implements OnInit {
     this.proposedPhotoUrl.set(url);
   }
 
-  private loadRequest() {
-    this.loading.set(true);
+  loadRequest() {
+    // Skeleton on the first load only: a refresh must not blank the page behind the window.
+    this.loading.set(!this.req());
     this.svc.getRequest(this.requestId).pipe(catchError(() => of(null)))
       .subscribe(r => {
         this.loading.set(false);
@@ -675,24 +751,34 @@ export class RequestDetailComponent implements OnInit {
       .subscribe(updated => { if (updated) this.req.set(updated); });
   }
 
-  process(decision: 'APPROVED' | 'REJECTED') {
-    if (!this.actionComment.trim()) return;
-    this.saving.set(true);
-    this.errorMsg.set(null);
-    this.svc.processRequest(this.requestId, this.officerId(), decision, this.actionComment)
-      .pipe(catchError(err => {
-        this.errorMsg.set(err?.error?.message ?? this.translate.instant('REQUESTS.DETAIL.ERROR_PROCESSING'));
-        this.saving.set(false);
-        return of(null);
-      }))
-      .subscribe(updated => {
-        this.saving.set(false);
-        if (updated) { this.req.set(updated); this.actionComment = ''; }
-      });
+  decide(mode: DecisionMode): void {
+    this.decisionMode.set(mode);
+    this.deciding.set(true);
   }
 
-  scrollToAction() {
-    document.getElementById('rd-action-panel')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  /** The request becomes the caller's: IN_REVIEW, and the employee can no longer cancel it. */
+  async takeCharge() {
+    const r = this.req();
+    if (!r || this.charging()) return;
+    if (r.status === 'IN_REVIEW' && !(await this.confirm.ask({
+      title: this.translate.instant('REQUESTS.TAKE_OVER.TITLE'),
+      message: this.translate.instant('REQUESTS.TAKE_OVER.MESSAGE', { name: r.assignedOfficerName ?? '—' }),
+      confirmLabel: this.translate.instant('REQUESTS.TAKE_OVER.CONFIRM'),
+      cancelLabel: this.translate.instant('REQUESTS.CANCEL.BACK'),
+    }))) return;
+    this.charging.set(true);
+    this.svc.takeCharge(r.id).subscribe({
+      next: updated => {
+        this.charging.set(false);
+        this.req.set(updated);
+        this.notify.success(this.translate.instant('REQUESTS.DETAIL.TAKEN'));
+      },
+      error: err => {
+        this.charging.set(false);
+        this.notify.error(err?.error?.detail ?? this.translate.instant('REQUESTS.DETAIL.ERROR_PROCESSING'));
+        this.loadRequest();   // decided or cancelled meanwhile: show it as it is
+      },
+    });
   }
 
   fmtDate(iso: string | null): string {
