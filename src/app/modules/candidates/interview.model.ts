@@ -203,3 +203,15 @@ export interface UpdateInterviewRequest {
   status?: string;
   result?: string;
 }
+
+/**
+ * Entretiens du dernier tour au premier (numéro décroissant), et dans chacun le compte rendu
+ * le plus récent en tête. Le serveur les rend dans l'ordre chronologique.
+ */
+export function interviewsNewestFirst(list: CandidateInterview[]): CandidateInterview[] {
+  return [...list]
+    .sort((a, b) => b.sequenceNumber - a.sequenceNumber)
+    .map(iv => iv.reports?.length
+      ? { ...iv, reports: [...iv.reports].sort((a, b) => (b.submittedAt ?? '').localeCompare(a.submittedAt ?? '')) }
+      : iv);
+}

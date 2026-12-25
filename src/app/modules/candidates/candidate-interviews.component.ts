@@ -40,6 +40,7 @@ import {
   InterviewResult,
   InterviewType,
   interviewTypeLabel,
+  interviewsNewestFirst,
   UpdateInterviewRequest,
   UserPickerItem,
 } from './interview.model';
@@ -768,7 +769,7 @@ export class CandidateInterviewsComponent implements OnInit {
   private loadInterviews(): void {
     this.loading.set(true);
     this.svc.listByCandidate(this.candidateId).subscribe({
-      next:  iv => { this.interviews.set(iv); this.seedOpen(iv); this.loading.set(false); },
+      next:  raw => { const iv = interviewsNewestFirst(raw); this.interviews.set(iv); this.seedOpen(iv); this.loading.set(false); },
       error: () => { this.error.set(this.translate.instant('CANDIDATES.INTERVIEWS.ERR_LOAD')); this.loading.set(false); },
     });
   }

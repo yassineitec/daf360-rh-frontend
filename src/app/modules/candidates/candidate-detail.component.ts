@@ -34,7 +34,7 @@ import {
 import { CandidateCostApprovalDto, PayrollSimulationService } from './payroll-simulation.service';
 import { CandidateInterviewsComponent } from './candidate-interviews.component';
 import { InterviewService } from './interview.service';
-import { CandidateInterview } from './interview.model';
+import { CandidateInterview, interviewsNewestFirst } from './interview.model';
 import { OfferResponse, OfferService } from '../pipeline/services/offer.service';
 import { OfferSectionComponent } from './offer-section.component';
 import { OfferEmailModalComponent } from './offer-email-modal.component';
@@ -996,7 +996,7 @@ export class CandidateDetailComponent implements OnInit {
     // and the endpoint answers them (V132). A 403 for anyone else degrades to [].
     this.interviewSvc.listByCandidate(this.candidateId)
       .pipe(catchError(() => of([] as CandidateInterview[])))
-      .subscribe(list => this.interviews.set(list));
+      .subscribe(list => this.interviews.set(interviewsNewestFirst(list)));
     if (!this.hasCandidateRights() && !this.canHire()) return;
     this.offerSvc.getRounds(this.candidateId)
       .pipe(catchError(() => of([] as OfferResponse[])))
