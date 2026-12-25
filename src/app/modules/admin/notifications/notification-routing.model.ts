@@ -93,6 +93,8 @@ export const ENTITY_TYPES = [
   'CANDIDATE', 'EMPLOYEE_PROFILE', 'OFFBOARDING', 'ONBOARDING',
   'IT_PROVISIONING', 'REQUEST', 'RECRUITMENT_DEMAND', 'CONTRACT',
   'SALARY_ADVANCE', 'LEAVE', 'AUTORISATION', 'TELETRAVAIL', 'CDI_CONVERSION',
+  // Payroll closing reminders → /payroll/period-closure (resolved by the shell).
+  'PAYROLL_PERIOD',
   // Timesheet lists (V131) — written by the timesheet app.
   'TIMESHEET_REVIEW', 'TIMESHEET_REJECTED', 'TIMESHEET_HISTORY', 'TIMESHEET_ENTRY',
 ] as const;

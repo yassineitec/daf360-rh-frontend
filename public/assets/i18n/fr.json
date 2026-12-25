@@ -9851,6 +9851,7 @@
       "BULK_SCOPE_PERIOD": "du {{from}} au {{to}}",
       "APPROVE_EFFECT": "{{days}} jour(s) seront débités du solde « {{type}} » du collaborateur.",
       "BULK_DONE": "{{approved}} validée(s), {{failed}} en échec.",
+      "BULK_SKIPPED": "{{n}} demande(s) non validée(s) : saisie de paie verrouillée",
       "APPROVED_OK": "Demande validée. Le solde a été débité.",
       "REFUSED_OK": "Demande refusée. Le motif a été transmis."
     },
