@@ -9997,6 +9997,7 @@
       "BULK_SCOPE_PERIOD": "from {{from}} to {{to}}",
       "APPROVE_EFFECT": "{{days}} day(s) will be debited from the employee's “{{type}}” balance.",
       "BULK_DONE": "{{approved}} approved, {{failed}} failed.",
+      "BULK_SKIPPED": "{{n}} request(s) not approved: payroll input is locked",
       "APPROVED_OK": "Request approved. The balance has been debited.",
       "REFUSED_OK": "Request refused. The reason has been sent."
     },
