@@ -111,7 +111,7 @@ const GUIDE_STEPS: GuideStep[] = [
 
       @if (bulkSummary(); as s) {
         <div class="rounded-xl px-4 py-3"
-             [class]="s.failed > 0 ? 'bg-warning/10 text-on-surface' : 'bg-success/10 text-on-surface'">
+             [class]="s.failed > 0 || (s.skipped ?? 0) > 0 ? 'bg-warning/10 text-on-surface' : 'bg-success/10 text-on-surface'">
           <p class="font-semibold">
             {{ 'CONGES.INBOX.BULK_DONE' | translate: { approved: s.approved, failed: s.failed } }}
           </p>
@@ -121,6 +121,18 @@ const GUIDE_STEPS: GuideStep[] = [
                 <li><strong>{{ f.employee || ('CONGES.UNKNOWN' | translate) }}</strong> — {{ f.reason }}</li>
               }
             </ul>
+          }
+          @if ((s.skipped ?? 0) > 0) {
+            <div class="mt-3 rounded-lg bg-warning/10 px-3 py-2 text-sm">
+              <p class="font-semibold">
+                {{ 'CONGES.INBOX.BULK_SKIPPED' | translate: { n: s.skipped } }}
+              </p>
+              <ul class="mt-1 list-disc pl-5">
+                @for (f of s.skippedItems ?? []; track f.leaveRequestId) {
+                  <li><strong>{{ f.employee || ('CONGES.UNKNOWN' | translate) }}</strong> — {{ f.reason }}</li>
+                }
+              </ul>
+            </div>
           }
         </div>
       }
@@ -311,6 +323,8 @@ export class CongeInboxComponent extends CongeListBase implements OnInit {
   readonly bulkSummary = signal<{
     approved: number; failed: number;
     failures: { leaveRequestId: number; employee: string | null; reason: string }[];
+    skipped?: number;
+    skippedItems?: { leaveRequestId: number; employee: string | null; reason: string }[];
   } | null>(null);
 
   /**

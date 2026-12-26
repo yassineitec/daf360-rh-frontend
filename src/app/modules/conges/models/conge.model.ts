@@ -173,6 +173,9 @@ export interface BulkApproveResult {
   approved: number;
   failed: number;
   failures: { leaveRequestId: number; employee: string | null; reason: string }[];
+  /** Left pending because their payroll month's input window is locked (optional: older servers omit it). */
+  skipped?: number;
+  skippedItems?: { leaveRequestId: number; employee: string | null; reason: string }[];
 }
 
 export interface CongeFilter {
