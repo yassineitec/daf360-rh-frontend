@@ -16,7 +16,7 @@ import { EmployeeProfile } from '../models/profile.model';
 import { contractLabel } from '../profile-labels';
 import {
   BenefitCatalogueDto, BenefitSnapshotDto, EmployeePayrollBonusDto, EmployeePayrollConfigDto, EmployeePayrollConfigHistoryDto,
-  FxRateDto, MEAL_BENEFIT_CODE, RemunerationBreakdown, SalaryChangeDto, RemunerationService, RemunerationSimulationDto, payrollContractCode, toEditableConfig,
+  FxRateDto, HiringSalaryDto, HiringSalaryRequest, MEAL_BENEFIT_CODE, RemunerationBreakdown, SalaryChangeDto, RemunerationService, RemunerationSimulationDto, payrollContractCode, toEditableConfig,
 } from '../services/remuneration.service';
 
 /** What the « Nouvelle rémunération » pop-up edits. */
@@ -84,6 +84,7 @@ export class RemunerationSectionComponent implements OnInit {
 
   private readonly formTpl = viewChild.required<TemplateRef<unknown>>('remunerationFormTpl');
   private readonly bonusTpl = viewChild.required<TemplateRef<unknown>>('bonusFormTpl');
+  private readonly hiringTpl = viewChild.required<TemplateRef<unknown>>('hiringSalaryTpl');
 
   // ── Loaded data ────────────────────────────────────────────────────────────
   readonly config   = signal<EmployeePayrollConfigDto | null>(null);
@@ -214,6 +215,69 @@ export class RemunerationSectionComponent implements OnInit {
       children: cfg.childrenCount ?? 0,
     });
   });
+
+  // ── Salary agreed at hiring, not in payroll yet ────────────────────────────
+  // Recorded automatically at the end of the onboarding when it is the approved offer's figure;
+  // this covers the other cases (amount changed, payroll unavailable, older onboardings).
+  // Recruited employees only: on the others salaireNetRh is not a salary agreed at hiring.
+  readonly hiringNet = computed(() => {
+    const cfg = this.config(), net = this.profile().salaireNetRh;
+    return cfg && this.profile().candidateId != null && cfg.currentGrossSalary == null && !this.pendingChange() && net != null && net > 0 ? net : null;
+  });
+  readonly hiringPreview = signal<HiringSalaryDto | null>(null);
+  readonly hiringBusy = signal(false);
+
+  private hiringRequest(): HiringSalaryRequest | null {
+    const cfg = this.config(), net = this.hiringNet();
+    return cfg?.paysId != null && net != null ? {
+      netSalary: net,
+      paysId: cfg.paysId,
+      contractType: payrollContractCode(cfg.contractType) ?? 'CDI',
+      effectiveDate: this.profile().hireDate?.slice(0, 10) || dateToIso(new Date()),
+    } : null;
+  }
+
+  openHiringSalary(): void {
+    const req = this.hiringRequest();
+    if (!req || !this.canManage() || this.hiringBusy()) return;
+    this.hiringBusy.set(true);
+    this.loadError.set(null);
+    this.svc.hiringSalary(this.profile().userId, req, true).subscribe({
+      next: preview => {
+        this.hiringBusy.set(false);
+        if (preview.alreadyExists) { this.loadConfig(); this.loadHistory(); return; }
+        this.hiringPreview.set(preview);
+        this.modal.open({
+          title: this.translate.instant('PROFILES.REMUNERATION_TAB.HIRING.TITLE'),
+          subtitle: this.profile().fullName ?? undefined,
+          icon: 'payments',
+          body: this.hiringTpl(),
+          width: '560px',
+          closeOnBackdrop: false,
+          buttons: [
+            { label: this.translate.instant('PROFILES.COMMON.CANCEL'), variant: 'secondary', action: ref => ref.close() },
+            { label: this.translate.instant('PROFILES.REMUNERATION_TAB.SAVE'), variant: 'primary', action: ref => this.saveHiringSalary(req, ref) },
+          ],
+        });
+      },
+      error: err => { this.hiringBusy.set(false); this.loadError.set(serverMessage(err)); },
+    });
+  }
+
+  private saveHiringSalary(req: HiringSalaryRequest, ref: ModalRef): void {
+    if (this.hiringBusy()) return;
+    this.hiringBusy.set(true);
+    this.svc.hiringSalary(this.profile().userId, req, false).subscribe({
+      next: () => {
+        this.hiringBusy.set(false);
+        this.notice.set(this.translate.instant('PROFILES.REMUNERATION_TAB.HIRING.SAVED'));
+        this.loadConfig();
+        this.loadHistory();
+        ref.close();
+      },
+      error: err => { this.hiringBusy.set(false); this.loadError.set(serverMessage(err)); ref.close(); },
+    });
+  }
 
   // ── 2. Historique des modifications ────────────────────────────────────────
   /** Only what tells the change at a glance; everything else is in « Détails ». */

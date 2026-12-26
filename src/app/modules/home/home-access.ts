@@ -24,7 +24,7 @@ export const HOME_ACCESS = {
   LIST: ['RH_VIEW_PROFILES', 'HR_CREATE_PROFILE', 'HR_UPDATE_PROFILE'],
   /** Documents manquants (/dashboard/missing-documents): the readers of the dossier's Documents tab. */
   DOCUMENTS: [...PROFILE_ACCESS.DOCUMENTS],
-  /** Fin de période d'essai (/dashboard/fin-periode-essai): the readers of the Contrats tab. */
+  /** Fin de période d'essai / de contrat (/dashboard/fin-periode-essai, /fin-contrat): the readers of the Contrats tab. */
   CONTRACTS: [...PROFILE_ACCESS.CONTRACTS],
   /** Onboarding progress bars inside the joiner cards. */
   ONBOARDING_PROGRESS: ['HR_ONBOARDING'],

@@ -130,6 +130,26 @@ export interface ActivePayrollRulesDto {
 /** Benefit code of meal tickets in every country's catalogue. */
 export const MEAL_BENEFIT_CODE = 'MEAL';
 
+/** The net agreed at hiring (working currency), to become the employee's first salary. */
+export interface HiringSalaryRequest {
+  netSalary: number;
+  paysId: number;
+  contractType: string;
+  effectiveDate: string;
+}
+
+export interface HiringSalaryDto {
+  netSalary: number;
+  /** Worked out by payroll with the same calculation as the offer costing. */
+  grossSalary: number;
+  currency: string | null;
+  contractType: string;
+  effectiveDate: string;
+  saved: boolean;
+  /** A salary already existed: nothing was changed. */
+  alreadyExists: boolean;
+}
+
 export interface CalculateNetResponse {
   netInHand: number;
 }
@@ -259,6 +279,11 @@ export class RemunerationService {
 
   upsert(profileUserId: number, req: UpsertEmployeePayrollConfigRequest): Observable<EmployeePayrollConfigDto> {
     return this.http.put<EmployeePayrollConfigDto>(`${this.base}/${profileUserId}`, req);
+  }
+
+  /** First salary from the net agreed at hiring: `preview` only works out the gross. */
+  hiringSalary(profileUserId: number, req: HiringSalaryRequest, preview: boolean): Observable<HiringSalaryDto> {
+    return this.http.post<HiringSalaryDto>(`${this.base}/${profileUserId}/hiring-salary`, req, { params: { preview } });
   }
 
   /** Net by the real payroll engine (nothing saved), for the country/contract shown on screen. */

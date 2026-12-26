@@ -102,6 +102,7 @@ interface Line {
         <div class="caa-info">
           @if (r.ran) {
             {{ 'ADMIN.contractAlerts.runResult' | translate:{ due: r.due, sent: r.sent, pending: r.pending } }}
+            @if (r.started) { {{ 'ADMIN.contractAlerts.runStarted' | translate:{ n: r.started } }} }
           } @else {
             {{ 'ADMIN.contractAlerts.runBusy' | translate }}
           }
@@ -529,7 +530,7 @@ export class ContractAlertsAdminComponent {
     this.modalError.set(null);
     const lead = { ...this.form };
     // Toujours le pays DE LA LIGNE (création comme modification), jamais l'entité seule.
-    const call = line.config
+    const call = line.config?.id != null
       ? this.svc.update(line.config.id, lead)
       : this.svc.create(line.paysId, line.code, lead);
     call.subscribe({

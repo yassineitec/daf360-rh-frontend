@@ -19,7 +19,10 @@ import { ConfigurableListService } from '../../../core/lists/configurable-list.s
 import {
   ContractTypeDecisionRules, CreateListValueRequest, ListType, ListValue, UpdateListValueRequest,
 } from '../../../core/lists/configurable-list.model';
-import { ContractAlertsService, ContractTypeConfig } from '../contract-alerts/contract-alerts.service';
+import { ContractAlertsService, ContractRules, ContractTypeConfig } from '../contract-alerts/contract-alerts.service';
+import {
+  ContractTypeConfigFormComponent, configRulesOf, configRulesSummary, configRulesValid,
+} from '../contract-alerts/contract-type-config-form.component';
 import { UserStore } from '../../../core/user.store';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { TableSort, searchRows, sortByColumn, toTableSort } from '../../../shared/table-sort.utils';
@@ -104,7 +107,7 @@ const LIST_VALUE_SORT: Record<string, (v: ListValue) => string | number | null> 
     FormsModule, ReactiveFormsModule, DataTableComponent, DafCellDirective,
     ButtonComponent, FormFieldComponent, CheckboxComponent, StatusBadgeComponent,
     PaginationComponent, SearchToolbarComponent, SelectComponent, TabsComponent, TranslatePipe, PageGuideComponent,
-    NgTemplateOutlet, DrawerComponent, ActivityFeedComponent,
+    NgTemplateOutlet, DrawerComponent, ActivityFeedComponent, ContractTypeConfigFormComponent,
   ],
   templateUrl: './list-manager.component.html',
   styleUrl: './list-manager.component.scss',
@@ -194,7 +197,7 @@ export class ListManagerComponent implements OnInit {
       this.loadedPaysKey = key;
       if (first) return;
       this.currentPage.update(p => Math.min(p, this.totalPages() - 1));
-      if (this.isContractTypeList()) this.loadNatureConfigs();
+      if (this.isContractTypeList()) this.loadTypeConfigs();
     });
   });
 
@@ -239,6 +242,21 @@ export class ListManagerComponent implements OnInit {
   /** A list's name (tab + content title) in the UI language. */
   typeLabel(type: ListType): string {
     return adminLabel(type, this.translate);
+  }
+
+  /** The list strip (lib daf-tabs: one scrollable line). A system list carries the lock icon. */
+  readonly listTypeTabs = computed<TabItem[]>(() => {
+    this.translate.currentLang();
+    return this.listTypes().map(t => ({
+      id: String(t.id),
+      label: this.typeLabel(t),
+      ...(t.isSystem ? { icon: 'lock' } : {}),
+    }));
+  });
+
+  onListTypeTab(id: string): void {
+    const type = this.listTypes().find(t => String(t.id) === id);
+    if (type && type.id !== this.selectedType()?.id) this.selectType(type);
   }
 
   /**
@@ -346,7 +364,8 @@ export class ListManagerComponent implements OnInit {
         ? [{ key: 'decisionAction', label: this.translate.instant('ADMIN.data.lists.COL_ACTION'), sortable: false }]
         : []),
       ...(this.isContractTypeList()
-        ? [{ key: 'decisions', label: this.translate.instant('ADMIN.data.lists.RULES.COL'), sortable: false }]
+        ? [{ key: 'decisions', label: this.translate.instant('ADMIN.data.lists.RULES.COL'), sortable: false },
+           { key: 'deadlines', label: this.translate.instant('ADMIN.data.lists.TYPE_EDIT.COL_DEADLINES'), sortable: false }]
         : []),
       ...(this.isPerPaysView()
         ? [{ key: 'scope', label: this.translate.instant('ADMIN.data.lists.COL_SCOPE'), sortable: false }]
@@ -381,6 +400,7 @@ export class ListManagerComponent implements OnInit {
       isSystem:  v.isSystem,
       decisionAction: v.decisionAction ?? null,
       decisions: null,
+      deadlines: null,
       _source:   v,
     })),
   );
@@ -479,24 +499,44 @@ export class ListManagerComponent implements OnInit {
     return a ? this.translate.instant('ADMIN.contractAlerts.action.' + a) : '—';
   }
 
-  // ── « Type de contrat » : décisions propres ou héritées ────────────────────
+  // ── « Type de contrat » : full management of each contract type ───────────
+  //
+  // A contract type carries everything in one modal (Listes configurables › Type de contrat):
+  // its « catégorie légale » (which lifecycle the engine runs), its « Décider » choices, and —
+  // since V170 — its own rules per entity (lead times, trial, CDD / CIVP / stage limits,
+  // indemnity). Administration › Échéances de contrat keeps the values each CATEGORY gives to the
+  // types that have no rules of their own.
 
-  /** The selected list is « Type de contrat » — each type may carry its own « Décider » rules. */
+  /** The selected list is « Type de contrat ». */
   readonly isContractTypeList = computed(() => this.selectedType()?.code === CONTRACT_TYPE_LIST_CODE);
 
-  readonly natureOptions: SelectOption[] = NATURES.map(n => ({ value: n, label: n }));
+  /** The six legal categories the lifecycle engine knows, with their full names. */
+  readonly natureOptions = computed<SelectOption[]>(() => {
+    this.translate.currentLang();
+    return NATURES.map(n => ({ value: n, label: this.categoryLabel(n) }));
+  });
 
-  /** Each shown entity's Échéances de contrat rows: what a type without rules of its own inherits. */
-  private readonly natureConfigsByPays = signal<Map<number, ContractTypeConfig[]>>(new Map());
+  categoryLabel(n: string): string {
+    const key = 'ADMIN.data.lists.CATEGORY.' + n;
+    const label = this.translate.instant(key);
+    return label !== key ? label : n;
+  }
 
   /**
    * L'entité dont la fenêtre ouverte (ajout / modification d'un type) montre les choix
-   * « Décider » ; `null` = le pays de référence. Une ligne du tableau utilise son propre pays.
+   * « Décider » et les règles ; `null` = le pays de référence. Une ligne du tableau utilise
+   * son propre pays.
    */
   readonly rulesPaysId = signal<number | null>(null);
 
-  private ctxPays(): number | null {
-    return this.rulesPaysId() ?? this.mainPaysId();
+  readonly ctxPays = computed<number | null>(() => this.rulesPaysId() ?? this.mainPaysId());
+
+  /** Each shown entity's rules, one per contract type (own row, or what it inherits) — V170. */
+  private readonly typeConfigsByPays = signal<Map<number, ContractTypeConfig[]>>(new Map());
+
+  typeConfigOf(typeId: number | null | undefined, pays = this.ctxPays()): ContractTypeConfig | null {
+    if (typeId == null || pays == null) return null;
+    return this.typeConfigsByPays().get(pays)?.find(c => c.contractTypeValueId === typeId) ?? null;
   }
 
   /** Every list type, hidden ones included — to find « Décision de contrat » by code. */
@@ -558,27 +598,28 @@ export class ListManagerComponent implements OnInit {
     return codes.sort((a, b) => order.indexOf(a) - order.indexOf(b));
   }
 
-  /** What the « Décisions » section is editing (add modal or rules modal). */
+  /** What the modal edits for the type: its category and its « Décider » choices. */
   rules: RulesForm = this.emptyRules('CDI');
   rulesEditing = signal<ListValue | null>(null);
   rulesSaving  = signal(false);
   rulesError   = signal<string | null>(null);
 
-  private natureLoadSeq = 0;
+  private configLoadSeq = 0;
 
-  /** Échéances de contrat de chaque pays affiché ; un pays en erreur garde les valeurs par défaut. */
-  private loadNatureConfigs(): void {
+  /** Règles de chaque pays affiché ; un pays en erreur garde les valeurs par défaut. */
+  private loadTypeConfigs(then?: () => void): void {
     const paysIds = this.listPaysIds();
-    const seq = ++this.natureLoadSeq;
-    if (!paysIds.length) { this.natureConfigsByPays.set(new Map()); return; }
-    forkJoin(paysIds.map(p => this.alertsSvc.list(p).pipe(catchError(() => of([] as ContractTypeConfig[])))))
+    const seq = ++this.configLoadSeq;
+    if (!paysIds.length) { this.typeConfigsByPays.set(new Map()); then?.(); return; }
+    forkJoin(paysIds.map(p => this.alertsSvc.listTypeConfigs(p).pipe(catchError(() => of([] as ContractTypeConfig[])))))
       .subscribe(lists => {
-        if (seq !== this.natureLoadSeq) return;
-        this.natureConfigsByPays.set(new Map(paysIds.map((p, i) => [p, lists[i]] as const)));
+        if (seq !== this.configLoadSeq) return;
+        this.typeConfigsByPays.set(new Map(paysIds.map((p, i) => [p, lists[i]] as const)));
+        then?.();
       });
   }
 
-  /** The nature a type follows: its lifecycle_nature, else its own code when it is one, else CDI. */
+  /** The category a type follows: its lifecycle_nature, else its own code when it is one, else CDI. */
   natureOf(v: ListValue): string {
     const n = (v.lifecycleNature ?? '').trim().toUpperCase();
     if (NATURES.includes(n)) return n;
@@ -586,27 +627,31 @@ export class ListManagerComponent implements OnInit {
     return NATURES.includes(c) ? c : 'CDI';
   }
 
-  /** The rules a nature gives a type that has none of its own (Échéances de contrat, else defaults). */
-  inheritedRules(nature: string, pays = this.ctxPays()): Omit<RulesForm, 'nature' | 'custom'> {
-    const configs = pays != null ? this.natureConfigsByPays().get(pays) ?? [] : [];
-    const cfg = configs.find(c => c.contractTypeCode === nature) ?? null;
+  /**
+   * The « Décider » choices a type offered until now when it had none of its own: its rules
+   * row (or its category's), else the engine's defaults for the category.
+   */
+  private inheritedRules(nature: string, typeId?: number | null, pays = this.ctxPays()): Omit<RulesForm, 'nature' | 'custom'> {
+    const cfg = this.typeConfigOf(typeId, pays);
     const d = defaultDecisions(nature);
     return {
-      renewable: cfg?.trialPeriodRenewable ?? false,
+      renewable: cfg?.trialPeriodRenewable ?? nature === 'CDI',
       max:       cfg?.trialMaxRenewals ?? 1,
       trial:     this.choicesOfActions(cfg?.trialDecisions ?? d.trial, pays),
       end:       this.choicesOfActions(cfg?.endDecisions ?? d.end, pays),
     };
   }
 
+  /** A new type: the category's default choices — always the type's own from now on. */
   private emptyRules(nature: string, pays = this.ctxPays()): RulesForm {
-    return { nature, custom: false, ...this.inheritedRules(nature, pays) };
+    return { nature, custom: true, ...this.inheritedRules(nature, null, pays) };
   }
 
+  /** The type's own choices; a type that had none starts from what it offered until now. */
   private rulesOfValue(v: ListValue, pays = this.ctxPays()): RulesForm {
     const nature = this.natureOf(v);
-    if (!v.customDecisions) return this.emptyRules(nature, pays);
-    const inherited = this.inheritedRules(nature, pays);
+    const inherited = this.inheritedRules(nature, v.id, pays);
+    if (!v.customDecisions) return { nature, custom: true, ...inherited };
     return {
       nature,
       custom:    true,
@@ -617,18 +662,57 @@ export class ListManagerComponent implements OnInit {
     };
   }
 
-  /** New nature: an inheriting type now shows that nature's rules. */
+  /**
+   * New category: the « Échéances & règles » tab shows the sections of that category (CDD
+   * renewals, CIVP limits…). On a brand-new type the choices follow the category's defaults.
+   */
   onNaturePick(nature: string | undefined): void {
     if (!nature) return;
-    this.rules.nature = nature;
-    if (!this.rules.custom) this.rules = this.emptyRules(nature);
+    const editing = this.rulesEditing();
+    this.rules = editing ? { ...this.rules, nature } : this.emptyRules(nature);
+    this.loadConfigForm(nature, editing?.id ?? null);
   }
 
-  /** Switching to own rules starts from what the type inherited until now. */
-  onCustomToggle(on: boolean): void {
-    this.rules = on
-      ? { ...this.rules, ...this.inheritedRules(this.rules.nature), custom: true }
-      : this.emptyRules(this.rules.nature);
+  /** Add form: typing a code that IS a category (« CDD ») pre-selects that category. */
+  onCodeTyped(code: string | null): void {
+    const c = (code ?? '').trim().toUpperCase();
+    if (this.isContractTypeList() && NATURES.includes(c) && c !== this.rules.nature) this.onNaturePick(c);
+  }
+
+  // ── « Échéances & règles » : the type's own contract_type_config row in this entity ──
+
+  /** What the « Échéances & règles » tab edits, and its state when opened (to save only a change). */
+  configForm: ContractRules = configRulesOf('CDI', null);
+  private configSnapshot = '';
+
+  private loadConfigForm(nature: string, typeId: number | null): void {
+    this.configForm = configRulesOf(nature, this.typeConfigOf(typeId));
+    this.configSnapshot = JSON.stringify(this.configForm);
+  }
+
+  private configChanged(): boolean {
+    return this.ctxPays() != null && JSON.stringify(this.configForm) !== this.configSnapshot;
+  }
+
+  /** Table cell of a contract type: its rules in this entity (lead times, trial, limits, indemnity). */
+  deadlinesCell(v: ListValue): string {
+    const pays = v.paysId ?? this.mainPaysId();   // the row's own country, as for « Décisions »
+    if (pays == null) return '—';
+    const nature = this.natureOf(v);
+    const cfg = this.typeConfigOf(v.id, pays);
+    const text = configRulesSummary(nature, configRulesOf(nature, cfg), this.translate);
+    return cfg?.inherited ?? true
+      ? text + ' — ' + this.translate.instant('ADMIN.data.lists.TYPE_EDIT.DEFAULTS_SUFFIX')
+      : text;
+  }
+
+  /**
+   * Saves the type's rules (creates its row on the first save) — without the « Décider »
+   * fields, which the Décisions tab stores on the type itself.
+   */
+  private saveConfig(typeId: number) {
+    const { trialPeriodRenewable: _r, trialMaxRenewals: _m, trialDecisions: _t, endDecisions: _e, ...rest } = this.configForm;
+    return this.alertsSvc.saveTypeConfig(this.ctxPays()!, typeId, rest);
   }
 
   /** Checkbox → keeps the choices in the list's order. */
@@ -645,16 +729,13 @@ export class ListManagerComponent implements OnInit {
   }
 
   rulesValid(): boolean {
-    return !this.rules.custom || (Number.isInteger(this.rules.max) && this.rules.max >= 0 && this.rules.max <= 10);
+    return Number.isInteger(this.rules.max) && this.rules.max >= 0 && this.rules.max <= 10;
   }
 
-  /** What is sent to the backend for the section. */
-  private rulesPayload(): ContractTypeDecisionRules & { lifecycleNature: string } {
-    const r = this.rules;
-    return r.custom
-      ? { lifecycleNature: r.nature, customDecisions: true, trialRenewable: r.renewable,
-          trialMaxRenewals: r.max, trialDecisions: [...r.trial], endDecisions: [...r.end] }
-      : { lifecycleNature: r.nature, customDecisions: false };
+  /** What is sent to the backend: the category and the type's own choices. */
+  private rulesPayload(r: RulesForm = this.rules): ContractTypeDecisionRules & { lifecycleNature: string } {
+    return { lifecycleNature: r.nature, customDecisions: true, trialRenewable: r.renewable,
+             trialMaxRenewals: r.max, trialDecisions: [...r.trial], endDecisions: [...r.end] };
   }
 
   /** « Essai : Confirmer la période d'essai, Rompre… · Fin : Prolonger le contrat » */
@@ -671,35 +752,50 @@ export class ListManagerComponent implements OnInit {
       .filter(Boolean).join(' · ') || this.translate.instant('ADMIN.data.lists.RULES.NONE');
   }
 
-  /** Table cell of a contract type: where its rules come from, and what they offer. */
+  /** Table cell of a contract type: its category and the choices « Décider » offers. */
   decisionsCell(v: ListValue): { own: boolean; badge: string; text: string } {
     // Le pays de la ligne (une valeur commune : le pays de référence), pas celui d'une fenêtre ouverte.
     const pays = v.paysId ?? this.mainPaysId();
     const r = this.rulesOfValue(v, pays);
-    return {
-      own: r.custom,
-      badge: r.custom
-        ? this.translate.instant('ADMIN.data.lists.RULES.OWN')
-        : this.translate.instant('ADMIN.data.lists.RULES.INHERITED_SHORT', { nature: r.nature }),
-      text: this.summaryOf(r, pays),
-    };
+    return { own: true, badge: this.categoryLabel(r.nature), text: this.summaryOf(r, pays) };
+  }
+
+  // ── « Lancer la vérification » (start due contracts, then due alerts) ──
+  readonly running = signal(false);
+  readonly runMsg  = signal<string | null>(null);
+  /** Same permission as the backend endpoint. */
+  readonly canRunNow = computed(() => this.userStore.hasPermission('RH_MANAGE_ALERTS') || this.userStore.isAdmin());
+
+  runNow(): void {
+    this.running.set(true);
+    this.runMsg.set(null);
+    this.alertsSvc.runNow().subscribe({
+      next: r => {
+        this.running.set(false);
+        const tr = (k: string, p?: object) => this.translate.instant('ADMIN.contractAlerts.' + k, p);
+        this.runMsg.set(!r.ran ? tr('runBusy')
+          : tr('runResult', { due: r.due, sent: r.sent, pending: r.pending }) + (r.started ? ' ' + tr('runStarted', { n: r.started }) : ''));
+      },
+      error: () => { this.running.set(false); this.runMsg.set(this.translate.instant('ADMIN.contractAlerts.runError')); },
+    });
   }
 
   /** Onglet ouvert dans la modale « Modifier le type de contrat ». */
-  readonly typeEditTab = signal<'info' | 'rules'>('info');
+  readonly typeEditTab = signal<'info' | 'rules' | 'deadlines'>('info');
   readonly typeEditTabs = computed<TabItem[]>(() => {
     this.translate.currentLang();
     return [
-      { id: 'info',  label: this.translate.instant('ADMIN.data.lists.TYPE_EDIT.TAB_INFO'),  icon: 'edit_note' },
-      { id: 'rules', label: this.translate.instant('ADMIN.data.lists.TYPE_EDIT.TAB_RULES'), icon: 'rule' },
+      { id: 'info',      label: this.translate.instant('ADMIN.data.lists.TYPE_EDIT.TAB_INFO'),      icon: 'edit_note' },
+      { id: 'rules',     label: this.translate.instant('ADMIN.data.lists.TYPE_EDIT.TAB_RULES'),     icon: 'rule' },
+      { id: 'deadlines', label: this.translate.instant('ADMIN.data.lists.TYPE_EDIT.TAB_DEADLINES'), icon: 'event_upcoming' },
     ];
   });
 
   /**
-   * « Type de contrat » : libellés, ordre, statut ET décisions « Décider » dans une seule
-   * modale (deux onglets), enregistrés en un seul appel.
+   * « Type de contrat » : one modal, three tabs — Informations (labels, order, status, catégorie
+   * légale), Décisions « Décider », Échéances & règles (the type's own rules in the entity).
    */
-  openTypeEditModal(v: ListValue, tab: 'info' | 'rules' = 'info'): void {
+  openTypeEditModal(v: ListValue, tab: 'info' | 'rules' | 'deadlines' = 'info'): void {
     this.rulesEditing.set(v);
     this.rulesPaysId.set(v.paysId ?? this.mainPaysId());
     this.typeEditTab.set(tab);
@@ -707,10 +803,11 @@ export class ListManagerComponent implements OnInit {
       labelFr: v.labelFr, labelEn: v.labelEn, sortOrder: v.sortOrder, isActive: v.isActive, decisionAction: '',
     });
     this.rules = this.rulesOfValue(v);
+    this.loadConfigForm(this.rules.nature, v.id);
     this.rulesError.set(null);
     this.modalRef = this.modal.open({
-      minWidth:    '600px',
-      minHeight:   '500px',
+      minWidth:    '640px',
+      minHeight:   '560px',
       resizable:   true,
       maximizable: true,
       title: this.translate.instant('ADMIN.data.lists.TYPE_EDIT.TITLE', { label: v.labelFr }),
@@ -732,20 +829,45 @@ export class ListManagerComponent implements OnInit {
       this.rulesError.set(this.translate.instant('ADMIN.data.lists.RULES.ERR_MAX'));
       return;
     }
+    // A new category on a type that has its own rules row also re-saves the row, so the row
+    // follows the category (and shows that category's fields with their values).
+    const hasOwnRow = !(this.typeConfigOf(v.id)?.inherited ?? true);
+    const saveConfig = this.configChanged() || (hasOwnRow && this.ctxPays() != null && this.natureOf(v) !== this.rules.nature);
+    if (saveConfig && !configRulesValid(this.configForm)) {
+      this.typeEditTab.set('deadlines');
+      this.rulesError.set(this.translate.instant('ADMIN.contractAlerts.invalid', { max: 365 }));
+      return;
+    }
     this.rulesSaving.set(true);
     this.rulesError.set(null);
     const { decisionAction: _ignored, ...info } = this.editForm.value;
+    const fail = (err: { error?: { detail?: string; message?: string } }) => {
+      this.rulesSaving.set(false);
+      this.rulesError.set(err?.error?.detail ?? err?.error?.message ?? this.translate.instant('ADMIN.data.lists.ERR_GENERIC'));
+    };
+    const done = () => {
+      this.rulesSaving.set(false);
+      this.modalRef?.close();
+      this.flash(this.translate.instant('ADMIN.data.lists.MSG_UPDATED'));
+      this.loadValues(v.listTypeId, false);
+      if (saveConfig) this.loadTypeConfigs();
+    };
+    // The type first (labels, category, « Décider » choices), then — only if edited — its rules
+    // for this entity. Two tables, two calls: a failure on the second says so and keeps the
+    // modal open on that tab.
     this.listService.updateValue(v.id, { ...info, ...this.rulesPayload() }).subscribe({
       next: () => {
-        this.rulesSaving.set(false);
-        this.modalRef?.close();
-        this.flash(this.translate.instant('ADMIN.data.lists.MSG_UPDATED'));
-        this.loadValues(v.listTypeId, false);
+        if (!saveConfig) { done(); return; }
+        this.saveConfig(v.id).subscribe({
+          next: () => done(),
+          error: err => {
+            this.loadValues(v.listTypeId, false);
+            this.typeEditTab.set('deadlines');
+            fail(err);
+          },
+        });
       },
-      error: err => {
-        this.rulesSaving.set(false);
-        this.rulesError.set(err?.error?.detail ?? err?.error?.message ?? this.translate.instant('ADMIN.data.lists.ERR_GENERIC'));
-      },
+      error: err => fail(err),
     });
   }
 
@@ -771,7 +893,7 @@ export class ListManagerComponent implements OnInit {
         if (restored) {
           this.selectedType.set(restored);
           this.loadValues(restored.id, false);
-          if (restored.code === CONTRACT_TYPE_LIST_CODE) { this.loadNatureConfigs(); this.loadDecisionChoices(); }
+          if (restored.code === CONTRACT_TYPE_LIST_CODE) { this.loadTypeConfigs(); this.loadDecisionChoices(); }
         } else if (types.length) this.selectType(types[0]);
       },
       error: () => { this.error.set(this.translate.instant('ADMIN.data.lists.ERR_LOAD_TYPES')); this.loadingTypes.set(false); },
@@ -784,7 +906,7 @@ export class ListManagerComponent implements OnInit {
     this.editingId.set(null);
     this.searchQuery.set('');   // a search typed for one list means nothing in the next
     this.loadValues(type.id);
-    if (type.code === CONTRACT_TYPE_LIST_CODE) { this.loadNatureConfigs(); this.loadDecisionChoices(); }
+    if (type.code === CONTRACT_TYPE_LIST_CODE) { this.loadTypeConfigs(); this.loadDecisionChoices(); }
   }
 
   openAddForm(): void {
@@ -811,14 +933,15 @@ export class ListManagerComponent implements OnInit {
 
   /**
    * Pays cochés dans la fenêtre d'ajout. Les choix « Décider » montrés sont ceux du pays de
-   * référence s'il reste coché, sinon du premier pays coché ; des règles héritées suivent.
+   * référence s'il reste coché, sinon du premier pays coché.
    */
   onAddPaysChange(ids: string[]): void {
     this.addPaysIds.set(ids);
     const nums = ids.map(Number);
     const main = this.mainPaysId();
     this.rulesPaysId.set(main != null && nums.includes(main) ? main : (nums[0] ?? main));
-    if (!this.rules.custom) this.rules = this.emptyRules(this.rules.nature);
+    // The add form edits no choice: they always follow the reference country.
+    this.rules = this.emptyRules(this.rules.nature);
   }
 
   loadValues(id: number, resetPage = true): void {
@@ -911,26 +1034,35 @@ export class ListManagerComponent implements OnInit {
       const dto: CreateListValueRequest = {
         listTypeId: type.id, paysId, ...rest,
         ...(this.isDecisionList() && decisionAction ? { decisionAction } : {}),
-        ...(this.isContractTypeList() ? this.rulesPayload() : {}),
+        // Each country gets its own default choices (« Décision de contrat » can be per country).
+        ...(this.isContractTypeList() ? this.rulesPayload(this.emptyRules(this.rules.nature, paysId ?? this.ctxPays())) : {}),
       };
       return this.listService.createValue(dto).pipe(
-        map(() => null),
+        map((created): ListValue | string => created),
         catchError(err => of(`${paysId != null && paysIds.length > 1 ? this.paysLabel(paysId) + ' : ' : ''}${
           err?.error?.detail ?? err?.error?.message ?? this.translate.instant('ADMIN.data.lists.ERR_CREATE')}`)),
       );
     };
     forkJoin(paysIds.map(create)).subscribe(results => {
       this.adding.set(false);
-      const failures = results.filter((r): r is string => r !== null);
+      const failures = results.filter((r): r is string => typeof r === 'string');
       if (failures.length < results.length) this.loadValues(type.id);
       if (failures.length === 0) {
         this.modalRef?.close();
         this.addForm.reset({ sortOrder: 0 });
         this.flash(this.translate.instant('ADMIN.data.lists.MSG_ADDED'));
+        // A new contract type: its rules are completed right away, in its own modal, on the
+        // « Échéances & règles » tab. Opened once the rules are loaded, so the form shows what the
+        // type follows today (its category's rules). Several countries at once: opened by hand.
+        const [created] = results;
+        if (type.code === CONTRACT_TYPE_LIST_CODE) {
+          this.loadTypeConfigs(results.length === 1 && created && typeof created !== 'string'
+            ? () => this.openTypeEditModal(created, 'deadlines') : undefined);
+        }
         return;
       }
       // Échec partiel : seuls les pays en erreur restent cochés, à corriger puis renvoyer.
-      this.addPaysIds.set(paysIds.filter((_, i) => results[i] !== null).map(String));
+      this.addPaysIds.set(paysIds.filter((_, i) => typeof results[i] === 'string').map(String));
       this.rulesError.set(failures.join(' — '));   // affiché dans la fenêtre
       this.error.set(failures.join(' — '));
     });

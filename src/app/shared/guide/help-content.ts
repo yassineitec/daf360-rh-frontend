@@ -914,23 +914,6 @@ export const HELP_CONTENT: Record<string, HelpPageContent> = {
     ],
     videos: [],
   },
-  // /rh/admin?tab=contract-alerts
-  'admin-contract-alerts': {
-    faq: [
-      { id: 'admin-contract-alerts-change-delay', questionKey: 'GUIDE.CENTER.FAQ.ADMIN_CONTRACT_ALERTS.CHANGE_DELAY.Q', answerKey: 'GUIDE.CENTER.FAQ.ADMIN_CONTRACT_ALERTS.CHANGE_DELAY.A' },
-      { id: 'admin-contract-alerts-recipients', questionKey: 'GUIDE.CENTER.FAQ.ADMIN_CONTRACT_ALERTS.RECIPIENTS.Q', answerKey: 'GUIDE.CENTER.FAQ.ADMIN_CONTRACT_ALERTS.RECIPIENTS.A' },
-      { id: 'admin-contract-alerts-no-recipient', questionKey: 'GUIDE.CENTER.FAQ.ADMIN_CONTRACT_ALERTS.NO_RECIPIENT.Q', answerKey: 'GUIDE.CENTER.FAQ.ADMIN_CONTRACT_ALERTS.NO_RECIPIENT.A' },
-      { id: 'admin-contract-alerts-cdi', questionKey: 'GUIDE.CENTER.FAQ.ADMIN_CONTRACT_ALERTS.CDI.Q', answerKey: 'GUIDE.CENTER.FAQ.ADMIN_CONTRACT_ALERTS.CDI.A' },
-      { id: 'admin-contract-alerts-defaults', questionKey: 'GUIDE.CENTER.FAQ.ADMIN_CONTRACT_ALERTS.DEFAULTS.Q', answerKey: 'GUIDE.CENTER.FAQ.ADMIN_CONTRACT_ALERTS.DEFAULTS.A' },
-    ],
-    docs: [
-      { titleKey: 'ADMIN_CONTRACT_ALERTS_GUIDE.TABLE.TITLE', textKey: 'ADMIN_CONTRACT_ALERTS_GUIDE.TABLE.TEXT' },
-      { titleKey: 'ADMIN_CONTRACT_ALERTS_GUIDE.EDIT.TITLE', textKey: 'ADMIN_CONTRACT_ALERTS_GUIDE.EDIT.TEXT' },
-      { titleKey: 'ADMIN_CONTRACT_ALERTS_GUIDE.STATUS.TITLE', textKey: 'ADMIN_CONTRACT_ALERTS_GUIDE.STATUS.TEXT' },
-      { titleKey: 'ADMIN_CONTRACT_ALERTS_GUIDE.RUN.TITLE', textKey: 'ADMIN_CONTRACT_ALERTS_GUIDE.RUN.TEXT' },
-    ],
-    videos: [],
-  },
   'candidate-list': {
     faq: [
       { id: 'candidate-list-what', questionKey: 'GUIDE.CENTER.FAQ.CAND_LIST.WHAT.Q', answerKey: 'GUIDE.CENTER.FAQ.CAND_LIST.WHAT.A' },

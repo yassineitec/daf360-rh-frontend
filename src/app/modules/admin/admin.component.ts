@@ -38,7 +38,6 @@ import { SharePointAdminComponent }         from './sharepoint/sharepoint-admin.
 import { DocumentTypesAdminComponent }      from './document-types/document-types-admin.component';
 import { AbsenceTypesAdminComponent }       from './absence-types-admin.component';
 import { PaysCalendarAdminComponent }       from './pays-calendar-admin.component';
-import { ContractAlertsAdminComponent }     from './contract-alerts/contract-alerts-admin.component';
 import { HelpFaqAdminComponent }            from './help-faq/help-faq-admin.component';
 import { CandidateEmailTemplatesAdminComponent } from './candidate-email-templates/candidate-email-templates-admin.component';
 import { AdminSectionStateService }         from './admin-section-state';
@@ -214,7 +213,6 @@ const GUIDE_STEPS: GuideStep[] = [
     PaysCalendarAdminComponent,
     AutorisationRulesAdminComponent,
     TeletravailRulesAdminComponent,
-    ContractAlertsAdminComponent,
     HelpFaqAdminComponent,
     CandidateEmailTemplatesAdminComponent,
     AuditLogComponent,
@@ -322,7 +320,6 @@ const GUIDE_STEPS: GuideStep[] = [
             <!-- No [paysId]: this screen configures every entity in the caller's perimeter. -->
             @if (activeTab() === 'autorisation-rules')    { <app-autorisation-rules-admin /> }
             @if (activeTab() === 'teletravail-rules')     { <app-teletravail-rules-admin /> }
-            @if (activeTab() === 'contract-alerts')       { <app-contract-alerts-admin [paysId]="paysId()" /> }
             <!-- No [paysId]: the help questions are company-wide. -->
             @if (activeTab() === 'help-faq')              { <app-help-faq-admin /> }
             @if (activeTab() === 'candidate-emails')      { <app-candidate-email-templates-admin [paysId]="paysId()" /> }

@@ -73,7 +73,7 @@ const TABS: TabConfig[] = [
   { key: 'banks',         label: 'ADMIN.data.refData.TAB_BANKS',         hasPays: true,  endpoint: 'banks'         },
   { key: 'nationalities', label: 'ADMIN.data.refData.TAB_NATIONALITIES', hasPays: false, endpoint: 'nationalities' },
   // « Types de contrat » hidden (review RH-050): it duplicated Listes configurables › Type de
-  // contrat, the only source since V141. The tab code stays (TABS no longer lists it).
+  // contrat, the only source since V170. The tab code stays (TABS no longer lists it).
   { key: 'it-asset-types',  label: 'ADMIN.data.refData.TAB_IT_ASSETS',    hasPays: false, endpoint: 'it-asset-types' },
   // V156: the « Type de dépense » choice of the mission expense editor (global, like IT assets).
   { key: 'mission-expense-categories', label: 'ADMIN.data.refData.TAB_MISSION_EXPENSES', hasPays: false, endpoint: 'mission-expense-categories' },

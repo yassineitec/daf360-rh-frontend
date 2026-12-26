@@ -160,7 +160,10 @@ export class PayrollSimulationService {
     return this.http.post<CandidateCostApprovalDto>(`${this.hrBase}/${id}/approve`, { notes });
   }
 
-  reject(id: number, notes?: string): Observable<CandidateCostApprovalDto> {
-    return this.http.post<CandidateCostApprovalDto>(`${this.hrBase}/${id}/reject`, { notes });
+  /** A counter-proposal comes with its own costing: on an offer round it goes to the candidate. */
+  reject(id: number, notes?: string, contrePropSalaire?: number,
+         contrePropSimulationSnapshot?: string): Observable<CandidateCostApprovalDto> {
+    return this.http.post<CandidateCostApprovalDto>(`${this.hrBase}/${id}/reject`,
+      { notes, contrePropSalaire, contrePropSimulationSnapshot });
   }
 }

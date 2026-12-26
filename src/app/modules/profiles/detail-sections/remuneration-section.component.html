@@ -72,6 +72,20 @@
     </div>
   }
 
+  <!-- Salaire convenu à l'embauche, pas encore enregistré en paie. -->
+  @if (hiringNet(); as net) {
+    <div class="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-warning/10 px-3.5 py-2.5 text-[13px] text-on-surface" role="status">
+      <span class="min-w-0">
+        <span class="font-semibold">{{ 'PROFILES.REMUNERATION_TAB.HIRING.BANNER' | translate: { net: money(net, workingCurrency(), 3) } }}</span>
+        {{ (canManage() ? 'PROFILES.REMUNERATION_TAB.HIRING.HINT' : 'PROFILES.REMUNERATION_TAB.HIRING.HINT_READONLY') | translate }}
+      </span>
+      @if (canManage()) {
+        <daf-button [label]="'PROFILES.REMUNERATION_TAB.HIRING.ACTION' | translate" variant="teal"
+          [options]="{ iconStart: 'check', size: 'sm', loading: hiringBusy(), disabled: hiringBusy() }" (onClick)="openHiringSalary()" />
+      }
+    </div>
+  }
+
   <!-- ══ 1. Rémunération actuelle ══ -->
   <daf-section-card
     [title]="'PROFILES.REMUNERATION_TAB.CURRENT_TITLE' | translate"
@@ -289,6 +303,29 @@
           [value]="d.reason"
           (valueChange)="patchDraft({ reason: ($event ?? '') + '' })" />
       </div>
+    </div>
+  }
+</ng-template>
+
+<!-- Pop-up de confirmation du salaire convenu à l'embauche. -->
+<ng-template #hiringSalaryTpl>
+  @if (hiringPreview(); as h) {
+    <div class="flex flex-col gap-4">
+      <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <daf-metric-card
+          [label]="'PROFILES.REMUNERATION_TAB.HIRING.NET' | translate"
+          [value]="money(h.netSalary, h.currency, 3)"
+          [options]="{ icon: 'account_balance_wallet', iconColor: 'text-primary', iconBg: 'bg-primary/10' }" />
+        <daf-metric-card
+          [label]="'PROFILES.REMUNERATION_TAB.HIRING.GROSS' | translate"
+          [value]="money(h.grossSalary, h.currency)"
+          [options]="{ icon: 'payments', iconColor: 'text-teal', iconBg: 'bg-teal/10' }" />
+      </div>
+      <p class="text-[13px] text-on-surface">
+        {{ 'PROFILES.REMUNERATION_TAB.CONTRACT' | translate }} : {{ contractText(h.contractType) }} ·
+        {{ 'PROFILES.REMUNERATION_TAB.EFFECTIVE_DATE' | translate }} : {{ date(h.effectiveDate) }}
+      </p>
+      <p class="text-[12.5px] text-on-surface-variant">{{ 'PROFILES.REMUNERATION_TAB.HIRING.NOTE' | translate }}</p>
     </div>
   }
 </ng-template>

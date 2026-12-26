@@ -15,39 +15,11 @@
 }
 
 /* ── Type tabs ────────────────────────────────────────────── */
-.lm-tab-bar {
-  display: flex;
-  gap: 4px;
-  padding-bottom: 0;
-  border-bottom: 1px solid var(--color-outline-variant);
-  overflow-x: auto;
-  flex-wrap: wrap;
-}
-
-.lm-tab-btn {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 10px 16px;
-  border: none;
-  border-bottom: 2px solid transparent;
-  background: none;
-  font-family: var(--font-sans);
-  font-size: var(--text-label-md);
-  font-weight: 500;
-  color: var(--color-on-surface-variant);
-  cursor: pointer;
-  white-space: nowrap;
-  margin-bottom: -1px;
-  transition: color var(--duration-normal, .15s) var(--ease-smooth, ease), border-color var(--duration-normal, .15s) var(--ease-smooth, ease);
-
-  &:hover { color: var(--color-on-surface); }
-
-  &.active {
-    color: var(--color-tertiary);
-    border-bottom-color: var(--color-tertiary);
-    font-weight: 600;
-  }
+/* Lib daf-tabs: one line, horizontal scroll with chevrons. The edge fade must paint the
+   surface the strip sits on (this card's background), not the default surface. */
+.lm-type-strip {
+  display: block;
+  --daf-tabs-fade: var(--color-background);
 }
 
 .lm-type-empty { font-size: var(--text-label-sm); color: var(--color-on-surface-variant); padding: 12px; text-align: center; }
@@ -86,6 +58,7 @@
   font-size: var(--text-body-md);
   &.lm-alert-error   { background: var(--color-error-container); border: 1px solid #fecaca; color: var(--color-danger); }
   &.lm-alert-success { background: #f0fdf4; border: 1px solid #bbf7d0; color: #15803d; }
+  &.lm-alert-info    { background: var(--color-surface-container); border: 1px solid var(--color-outline-variant); color: var(--color-on-surface); }
 }
 
 /* ── Add form ─────────────────────────────────────────────── */

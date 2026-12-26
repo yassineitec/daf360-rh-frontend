@@ -933,7 +933,7 @@
           },
           "CONTRACT_ALERTS": {
             "Q": "How do I get warned of contract and probation ends?",
-            "A": "« Contract deadlines » section: pick how many days before the end of a contract or probation the alert goes out (365 at most). « Run the check now » triggers it right away."
+            "A": "Configurable lists › Contract type: pencil of the type, « Deadlines & rules » tab — how many days before the end of a contract or probation the alert goes out (365 at most), per type and per entity. « Run the check now », in the list's toolbar, starts the contracts whose start date has come, then sends the due alerts."
           },
           "WORK_TIME": {
             "Q": "Where do I configure work regimes, breaks and overtime?",
@@ -1562,8 +1562,8 @@
         "TEXT": "Employees whose file is incomplete, sorted by urgency, to know which files to complete first."
       },
       "PROBATION": {
-        "TITLE": "Probation periods",
-        "TEXT": "Probation periods coming to an end, with the days left, so you can decide on the contract in time."
+        "TITLE": "Probation periods and contract ends",
+        "TEXT": "At the top, the probation periods coming to an end; below, the fixed-term contracts (CDD, CIVP, internship…) ending within 30 days, with their type. A click opens the employee's « Contracts » tab."
       },
       "WORKFORCE": {
         "TITLE": "Workforce statistics",
@@ -1601,13 +1601,15 @@
     "ALERT_CARD": {
       "TITLE": "Watchlist",
       "PROBATION_TITLE": "End of probation",
-      "PROBATION_EMPTY": "No upcoming deadlines.",
+      "PROBATION_EMPTY": "No probation period ends soon.",
       "PROBATION_DAYS": "D-{{days}}",
       "MISSING_DOCS_TITLE": "Missing documents",
       "MISSING_DOCS_EMPTY": "No missing documents",
       "URGENT": "Urgent",
       "REMINDER_SENT": "Reminder sent",
-      "SEE_ALL": "See all"
+      "SEE_ALL": "See all",
+      "CONTRACT_END_TITLE": "End of contract",
+      "CONTRACT_END_EMPTY": "No fixed-term contract ends soon."
     },
     "EMPLOYEE_CARD": {
       "ROLE": "Role",
@@ -2021,6 +2023,7 @@
       "LOAD_CANDIDATE": "Unable to load the candidate."
     },
     "DETAIL": {
+      "BACK_TO_APPROVALS": "Approval queue",
       "BACK_TO_CANDIDATES": "Back to candidates",
       "BREADCRUMB": "Candidates",
       "BREADCRUMB_ARIA": "Breadcrumb",
@@ -2172,6 +2175,7 @@
         "ACTION": "Send the offer to the candidate",
         "ACTION_SHORT": "Send",
         "BLOCKED_PREPARE": "Prepare the offer in the Offer tab to continue.",
+        "DECIDE": "Your decision is needed: approve or decline the cost in the Offer tab.",
         "BLOCKED_FINANCE": "Waiting for finance budget approval.",
         "BLOCKED_REFUSED": "Finance refused the cost: revise the offer in the Offer tab.",
         "TEXT_CANDIDATE_COUNTER": "The candidate made a counter-proposal, submitted to the DAF. If the DAF accepts it, the agreement is reached and the application moves to IT provisioning; if the DAF proposes another amount, it comes back to you to send to the candidate.",
@@ -2328,6 +2332,20 @@
       }
     },
     "OFFER": {
+      "DECISION_TITLE": "Decision — cost of the offer",
+      "DECISION_APPROVE": "Approve",
+      "DECISION_REJECT": "Decline",
+      "DECISION_CONFIRM": "Confirm the decision",
+      "DECISION_COMMENT": "Comment",
+      "DECISION_COUNTER": "Counter-proposal (net salary)",
+      "DECISION_COUNTER_PH": "Net amount you would accept…",
+      "DECISION_COUNTER_HINT": "Optional — this amount becomes your offer, already approved: HR sends it to the candidate, who accepts, declines or counters.",
+      "DECISION_COUNTER_SIM": "Costing of the counter-proposal (monthly)",
+      "DECISION_VS_REQUEST": "Difference with the request",
+      "DECISION_ERR_COMMENT": "A comment is required to decline.",
+      "DECISION_ERR_SIM_WAIT": "The counter-proposal is still being costed — please wait a moment.",
+      "DECISION_ERR_SIM": "The counter-proposal must be costed before it is confirmed.",
+      "DECISION_ERR_SAVE": "The decision could not be saved.",
       "TITLE": "Offer & Negotiation",
       "STATUS_ACCEPTED": "Accepted",
       "STATUS_REJECTED": "Rejected",
@@ -3165,8 +3183,6 @@
       "TRACKER_EQUIPMENT": "Equipment assigned",
       "TRACKER_HR_PROFILE": "HR Profile",
       "TRACKER_STEP_IN_PROGRESS": "Step in progress",
-      "TRACKER_MANAGER_VALIDATION": "Manager validation",
-      "TRACKER_CONTRACT_SIGNATURE": "Contract signature",
       "TRACKER_INTEGRATION_DONE": "Onboarding complete",
       "HR_TIP_LABEL": "HR tip:",
       "HR_TIP_TEXT": "Carefully check the end date of the probation period according to the collective agreement.",
@@ -3192,14 +3208,22 @@
       "PHOTO_CHANGE": "Change photo",
       "ERR_CERT_REQUIRED": "Please attach the bank/RIB attestation before finalizing.",
       "UPLOAD_PARTIAL_FAILED": "Profile created, but some attachments could not be uploaded. You can add them from the profile page.",
-      "BREADCRUMB_ARIA": "Breadcrumb"
+      "BREADCRUMB_ARIA": "Breadcrumb",
+      "ERR_CONTRACT_END_REQUIRED": "The contract end date is required for this contract type (step 2)."
     },
     "SUCCESS": {
       "TITLE": "File created successfully!",
       "PROFILE_BADGE": "Profile #{{id}}",
       "EMAIL_SENT": "A welcome email has been sent to",
       "VIEW_PROFILE": "View employee profile",
-      "BACK_TO_LIST": "Back to list"
+      "BACK_TO_LIST": "Back to list",
+      "CONTRACT_CREATED": "Contract created — status: {{status}}.",
+      "CONTRACT_STARTS": "It will start automatically on {{date}}.",
+      "CONTRACT_UNSIGNED": "The signed contract is not attached: the contract will not start. Attach it from the profile's « Contracts » tab.",
+      "CONTRACT_MISSING": "The file was created, but not the contract. Create it from the profile's « Contracts » tab.",
+      "SALARY_SAVED": "The agreed salary is recorded in the profile's « Remuneration » tab.",
+      "SALARY_TO_CONFIRM": "The salary is not recorded in payroll: it does not match the approved offer. Confirm it from the profile's « Remuneration » tab.",
+      "SALARY_FAILED": "The salary could not be recorded in payroll. Record it from the profile's « Remuneration » tab."
     },
     "CONFIRM": {
       "TITLE": "Confirm file creation",
@@ -4942,6 +4966,17 @@
       }
     },
     "REMUNERATION_TAB": {
+      "HIRING": {
+        "BANNER": "Salary agreed at hiring: {{net}} net.",
+        "HINT": "It is not recorded in payroll yet.",
+        "HINT_READONLY": "It is not recorded in payroll yet: the payroll team must confirm it.",
+        "ACTION": "Record this salary",
+        "TITLE": "Salary agreed at hiring",
+        "NET": "Agreed net",
+        "GROSS": "Calculated gross",
+        "NOTE": "The gross is calculated like the offer costing: full year, without benefits or family situation. This will be the employee's first salary; any later change will need an approval.",
+        "SAVED": "The salary agreed at hiring has been recorded."
+      },
       "TITLE": "Remuneration",
       "NEW": "New remuneration",
       "NEW_TITLE": "New remuneration",
@@ -5234,7 +5269,28 @@
       "RESILIE": "Terminated",
       "CONVERTI": "Converted to CDI",
       "RENOUVELE": "Renewed",
-      "INACTIF": "Inactive"
+      "INACTIF": "Inactive",
+      "RECRUTEMENT": "Recruitment",
+      "SUSPENDU": "Suspended",
+      "FIN_CONTRAT": "Contract ended",
+      "RUPTURE_PE": "Trial period ended",
+      "RETRAITE": "Retirement",
+      "RENOUVELLEMENT_CDD": "Fixed-term renewed",
+      "CONVERSION_CDI": "Converted to permanent",
+      "CONVENTION_SIGNEE": "Agreement signed",
+      "STAGE_ACTIF": "Internship active",
+      "FIN_STAGE": "Internship ended",
+      "SOURCING_PRESTATAIRE": "Contractor sourcing",
+      "CONTRAT_PRESTATION": "Service contract",
+      "MISSION_ACTIVE": "Mission active",
+      "FIN_MISSION": "Mission ended",
+      "RESILIATION": "Terminated",
+      "ACCORD_DETACHEMENT": "Secondment agreement",
+      "DETACHEMENT_ACTIF": "Secondment active",
+      "RETOUR_ENTITE_A": "Back to origin entity",
+      "INTEGRATION_DEFINITIVE": "Permanent transfer",
+      "RUPTURE_ACCORD": "Agreement terminated",
+      "ANNULE": "Cancelled"
     },
     "MARITAL": {
       "SINGLE": "Single",
@@ -5422,6 +5478,7 @@
       "ERR": "The personal regime could not be removed."
     },
     "LC": {
+      "AWAITING_SIGNATURE": "Signed contract missing",
       "FROM_CANDIDATE": "Recruited via application",
       "VIEW_CANDIDATE": "View candidate file →",
       "NEW_CONTRACT": "New contract",
@@ -5512,7 +5569,13 @@
       "MODAL_TITLE": "Convert to CDI",
       "START_DATE": "CDI start date *",
       "CONFIRM": "Convert",
-      "ERR_DATE": "The CDI start date is required."
+      "ERR_DATE": "The CDI start date is required.",
+      "SALARY": {
+        "SUBMITTED": "The approved net salary was sent to payroll. It will apply once approved in the salary changes queue (finance).",
+        "PENDING_EXISTS": "Another salary change is already waiting for this employee, so the approved CDI salary was not sent. Submit it from the Compensation tab once that one is decided.",
+        "NO_SALARY": "This employee has no salary in payroll yet: record the approved CDI salary in the Compensation tab.",
+        "FAILED": "The CDI is created, but the approved salary could not be sent to payroll. Submit it from the Compensation tab."
+      }
     },
     "EDIT": {
       "REASON_LABEL": "Reason for the change *",
@@ -5667,7 +5730,16 @@
       "ERR_START": "The start date is required.",
       "ERR_NO_TYPE": "Choose a contract type.",
       "ERR_END": "The end date is required for this contract type.",
-      "ERR_CREATE": "Error while creating the contract."
+      "ERR_CREATE": "Error while creating the contract.",
+      "START_HINT_CDI": "The contract starts on its start date and then enters its trial period (3 months, 6 for a manager — set per entity).",
+      "START_HINT_CDD": "Trial period computed from the length: 1 day per week of contract, 14 days max up to 6 months (type rules: Configurable lists › Contract type). Starts on its start date.",
+      "START_HINT_CIVP": "One-month trial period, not renewable. Starts on its start date.",
+      "START_HINT_STAGE": "Without a signed agreement, the contract stays in « Recruitment » (application) until signature; the internship then starts on its start date.",
+      "START_HINT_FREELANCE": "The contract starts in « Contractor sourcing »; then record the signed service contract, the mission starts on its start date.",
+      "START_HINT_PORTAGE": "The contract starts in « Contractor sourcing »; then record the signed service contract, the mission starts on its start date.",
+      "START_HINT_DETACHEMENT": "The employee needs an active contract in their entity: it is kept. The secondment starts on its start date.",
+      "HOST_ENTITY": "Host entity *",
+      "ERR_HOST": "Choose the host entity of the secondment."
     },
     "REGIME_MODAL": {
       "TITLE": "Assign a work schedule",
@@ -5864,7 +5936,7 @@
       "OVERDUE": "{{n}} days overdue",
       "CHOOSE": "Your decision",
       "NEEDS_DATE": "A new end date will be required",
-      "NONE": "No choice is offered for this contract type. Configure them in Administration › Contract deadlines.",
+      "NONE": "No choice is offered for this contract type. Configure them in Administration › Configurable lists › Contract type (Decisions tab).",
       "NEW_DATE": "New end date",
       "LOADING": "Loading choices…",
       "ERR_PICK": "Pick a decision.",
@@ -5878,7 +5950,78 @@
         "RENEWAL_CDD": "Fixed-term contract renewed",
         "EXTEND": "Contract extended",
         "END_CONTRACT": "End of contract",
-        "CREATE_CONTRACT": "Contract created"
+        "CREATE_CONTRACT": "Contract created",
+        "SIGN_CONTRACT": "Signed contract attached",
+        "START_CONTRACT": "Contract started",
+        "CANCEL_CONTRACT": "Contract cancelled (not signed)",
+        "START_STAGE": "Internship started",
+        "START_MISSION": "Mission started",
+        "START_DETACHMENT": "Secondment started",
+        "SIGN_CONVENTION": "Agreement signed",
+        "SIGN_PRESTATION": "Service contract signed",
+        "SIGN_DETACHMENT_AGREEMENT": "Secondment agreement signed",
+        "TERMINATE_MISSION": "Mission terminated",
+        "NEW_MISSION": "New mission",
+        "RETURN_TO_ORIGIN": "Back to origin entity",
+        "INTEGRATE": "Permanent transfer",
+        "BREAK_AGREEMENT": "Secondment agreement terminated",
+        "CONVERT_TO_CDI": "Converted to permanent",
+        "TRANSFER_TO_HOST_ENTITY": "Transferred to host entity"
+      }
+    },
+    "PROCESS": {
+      "RAIL": "Contract journey",
+      "CDD_RENEWALS": "Renewals: {{done}} / {{max}} allowed",
+      "DETACHMENT_ENTITIES": "Secondment: {{from}} → {{to}}",
+      "TARGET": "New status: {{status}}",
+      "DATE": {
+        "NEW_MISSION": "End of the new mission *",
+        "INTEGRATE": "Start of the permanent contract in the host entity *"
+      },
+      "CONSENT_EMPLOYEE": "The employee gave explicit consent",
+      "CONSENT_AVENANT": "The host entity's permanent contract amendment is signed",
+      "REASON": "Reason *",
+      "ERR_DATE": "The date is required.",
+      "ERR_COMMENT": "The reason is required.",
+      "ERR_FILE": "Attach the signed contract.",
+      "SIGNED_FILE": "Signed contract",
+      "SIGNED_FILE_HINT": "PDF, JPG or PNG, 10 MB at most. It is filed in the employee's documents.",
+      "ERR_CONSENT": "Both agreements are required for a permanent transfer.",
+      "DONE": "Step recorded.",
+      "LATE": "The planned start date ({{start}}) has passed. It remains the contract's start date.",
+      "LATE_TRIAL": "The planned start date ({{start}}) has passed. The trial period still counts from that date and ends on {{end}}.",
+      "LATE_TRIAL_OVER": "The trial period counts from the planned start date ({{start}}): it already ended on {{end}}. Once the contract has started, it can only be confirmed or terminated, no longer renewed.",
+      "ACTION": {
+        "SIGN_CONTRACT": "Attach the signed contract",
+        "START_CONTRACT": "Start the contract",
+        "CANCEL_CONTRACT": "Cancel the contract",
+        "SIGN_CONVENTION": "Agreement signed",
+        "START_STAGE": "Start the internship",
+        "SIGN_PRESTATION": "Service contract signed",
+        "START_MISSION": "Start the mission",
+        "TERMINATE_MISSION": "Terminate the mission",
+        "NEW_MISSION": "New mission",
+        "SIGN_DETACHMENT_AGREEMENT": "Secondment agreement signed",
+        "START_DETACHMENT": "Start the secondment",
+        "RETURN_TO_ORIGIN": "Back to origin entity",
+        "INTEGRATE": "Permanent transfer",
+        "BREAK_AGREEMENT": "Terminate the agreement"
+      },
+      "HELP": {
+        "SIGN_CONTRACT": "Attach the signed contract ahead of the start date. The contract then starts by itself on that date.",
+        "START_CONTRACT": "The signed contract is required to start. The contract enters its trial period (or « Active » straight away when it has none). Once signed, it also starts by itself on its start date.",
+        "CANCEL_CONTRACT": "The employee did not sign: the contract is closed without having started and stays in the history. Another contract can then be created. A reason is required. The employee's account is not deactivated.",
+        "SIGN_CONVENTION": "School + company + intern agreement, before any start. The internship then starts on its start date.",
+        "START_STAGE": "Intern welcomed — tutor appointed — learning goals set.",
+        "SIGN_PRESTATION": "Daily rate negotiated, scope defined, purchase order issued. The mission then starts on its start date.",
+        "START_MISSION": "Mission starts — IT access limited to the contractual scope.",
+        "TERMINATE_MISSION": "Non-compliance or early termination under the contract clause. A reason is required.",
+        "NEW_MISSION": "New purchase order — no trial period — access restored. Enter the end of the new mission.",
+        "SIGN_DETACHMENT_AGREEMENT": "Inter-entity agreement signed — scope, duration, responsibilities set.",
+        "START_DETACHMENT": "Welcome in the host entity — job briefing — IT access set up. The original contract is kept.",
+        "RETURN_TO_ORIGIN": "End of the agreement — back to the original position. The original contract carries on.",
+        "INTEGRATE": "Contract transfer: a permanent contract opens in the host entity on the chosen date, without trial; the secondment and the original contract close the day before. The profile's entity is not changed here.",
+        "BREAK_AGREEMENT": "Non-compliance — bilateral termination — notice set in the agreement. A reason is required."
       }
     },
     "CHANGES": {
@@ -6987,7 +7130,7 @@
     },
     "contractAlerts": {
       "title": "Contract deadlines",
-      "subtitle": "How many days before a contract ends and before a trial period ends HR is notified, for this entity and per contract type. Recipients and wording are set in Notifications (Contract expiry, Trial period ending).",
+      "subtitle": "Values of each contract category for this entity: alert lead times and offered decisions. They apply to the contract types that have no rules of their own (Configurable lists › Contract type). Recipients and wording are set in Notifications (Contract expiry, End of trial period).",
       "colType": "Contract type",
       "colExpiry": "Contract-end alert",
       "colTrial": "Trial-end alert",
@@ -7037,7 +7180,41 @@
         "RENEW_CDD": "Renew CDD",
         "EXTEND": "Extend",
         "END_CONTRACT": "End of contract"
-      }
+      },
+      "cddTitle": "Fixed-term — renewals and trial period",
+      "cddMaxRenewals": "Max. renewals",
+      "cddMaxRenewalsHint": "Specification: 1 as a rule.",
+      "cddPerWeek": "Trial days per week of contract",
+      "cddShortMonths": "« Short » fixed-term up to (months)",
+      "cddCapShort": "Trial cap of a short fixed-term (days)",
+      "cddCapLong": "Trial cap beyond (days)",
+      "cddHint": "Trial = full weeks of contract × days per week, capped. Specification: 1 day per week, 14 days max for a contract of 6 months or less. Applies to fixed-term contracts created after saving.",
+      "cddSummary": "Fixed-term: {{max}} renewal(s), trial {{perWeek}} d/week (max {{cap}} d)",
+      "runStarted": "{{n}} contract(s) started because their start date has come.",
+      "legal": {
+        "trialTitle": "Trial period (permanent)",
+        "trialStandard": "Standard trial (days)",
+        "trialManager": "Manager trial (days)",
+        "trialHint": "Specification: 1 to 3 months (workers), 3 to 6 months (managers). The contract's « Manager profile » box picks the manager length. Renewal: « Decisions offered » section.",
+        "civpTitle": "CIVP",
+        "civpMaxAge": "Maximum age (under … years)",
+        "civpMaxMonths": "Maximum duration (months)",
+        "civpAneti": "ANETI reference required",
+        "civpHint": "A CIVP trial period is fixed at 1 month, not renewable.",
+        "stageTitle": "Internship",
+        "stageMaxMonths": "Maximum duration (months)",
+        "stageGratification": "Allowance required beyond (months)",
+        "indemnityTitle": "Exit allowance",
+        "indemnityApplicable": "Allowance due at the end of the contract",
+        "indemnityRate": "Rate (% of gross salary)",
+        "indemnityHint": "Specification: fixed-term 10 % (precariousness), not due on a conversion to permanent. Stored per entity; not yet used by the final settlement.",
+        "sumCdi": "Trial {{std}} d / {{mgr}} d manager",
+        "sumCivp": "< {{age}} y, {{months}} months max",
+        "sumAneti": "ANETI required",
+        "sumStage": "{{months}} months max",
+        "sumIndemnity": "Allowance {{rate}} %"
+      },
+      "leadSummary": "End alert {{expiry}} d · trial {{trial}} d"
     },
     "paysCalendar": {
       "intro": "An entity's rest days decide what a leave costs in days, which days presence is expected, and how working-time regimes resolve. An entity with no configuration silently falls back to Saturday/Sunday.",
@@ -7094,7 +7271,8 @@
         "missing": "Types used by the application are missing or inactive for this country: {{codes}}. Uploads from those steps will be refused until they are created or reactivated.",
         "ONBOARDING": "onboarding — RIB certificate",
         "OFFBOARDING": "offboarding — resignation letter",
-        "CIVP_CDI": "CIVP → CDI conversion — evaluation file"
+        "CIVP_CDI": "CIVP → CDI conversion — evaluation file",
+        "CONTRACT_START": "contract start — signed contract"
       },
       "active": "Active",
       "inactive": "Inactive",
@@ -7120,7 +7298,8 @@
         "CODE_BLANK": "The code is required.",
         "CODE_INVALID": "Invalid code: upper-case letters, digits and _ only, 100 characters max.",
         "CODE_TAKEN": "This code already exists for this country (maybe inactive): edit or reactivate it.",
-        "LABEL_BLANK": "The French label is required."
+        "LABEL_BLANK": "The French label is required.",
+        "SYSTEM": "This type is used by the application: it cannot be deactivated."
       }
     },
     "sharepoint": {
@@ -7640,15 +7819,23 @@
           "TITLE": "Edit contract type {{label}}",
           "TAB_INFO": "Details",
           "TAB_RULES": "« Decide » choices",
-          "ERR_LABELS": "French and English labels are required."
+          "ERR_LABELS": "French and English labels are required.",
+          "TAB_DEADLINES": "Deadlines & rules",
+          "COL_DEADLINES": "Deadlines & rules (entity)",
+          "DEADLINES_SCOPE": "Rules of the « {{label}} » type in this entity",
+          "DEADLINES_HINT": "Specific to this type: alert lead times, trial period, limits and exit allowance. The fields shown depend on its legal category ({{category}}).",
+          "DEADLINES_NO_ENTITY": "Pick a single entity (header flag) to see and edit this type's deadlines and rules: they are specific to each entity.",
+          "DEADLINES_INHERITED": "This type has no rules of its own yet: it follows its category's values for this entity. Saving creates its rules.",
+          "DEFAULTS_SUFFIX": "category values",
+          "ADD_NEXT": "Once created, the type opens on « Deadlines & rules » to complete its alert lead times, trial period and limits."
         },
         "RULES": {
           "COL": "Decisions",
           "ACTION": "« Decide » choices",
           "TITLE": "« Decide » choices",
           "MODAL_TITLE": "Decisions — {{label}}",
-          "NATURE": "Contract nature",
-          "NATURE_HINT": "Contracts of this type follow the rules of this nature (lifecycle, deadlines).",
+          "NATURE": "Legal category",
+          "NATURE_HINT": "The lifecycle contracts of this type follow: states, trial period, renewal, checks (CIVP age, internship length…). It is not another contract type: it is one of the six categories of the specification.",
           "CUSTOM": "Define choices specific to this type",
           "INHERITED": "Inherited from {{nature}} (Administration › Contract deadlines)",
           "INHERITED_SHORT": "Inherited · {{nature}}",
@@ -7656,7 +7843,7 @@
           "NONE": "No choice",
           "RENEWABLE_YES": "Probation renewable (max. {{n}} times)",
           "RENEWABLE_NO": "Probation not renewable",
-          "HINT": "Without its own choices, the type follows its nature. The choices are the values of the « Contract decision » list: a value added there shows up here, under its action's moment.",
+          "HINT": "The choices offered are the values of the « Contract decision » list: a value added there shows up here, under the moment of its action.",
           "ERR_MAX": "The number of renewals must be between 0 and 10.",
           "SAVED": "Decisions saved."
         },
@@ -7690,6 +7877,14 @@
             "trialDecisions": "Trial decisions",
             "endDecisions": "End decisions"
           }
+        },
+        "CATEGORY": {
+          "CDI": "CDI — Permanent contract",
+          "CDD": "CDD — Fixed-term contract",
+          "CIVP": "CIVP — First-job internship (Tunisia)",
+          "STAGE": "Internship (three-party agreement)",
+          "FREELANCE": "Freelance / service contract",
+          "DETACHEMENT": "Inter-entity secondment"
         }
       },
       "refData": {

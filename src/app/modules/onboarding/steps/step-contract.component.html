@@ -109,5 +109,23 @@
       </div>
     }
 
+    <!-- CIVP: the ANETI convention — asked by the entity's CIVP rules -->
+    @if (nature() === 'CIVP') {
+      <div class="form-field">
+        <label class="form-label">{{ 'PROFILES.NEW_CONTRACT.CIVP_REF' | translate }}</label>
+        <daf-form-field
+          [options]="{ fullWidth: true }"
+          [value]="civpAnetiReference()"
+          (valueChange)="civpAnetiReference.set($any($event) ?? ''); emit()" />
+      </div>
+      <div class="form-field">
+        <label class="form-label">{{ 'PROFILES.NEW_CONTRACT.CIVP_DATE' | translate }}</label>
+        <daf-multi-date-picker
+          [value]="isoToDate(civpConventionDate() || null)"
+          [config]="{ placeholder: ('ONBOARDING.COMMON.DATE_PLACEHOLDER' | translate), selectionMode: 'single' }"
+          (valueChange)="civpConventionDate.set(dateToIso($event) || ''); emit()" />
+      </div>
+    }
+
   </div>
 </div>

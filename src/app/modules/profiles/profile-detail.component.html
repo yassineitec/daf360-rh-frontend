@@ -148,8 +148,10 @@
                 [candidateId]="p.candidateId"
                 [cdiRequests]="lcCdiRequests()"
                 [canRequestCdi]="canRequestCdi()"
+                [paysLabels]="lcPaysLabels()"
                 (newContract)="showNewContractModal.set(true)"
                 (decide)="openDecisionModal($event)"
+                (processAction)="openProcessModal($event)"
                 (convertCdi)="openConvertCDIModal($event)"
                 (requestCdi)="openCdiRequestModal($event)" />
             }
@@ -519,6 +521,59 @@
   [error]="cdiError()"
   (closed)="cdiRequestContract.set(null)"
   (submit)="submitCdiRequest($event)" />
+
+<!-- Process step of a contract (start, signature, détachement / mission) — the step's spec
+     wording, then only what it needs: a date, a reason, the consents of an intégration. -->
+<ng-template #processTpl>
+  @if (processCtx(); as ctx) {
+    <div class="flex flex-col gap-3.5">
+      @if (lcError()) {
+        <div class="rounded-lg bg-danger/10 px-3.5 py-2.5 text-[13px] text-danger">{{ lcError() }}</div>
+      }
+      <div class="flex items-start gap-2 rounded-xl bg-surface-container px-3.5 py-3 text-[13px] text-on-surface">
+        <span class="material-symbols-outlined shrink-0 text-[18px] text-primary">info</span>
+        <span>{{ 'PROFILES.PROCESS.HELP.' + ctx.option.action | translate }}</span>
+      </div>
+      @if (ctx.option.targetStatus) {
+        <p class="m-0 text-[12px] text-on-surface-variant">
+          {{ 'PROFILES.PROCESS.TARGET' | translate:{ status: ('PROFILES.CONTRACT_STATUS.' + ctx.option.targetStatus | translate) } }}
+        </p>
+      }
+      @if (processLate(); as late) {
+        <div class="flex items-start gap-2 rounded-xl bg-warning/10 px-3.5 py-3 text-[13px] text-on-surface" role="status">
+          <span class="material-symbols-outlined shrink-0 text-[18px] text-warning">warning</span>
+          <span>{{ late.key | translate:{ start: late.start, end: late.end } }}</span>
+        </div>
+      }
+      @if (ctx.option.requiresDate) {
+        <daf-multi-date-picker
+          [config]="{ label: ('PROFILES.PROCESS.DATE.' + ctx.option.action | translate), selectionMode: 'single' }"
+          [value]="toDate(processDate)"
+          (valueChange)="processDate = fromDate($event) || ''" />
+      }
+      @if (ctx.option.requiresFile) {
+        <daf-file-upload
+          [files]="processFiles()"
+          (filesChange)="processFiles.set($event)"
+          [config]="{
+            label: ('PROFILES.PROCESS.SIGNED_FILE' | translate),
+            accept: signedContractAccept, maxSizeMb: signedContractMaxMb, required: true,
+            hint: ('PROFILES.PROCESS.SIGNED_FILE_HINT' | translate)
+          }" />
+      }
+      @if (ctx.option.requiresConsent) {
+        <daf-checkbox [options]="{ label: ('PROFILES.PROCESS.CONSENT_EMPLOYEE' | translate) }"
+          [checked]="processConsent" (checkedChange)="processConsent = $event" />
+        <daf-checkbox [options]="{ label: ('PROFILES.PROCESS.CONSENT_AVENANT' | translate) }"
+          [checked]="processAvenant" (checkedChange)="processAvenant = $event" />
+      }
+      <daf-form-field
+        [options]="{ label: ((ctx.option.requiresComment ? 'PROFILES.PROCESS.REASON' : 'PROFILES.COMMON.COMMENT') | translate),
+                     type: 'textarea', rows: 2 }"
+        [value]="processComment" (valueChange)="onProcessComment($event)" />
+    </div>
+  }
+</ng-template>
 
 <ng-template #convertCDITpl>
   <div class="flex flex-col gap-3.5">

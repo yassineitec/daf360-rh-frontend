@@ -125,6 +125,9 @@ export interface OnboardingFormData {
   agreedNetSalary?:      number | null;
   contractDocumentUrl?:  string | null;
   contractDocumentName?: string | null;
+  /** CIVP only: the ANETI convention. */
+  civpAnetiReference?:   string | null;
+  civpConventionDate?:   string | null;
   // Meta
   candidateStatus: string;
   /** Set only when the candidate is HIRED: the employee profile already created. */
@@ -203,6 +206,11 @@ export interface OnboardingProfileDto {
   agreedNetSalary?: number | null;
   contractDocumentUrl?: string | null;
   contractDocumentName?: string | null;
+  /** CIVP only: the ANETI convention, carried onto the contract. */
+  civpAnetiReference?: string | null;
+  civpConventionDate?: string | null;
+  /** Legal category of the chosen type (CDD, CIVP…) — front only, the server resolves its own. */
+  contractNature?: string | null;
   // Step 4 — Regime
   regimeTemplateId?: number | null;
   regimeStartDate?: string | null;
@@ -242,6 +250,14 @@ export interface CompletionResult {
   workflowInstanceId: number;
   ms365Email: string;
   message: string;
+  /** Null when the contract could not be created: RH creates it from the Contrats tab. */
+  contractId?: number | null;
+  contractStatusCode?: string | null;
+  contractStartDate?: string | null;
+  /** The agreed salary in payroll; null when no salary was agreed. */
+  /** CDI / CDD / CIVP without its signed contract: RH attaches it from the Contrats tab (V171). */
+  contractAwaitingSignature?: boolean;
+  payrollSalaryStatus?: 'SAVED' | 'TO_CONFIRM' | 'FAILED' | null;
 }
 
 export const STEPS = [

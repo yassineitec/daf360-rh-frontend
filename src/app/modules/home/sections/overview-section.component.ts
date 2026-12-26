@@ -5,7 +5,7 @@ import { WorkforceStatsComponent } from '../components/workforce-stats/workforce
 import { ProfileCompletionComponent } from '../components/profile-completion/profile-completion.component';
 import { EngineerProStatsComponent } from '../components/engineer-pro-stats/engineer-pro-stats.component';
 import { SeniorityStatsComponent } from '../components/seniority-stats/seniority-stats.component';
-import { CountryHeadcount } from '../services/home.service';
+import { ContractEndAlertDto, CountryHeadcount } from '../services/home.service';
 
 /** The workforce cards that open a department-filterable detail pop-up. */
 export type WorkforceCardKey = 'workforce' | 'ingproj' | 'seniority';
@@ -56,6 +56,8 @@ export type WorkforceCardKey = 'workforce' | 'ingproj' | 'seniority';
         <rh-probation-card
           [alerts]="probationAlerts()"
           [total]="probationTotal()"
+          [contractEnds]="contractEnds()"
+          [contractEndsTotal]="contractEndsTotal()"
           (viewProfile)="viewProfile.emit($event)" />
       </div>
       }
@@ -124,6 +126,8 @@ export type WorkforceCardKey = 'workforce' | 'ingproj' | 'seniority';
 export class OverviewSectionComponent {
   readonly probationAlerts    = input<ProbationAlert[]>([]);
   readonly probationTotal     = input<number>(0);
+  readonly contractEnds       = input<ContractEndAlertDto[]>([]);
+  readonly contractEndsTotal  = input<number>(0);
   readonly missingDocsAlerts  = input<MissingDocAlert[]>([]);
   readonly missingDocsTotal   = input<number>(0);
   readonly totalActifs        = input<number>(0);
@@ -167,6 +171,7 @@ export class OverviewSectionComponent {
   /** Each mobile tile follows its desktop card (review RH-030). */
   readonly tiles = computed(() => [
     { icon: 'event_busy',  value: this.probationTotal(),         labelKey: 'HOME.ALERT_CARD.PROBATION_TITLE',      show: this.showProbation() },
+    { icon: 'event_upcoming', value: this.contractEndsTotal(),   labelKey: 'HOME.ALERT_CARD.CONTRACT_END_TITLE',   show: this.showProbation() },
     { icon: 'description', value: this.missingDocsTotal(),       labelKey: 'HOME.ALERT_CARD.MISSING_DOCS_TITLE',   show: this.showMissingDocs() },
     { icon: 'groups',      value: this.totalActifs(),            labelKey: 'HOME.WORKFORCE_STATS.ACTIVE_EMPLOYEES', show: this.showWorkforce() },
     { icon: 'task_alt',    value: `${this.tauxGlobalPct()}%`,    labelKey: 'HOME.PROFILE_COMPLETION.LABEL',        show: this.showWorkforce() },

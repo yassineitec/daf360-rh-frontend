@@ -18,23 +18,21 @@
   @if (loadingTypes()) {
     <p class="lm-loading">{{ 'ADMIN.data.lists.LOADING' | translate }}</p>
   } @else {
-    <nav class="lm-tab-bar" role="tablist" data-guide="lists-tabs">
-      @for (type of listTypes(); track type.id) {
-        <button
-          class="lm-tab-btn"
-          [class.active]="selectedType()?.id === type.id"
-          (click)="selectType(type)"
-          role="tab"
-          type="button"
-        >
-          {{ typeLabel(type) }}
-          @if (type.isSystem) { <daf-badge [label]="'ADMIN.data.lists.BADGE_SYSTEM_LOWER' | translate" [options]="{ variant: 'warning', size: 'sm' }" /> }
-        </button>
-      }
-      @if (listTypes().length === 0) {
-        <span class="lm-type-empty">{{ 'ADMIN.data.lists.NO_LISTS' | translate }}</span>
-      }
-    </nav>
+    <!-- Lib tab strip: one line that scrolls horizontally (chevrons, wheel, active tab kept in
+         view) instead of the old hand-made bar that wrapped onto several lines. A system list
+         carries the lock icon. -->
+    @if (listTypes().length) {
+      <daf-tabs
+        class="lm-type-strip"
+        data-guide="lists-tabs"
+        variant="underline"
+        [tabs]="listTypeTabs()"
+        [active]="selectedType() ? '' + selectedType()!.id : ''"
+        (activeChange)="onListTypeTab($any($event))"
+        [tabsLabel]="'ADMIN.data.lists.TITLE' | translate" />
+    } @else {
+      <span class="lm-type-empty">{{ 'ADMIN.data.lists.NO_LISTS' | translate }}</span>
+    }
   }
 
   <!-- Values -->
@@ -70,6 +68,15 @@
           variant="secondary"
           [options]="{ iconStart: 'history' }"
           (onClick)="activityLogOpen.set(true)" />
+        @if (isContractTypeList() && canRunNow()) {
+          <!-- Starts the contracts whose start date has come, then sends the due alerts —
+               what the nightly jobs do at 07:30 / 08:00. -->
+          <daf-button
+            [label]="'ADMIN.contractAlerts.runNow' | translate"
+            variant="secondary"
+            [options]="{ iconStart: 'play_arrow', loading: running(), disabled: running() }"
+            (onClick)="runNow()" />
+        }
         <daf-button
           [label]="'ADMIN.data.lists.ADD_VALUE' | translate"
           variant="teal"
@@ -79,6 +86,7 @@
 
       @if (error())      { <div class="lm-alert lm-alert-error">{{ error() }}</div> }
       @if (successMsg()) { <div class="lm-alert lm-alert-success">{{ successMsg() }}</div> }
+      @if (runMsg())     { <div class="lm-alert lm-alert-info">{{ runMsg() }}</div> }
 
       @if (loadingValues()) {
         <p class="lm-loading">{{ 'ADMIN.data.lists.LOADING' | translate }}</p>
@@ -160,6 +168,12 @@
             </div>
           </ng-template>
 
+          <!-- « Type de contrat » only: the rules its nature has in this entity (Échéances de
+               contrat) — lead times, trial, CDD / CIVP / stage limits, indemnity. -->
+          <ng-template dafCell="deadlines" let-row>
+            <span class="lm-dec-text">{{ deadlinesCell(row['_source']) }}</span>
+          </ng-template>
+
           <!-- Per-pays lists only (see `columns`): a shared value is offered to EVERY entity,
                which is the thing to spot before adding an entity-specific one next to it. -->
           <!-- Plusieurs pays affichés : le badge nomme le pays de la valeur au lieu de « Cette entité ». -->
@@ -209,7 +223,7 @@
       <daf-form-field
         [options]="{ label: ('ADMIN.data.lists.FIELD_CODE' | translate), placeholder: ('ADMIN.data.lists.PH_CODE' | translate), required: true, fullWidth: true }"
         [value]="addForm.controls['valueCode'].value"
-        (valueChange)="addForm.controls['valueCode'].setValue($any($event))" />
+        (valueChange)="addForm.controls['valueCode'].setValue($any($event)); onCodeTyped($any($event))" />
       <daf-form-field
         [options]="{ label: ('ADMIN.data.lists.FIELD_LABEL_FR' | translate), placeholder: ('ADMIN.data.lists.PH_LABEL_FR' | translate), required: true, fullWidth: true }"
         [value]="addForm.controls['labelFr'].value"
@@ -224,7 +238,8 @@
         (valueChange)="addForm.controls['sortOrder'].setValue($any($event))" />
       @if (isContractTypeList()) {
         <div class="lm-rules-span">
-          <ng-container [ngTemplateOutlet]="rulesFieldsTpl" />
+          <ng-container [ngTemplateOutlet]="categoryTpl" />
+          <p class="lm-rules-hint">{{ 'ADMIN.data.lists.TYPE_EDIT.ADD_NEXT' | translate }}</p>
         </div>
       }
       @if (isDecisionList()) {
@@ -290,9 +305,25 @@
             (checkedChange)="editForm.controls['isActive'].setValue($event)" />
         </div>
       </div>
+      <ng-container [ngTemplateOutlet]="categoryTpl" />
     </div>
-  } @else {
+  } @else if (typeEditTab() === 'rules') {
     <ng-container [ngTemplateOutlet]="rulesFieldsTpl" />
+  } @else {
+    <!-- « Échéances & règles » — the rules of the type's NATURE in this entity, the same form
+         as Administration › Échéances de contrat (same table, contract_type_config). -->
+    @if (ctxPays() == null) {
+      <p class="lm-rules-inherited">{{ 'ADMIN.data.lists.TYPE_EDIT.DEADLINES_NO_ENTITY' | translate }}</p>
+    } @else {
+      <div class="lm-rules-inherited">
+        <p class="lm-rules-inherited-title">{{ 'ADMIN.data.lists.TYPE_EDIT.DEADLINES_SCOPE' | translate:{ label: rulesEditing()?.labelFr ?? '' } }}</p>
+        <p>{{ 'ADMIN.data.lists.TYPE_EDIT.DEADLINES_HINT' | translate:{ category: categoryLabel(rules.nature) } }}</p>
+        @if (typeConfigOf(rulesEditing()?.id)?.inherited ?? true) {
+          <p>{{ 'ADMIN.data.lists.TYPE_EDIT.DEADLINES_INHERITED' | translate }}</p>
+        }
+      </div>
+      <rh-contract-type-config-form [code]="rules.nature" [form]="configForm" [showDecisions]="false" />
+    }
   }
 
   @if (rulesError()) {
@@ -306,67 +337,58 @@
   </div>
 </ng-template>
 
-<!-- Shared by the add modal and the rules modal. Unchecked « propres » = inherited (read-only). -->
+<!-- « Catégorie légale » — which lifecycle the contracts of this type follow (states, trial,
+     renewal, CIVP / stage checks). Not a contract type: one of the six legal categories the
+     engine knows. Pre-filled from the code when it is one of them. -->
+<ng-template #categoryTpl>
+  <daf-select
+    [options]="natureOptions()"
+    [selected]="[rules.nature]"
+    [config]="{ label: ('ADMIN.data.lists.RULES.NATURE' | translate), fullWidth: true, required: true,
+                hint: ('ADMIN.data.lists.RULES.NATURE_HINT' | translate) }"
+    (selectedChange)="onNaturePick($any($event)[0])" />
+</ng-template>
+
+<!-- « Décisions » tab: the choices « Décider » offers on this type — always the type's own,
+     pre-filled with what it offered until now. -->
 <ng-template #rulesFieldsTpl>
   <div class="lm-rules">
     <h4 class="lm-rules-title">{{ 'ADMIN.data.lists.RULES.TITLE' | translate }}</h4>
-    <daf-select
-      [options]="natureOptions"
-      [selected]="[rules.nature]"
-      [config]="{ label: ('ADMIN.data.lists.RULES.NATURE' | translate), fullWidth: true,
-                  hint: ('ADMIN.data.lists.RULES.NATURE_HINT' | translate) }"
-      (selectedChange)="onNaturePick($any($event)[0])" />
-    <div class="lm-rules-custom">
+    <div class="lm-rules-grid">
       <daf-checkbox
-        [options]="{ label: ('ADMIN.data.lists.RULES.CUSTOM' | translate) }"
-        [checked]="rules.custom"
-        (checkedChange)="onCustomToggle($event)" />
+        [options]="{ label: ('ADMIN.contractAlerts.renewable' | translate) }"
+        [checked]="rules.renewable"
+        (checkedChange)="rules.renewable = $event" />
+      <daf-form-field
+        [options]="{ label: ('ADMIN.contractAlerts.maxRenewals' | translate), type: 'number', fullWidth: true,
+                     disabled: !rules.renewable }"
+        [value]="rules.max"
+        (valueChange)="setMax($event)" />
     </div>
-
-    @if (!rules.custom) {
-      <div class="lm-rules-inherited">
-        <p class="lm-rules-inherited-title">{{ 'ADMIN.data.lists.RULES.INHERITED' | translate:{ nature: rules.nature } }}</p>
-        <p>{{ summaryOf(rules) }}</p>
-        <p>{{ (rules.renewable ? 'ADMIN.data.lists.RULES.RENEWABLE_YES' : 'ADMIN.data.lists.RULES.RENEWABLE_NO')
-              | translate:{ n: rules.max } }}</p>
+    <div class="lm-rules-grid lm-rules-checks">
+      <div>
+        <p class="lm-rules-group">{{ 'ADMIN.contractAlerts.trialDecisions' | translate }}</p>
+        @for (c of trialChoices(); track c.id) {
+          <daf-checkbox
+            [options]="{ label: choiceLabel(c) }"
+            [checked]="rules.trial.includes(c.valueCode)"
+            (checkedChange)="toggleChoice(rules.trial, c.valueCode, $event)" />
+        } @empty {
+          <p class="lm-rules-hint">{{ 'ADMIN.data.lists.RULES.NONE' | translate }}</p>
+        }
       </div>
-    } @else {
-      <div class="lm-rules-grid">
-        <daf-checkbox
-          [options]="{ label: ('ADMIN.contractAlerts.renewable' | translate) }"
-          [checked]="rules.renewable"
-          (checkedChange)="rules.renewable = $event" />
-        <daf-form-field
-          [options]="{ label: ('ADMIN.contractAlerts.maxRenewals' | translate), type: 'number', fullWidth: true,
-                       disabled: !rules.renewable }"
-          [value]="rules.max"
-          (valueChange)="setMax($event)" />
+      <div>
+        <p class="lm-rules-group">{{ 'ADMIN.contractAlerts.endDecisions' | translate }}</p>
+        @for (c of endChoices(); track c.id) {
+          <daf-checkbox
+            [options]="{ label: choiceLabel(c) }"
+            [checked]="rules.end.includes(c.valueCode)"
+            (checkedChange)="toggleChoice(rules.end, c.valueCode, $event)" />
+        } @empty {
+          <p class="lm-rules-hint">{{ 'ADMIN.data.lists.RULES.NONE' | translate }}</p>
+        }
       </div>
-      <div class="lm-rules-grid lm-rules-checks">
-        <div>
-          <p class="lm-rules-group">{{ 'ADMIN.contractAlerts.trialDecisions' | translate }}</p>
-          @for (c of trialChoices(); track c.id) {
-            <daf-checkbox
-              [options]="{ label: choiceLabel(c) }"
-              [checked]="rules.trial.includes(c.valueCode)"
-              (checkedChange)="toggleChoice(rules.trial, c.valueCode, $event)" />
-          } @empty {
-            <p class="lm-rules-hint">{{ 'ADMIN.data.lists.RULES.NONE' | translate }}</p>
-          }
-        </div>
-        <div>
-          <p class="lm-rules-group">{{ 'ADMIN.contractAlerts.endDecisions' | translate }}</p>
-          @for (c of endChoices(); track c.id) {
-            <daf-checkbox
-              [options]="{ label: choiceLabel(c) }"
-              [checked]="rules.end.includes(c.valueCode)"
-              (checkedChange)="toggleChoice(rules.end, c.valueCode, $event)" />
-          } @empty {
-            <p class="lm-rules-hint">{{ 'ADMIN.data.lists.RULES.NONE' | translate }}</p>
-          }
-        </div>
-      </div>
-    }
+    </div>
     <p class="lm-rules-hint">{{ 'ADMIN.data.lists.RULES.HINT' | translate }}</p>
   </div>
 </ng-template>
