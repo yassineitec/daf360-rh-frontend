@@ -101,7 +101,9 @@ import { cdiStatusKey, cdiStatusVariant } from '../../cdi-conversions/cdi-conver
                 <!-- A closed mission (FIN_MISSION) is inactive but can still start a new
                      mission: the process steps decide, not isActive alone. -->
                 @if (!c.dossierLocked && (c.isActive || c.processActions?.length)) {
-                  <div class="flex flex-col items-end gap-1.5">
+                  <!-- One line whatever the language: when the row is too long it moves under the
+                       title as a whole; the buttons only wrap on a phone. -->
+                  <div class="ml-auto flex flex-wrap items-center justify-end gap-2 whitespace-nowrap sm:flex-nowrap">
                     <!-- Process steps (spec « Cycle de vie »): start the contract, record a
                          signature, start / end a détachement or a mission. Offered by the
                          backend (processActions) for the contract's nature and status;
