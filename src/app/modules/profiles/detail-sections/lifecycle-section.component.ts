@@ -1,14 +1,15 @@
-import { Component, inject, input, output } from '@angular/core';
+import { Component, computed, inject, input, output } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
   ButtonComponent, ProgressBarComponent, SectionTitleComponent, SkeletonComponent, StatusBadgeComponent,
+  StepperComponent, type StepperStep,
 } from '@khalilrebhiitec/daf360';
 
 import {
-  ContractListDto, ContractTransitionHistoryDto,
-  STATUS_CONFIG, CONTRACT_TYPE_CONFIG,
+  ContractListDto, ContractTransitionHistoryDto, ContractProcessActionCode,
+  STATUS_CONFIG, CONTRACT_TYPE_CONFIG, PROCESS_PATHS, RUNNING_STATUSES,
 } from '../lifecycle/contract-lifecycle.model';
 import { SectionCardComponent } from '../../../shared/detail/section-card.component';
 import { ContractHistoryDto } from '../contract-history/contract-history.model';
@@ -31,7 +32,7 @@ import { cdiStatusKey, cdiStatusVariant } from '../../cdi-conversions/cdi-conver
   standalone: true,
   imports: [
     SectionCardComponent, ButtonComponent, SkeletonComponent,
-    StatusBadgeComponent, ProgressBarComponent, SectionTitleComponent,
+    StatusBadgeComponent, ProgressBarComponent, SectionTitleComponent, StepperComponent,
     RouterLink, DecimalPipe, TranslatePipe,
   ],
   host: { class: 'block' },
@@ -85,6 +86,9 @@ import { cdiStatusKey, cdiStatusVariant } from '../../cdi-conversions/cdi-conver
                   <div class="flex flex-wrap items-center gap-1.5">
                     <daf-badge [label]="statusLabel(c.currentStatusCode)"
                                [options]="{ variant: statusVariant(c.currentStatusCode), size: 'sm' }" />
+                    @if (c.awaitingSignature) {
+                      <daf-badge [label]="'PROFILES.LC.AWAITING_SIGNATURE' | translate" [options]="{ variant: 'warning', pill: true, size: 'sm' }" />
+                    }
                     @if (c.isActive) {
                       <daf-badge [label]="'PROFILES.LC.ACTIVE' | translate" [options]="{ variant: 'teal', pill: true, size: 'sm' }" />
                     }
@@ -94,11 +98,24 @@ import { cdiStatusKey, cdiStatusVariant } from '../../cdi-conversions/cdi-conver
                   </div>
                 </div>
 
-                @if (c.isActive && !c.dossierLocked) {
+                <!-- A closed mission (FIN_MISSION) is inactive but can still start a new
+                     mission: the process steps decide, not isActive alone. -->
+                @if (!c.dossierLocked && (c.isActive || c.processActions?.length)) {
                   <div class="flex flex-col items-end gap-1.5">
+                    <!-- Process steps (spec « Cycle de vie »): start the contract, record a
+                         signature, start / end a détachement or a mission. Offered by the
+                         backend (processActions) for the contract's nature and status;
+                         /process checks RH_MANAGE_LIFECYCLE. -->
+                    @if (canManageLifecycle()) {
+                      @for (pa of c.processActions ?? []; track pa.action) {
+                        <daf-button [options]="{ variant: processVariant(pa.action), size: 'sm', iconStart: processIcon(pa.action),
+                                                 label: ('PROFILES.PROCESS.ACTION.' + pa.action | translate) }"
+                          (onClick)="processAction.emit({ contractId: c.id, action: pa.action })" />
+                      }
+                    }
                     <!-- One « Décider » button for both deadlines (end of trial, end of
                          contract): the choices come from the backend, as configured in
-                         Administration (Type de contrat / Échéances de contrat). Review
+                         Administration (Listes configurables › Type de contrat). Review
                          RH-002: end of trial = RH_VALIDATE_TRIAL_PERIOD, end of contract and
                          CDD → CDI = RH_MANAGE_LIFECYCLE — the service-layer checks. -->
                     @if (hasDeadline(c) && (c.currentStatusCode === 'PERIODE_ESSAI' ? canDecideTrial() : canManageLifecycle())) {
@@ -107,7 +124,9 @@ import { cdiStatusKey, cdiStatusVariant } from '../../cdi-conversions/cdi-conver
                                                  ? 'PROFILES.DECISION.BUTTON_TRIAL' : 'PROFILES.DECISION.BUTTON_END') | translate) }"
                         (onClick)="decide.emit(c.id)" />
                     }
-                    @if (canManageLifecycle() && c.contractTypeCode === 'CDD' && c.currentStatusCode === 'ACTIF') {
+                    <!-- A renewed CDD is still convertible (2026-11-30). -->
+                    @if (canManageLifecycle() && c.contractTypeCode === 'CDD' && c.isActive
+                         && (c.currentStatusCode === 'ACTIF' || c.currentStatusCode === 'RENOUVELLEMENT_CDD')) {
                       <daf-button variant="secondary" [options]="{ label: ('PROFILES.LC.CONVERT_CDI' | translate), size: 'sm' }"
                         (onClick)="convertCdi.emit(c.id)" />
                     }
@@ -126,6 +145,16 @@ import { cdiStatusKey, cdiStatusVariant } from '../../cdi-conversions/cdi-conver
                   </div>
                 }
               </header>
+
+              <!-- « Parcours » — where the contract stands in its nature's process (spec
+                   « Cycle de vie »). Header-only lib stepper: the rail, no wizard shell. -->
+              @if (rails().get(c.id); as rail) {
+                <div class="rounded-lg bg-surface-container-lowest px-2 pb-2 pt-3">
+                  <daf-stepper [steps]="rail.steps" [currentStep]="rail.current"
+                    [config]="{ chrome: 'header-only', labelDensity: 'quiet',
+                                stepperLabel: ('PROFILES.PROCESS.RAIL' | translate) }" />
+                </div>
+              }
 
               <!-- Période d'essai en cours : échéance, avancement, renouvellement. -->
               @if (c.currentStatusCode === 'PERIODE_ESSAI' && trialEnd(c)) {
@@ -219,6 +248,21 @@ import { cdiStatusKey, cdiStatusVariant } from '../../cdi-conversions/cdi-conver
                   <dd class="m-0 text-[13px] font-medium text-on-surface">{{ c.referenceContrat || '—' }}</dd>
                 </div>
               </dl>
+
+              <!-- CDD renewals (country maximum, spec default 1) and détachement entities. -->
+              @if (c.contractTypeCode === 'CDD' && c.cddMaxRenewals != null) {
+                <p class="m-0 flex items-center gap-1.5 text-[12px] text-on-surface-variant">
+                  <span class="material-symbols-outlined text-[16px]">autorenew</span>
+                  {{ 'PROFILES.PROCESS.CDD_RENEWALS' | translate:{ done: c.cddRenouvellementCount ?? 0, max: c.cddMaxRenewals } }}
+                </p>
+              }
+              @if (c.contractTypeCode === 'DETACHEMENT') {
+                <p class="m-0 flex flex-wrap items-center gap-1.5 text-[12px] text-on-surface-variant">
+                  <span class="material-symbols-outlined text-[16px]">swap_horiz</span>
+                  {{ 'PROFILES.PROCESS.DETACHMENT_ENTITIES' | translate:{
+                       from: paysLabel(c.detachementEntiteOrigineId), to: paysLabel(c.detachementEntiteAccueilId) } }}
+                </p>
+              }
 
               <!-- CIVP → CDI request (V119): its status and a link to the desk where it is decided. -->
               @if (c.contractTypeCode === 'CIVP' && cdiRequest(c.id); as req) {
@@ -371,10 +415,14 @@ export class LifecycleSectionComponent {
   /** Latest CIVP → CDI request per contract id (V119); null = none yet. */
   readonly cdiRequests   = input<Record<number, CdiConversion | null>>({});
   readonly canRequestCdi = input(false);
+  /** Entity names by pays id — the détachement line (origin → host). */
+  readonly paysLabels    = input<Record<number, string>>({});
 
   readonly newContract   = output<void>();
   /** « Décider » on a contract deadline — the page opens the decision modal. */
   readonly decide        = output<number>();
+  /** A process step (start, signature, détachement…) — the page opens its modal. */
+  readonly processAction = output<{ contractId: number; action: ContractProcessActionCode }>();
   readonly convertCdi    = output<number>();
   readonly requestCdi    = output<number>();
 
@@ -421,8 +469,73 @@ export class LifecycleSectionComponent {
   protected hasDeadline(c: ContractListDto): boolean {
     if (!c.isActive || c.dossierLocked) return false;
     if (c.currentStatusCode === 'PERIODE_ESSAI') return true;
-    if ((c.currentStatusCode as string) === 'RECRUTEMENT') return false;
+    // A contract still waiting to start goes through its process steps first.
+    if (!RUNNING_STATUSES.includes(c.currentStatusCode)) return false;
     return !!c.dateFinPrevue || c.contractTypeCode !== 'CDI';
+  }
+
+  protected paysLabel(id: number | null | undefined): string {
+    return id != null ? (this.paysLabels()[id] ?? '#' + id) : '—';
+  }
+
+  /** The « Parcours » rail of each contract, keyed by contract id. */
+  protected readonly rails = computed(() => {
+    this.translate.currentLang();
+    return new Map(this.contracts().map(c => [c.id, this.rail(c)] as const));
+  });
+
+  /**
+   * Steps of the contract's nature (PROCESS_PATHS), the current one, and — once the contract
+   * has ended — its actual exit as the last step (« Rupture de la période d'essai »,
+   * « Converti en CDI », « Intégration définitive »…). A contract with no trial skips that step.
+   */
+  private rail(c: ContractListDto): { steps: StepperStep[]; current: number } {
+    const nature = c.contractTypeCode;
+    const key = nature === 'STAGE' ? 'STAGE'
+      : nature === 'FREELANCE' || nature === 'PORTAGE' ? 'FREELANCE'
+      : nature === 'DETACHEMENT' ? 'DETACHEMENT' : 'EMPLOYEE';
+    const path = PROCESS_PATHS[key];
+    const status = c.currentStatusCode as string;
+    // A cancelled contract went straight from its first step to its exit.
+    const steps = status === 'ANNULE' ? [path.steps[0], status]
+      : path.steps.filter(s => s !== 'PERIODE_ESSAI' || !!c.dateFinPeriodeEssai);
+    const exited = path.exits.includes(status);
+    // Statuses drawn on another step: a renewed CDD or a suspension is still « Actif ».
+    const shownAs = status === 'RENOUVELLEMENT_CDD' || status === 'SUSPENDU' ? 'ACTIF' : status;
+    const last = steps.length - 1;
+    let current = exited ? last : steps.indexOf(shownAs);
+    const known = current >= 0;
+    if (!known) current = 0;
+    return {
+      current,
+      steps: steps.map((s, i) => {
+        const code = exited && i === last ? status : s;
+        return {
+          title: this.statusLabel(code),
+          subtitle: i === current && shownAs !== status ? this.statusLabel(status) : undefined,
+          completed: known && (i < current || (exited && i === last)),
+        };
+      }),
+    };
+  }
+
+  /** Icon of a process step button. */
+  protected processIcon(a: ContractProcessActionCode): string {
+    switch (a) {
+      case 'START_CONTRACT': case 'START_STAGE': case 'START_MISSION': case 'START_DETACHMENT': return 'play_arrow';
+      case 'SIGN_CONTRACT': case 'SIGN_CONVENTION':
+      case 'SIGN_PRESTATION': case 'SIGN_DETACHMENT_AGREEMENT': return 'draw';
+      case 'NEW_MISSION':      return 'add_task';
+      case 'RETURN_TO_ORIGIN': return 'keyboard_return';
+      case 'INTEGRATE':        return 'how_to_reg';
+      default:                 return 'block';
+    }
+  }
+
+  protected processVariant(a: ContractProcessActionCode): 'primary' | 'secondary' | 'danger' {
+    if (a === 'TERMINATE_MISSION' || a === 'BREAK_AGREEMENT' || a === 'CANCEL_CONTRACT') return 'danger';
+    if (a === 'RETURN_TO_ORIGIN' || a === 'INTEGRATE') return 'secondary';
+    return 'primary';
   }
 
   /** Trial length in days: initial, and the renewal on top of it (0 when not renewed). */
@@ -459,7 +572,16 @@ export class LifecycleSectionComponent {
       case 'RENEW_CDD':   case 'EXTEND':      return 'update';
       case 'VALIDATE_PE': case 'CONFIRM_TRIAL': return 'verified';
       case 'RUPTURE_PE':  case 'BREAK_TRIAL':
-      case 'END_CONTRACT':                    return 'block';
+      case 'END_CONTRACT': case 'TERMINATE_MISSION':
+      case 'BREAK_AGREEMENT': case 'CANCEL_CONTRACT': return 'block';
+      case 'START_CONTRACT': case 'START_STAGE':
+      case 'START_MISSION':  case 'START_DETACHMENT': return 'play_arrow';
+      case 'SIGN_CONTRACT': case 'SIGN_CONVENTION':
+      case 'SIGN_PRESTATION': case 'SIGN_DETACHMENT_AGREEMENT': return 'draw';
+      case 'CONVERT_TO_CDI':                  return 'workspace_premium';
+      case 'RETURN_TO_ORIGIN':                return 'keyboard_return';
+      case 'INTEGRATE': case 'TRANSFER_TO_HOST_ENTITY': return 'how_to_reg';
+      case 'NEW_MISSION':                     return 'add_task';
       default:                                return 'swap_horiz';
     }
   }

@@ -145,6 +145,8 @@ export class CdiConversionsComponent implements OnInit {
   readonly deciding = signal<CdiDecisionAction | null>(null);
   readonly cancelling = signal(false);
   readonly cancelComment = signal('');
+  /** Cancelling an approved request (RH only) goes back on a decision: the reason is required. */
+  readonly cancelNeedsReason = computed(() => this.selected()?.status === 'APPROVED');
   readonly submitting = signal(false);
   readonly modalError = signal<string | null>(null);
 

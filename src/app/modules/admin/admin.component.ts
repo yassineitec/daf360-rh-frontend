@@ -38,7 +38,6 @@ import { SharePointAdminComponent }         from './sharepoint/sharepoint-admin.
 import { DocumentTypesAdminComponent }      from './document-types/document-types-admin.component';
 import { AbsenceTypesAdminComponent }       from './absence-types-admin.component';
 import { PaysCalendarAdminComponent }       from './pays-calendar-admin.component';
-import { ContractAlertsAdminComponent }     from './contract-alerts/contract-alerts-admin.component';
 import { HelpFaqAdminComponent }            from './help-faq/help-faq-admin.component';
 import { CandidateEmailTemplatesAdminComponent } from './candidate-email-templates/candidate-email-templates-admin.component';
 import { AdminSectionStateService }         from './admin-section-state';
@@ -159,9 +158,6 @@ const TABS: { key: AdminTab; category: AdminCategory; labelKey: string; permissi
   // Télétravail rules per entity — durations (the half-day option), caps, notice, balance.
   // Same gate as the autorisation rules beside it, for the same reason.
   { key: 'teletravail-rules', category: 'time',     labelKey: 'ADMIN.shell.tabs.teletravailRules',    permission: ADMIN_TAB_ACCESS['teletravail-rules'], icon: 'home_work',             tone: 'warning' },
-  // How many days ahead HR hears about a contract end / a trial-period end. RH_MANAGE_ALERTS,
-  // what the backend's configs and « Lancer la vérification » check (RH-050).
-  { key: 'contract-alerts', category: 'career',       labelKey: 'ADMIN.shell.tabs.contractAlerts',      permission: ADMIN_TAB_ACCESS['contract-alerts'], icon: 'event_upcoming',        tone: 'danger' },
   // Questions / answers typed by HR, shown by the help assistant and « Aide & guides » next
   // to the FAQ shipped with the app. RH_ADMIN_HELP_FAQ: what HelpFaqService checks (RH-050).
   { key: 'help-faq', category: 'general',              labelKey: 'ADMIN.shell.tabs.helpFaq',             permission: ADMIN_TAB_ACCESS['help-faq'], icon: 'smart_toy',             tone: 'teal' },
@@ -214,7 +210,6 @@ const GUIDE_STEPS: GuideStep[] = [
     PaysCalendarAdminComponent,
     AutorisationRulesAdminComponent,
     TeletravailRulesAdminComponent,
-    ContractAlertsAdminComponent,
     HelpFaqAdminComponent,
     CandidateEmailTemplatesAdminComponent,
     AuditLogComponent,
@@ -322,7 +317,6 @@ const GUIDE_STEPS: GuideStep[] = [
             <!-- No [paysId]: this screen configures every entity in the caller's perimeter. -->
             @if (activeTab() === 'autorisation-rules')    { <app-autorisation-rules-admin /> }
             @if (activeTab() === 'teletravail-rules')     { <app-teletravail-rules-admin /> }
-            @if (activeTab() === 'contract-alerts')       { <app-contract-alerts-admin [paysId]="paysId()" /> }
             <!-- No [paysId]: the help questions are company-wide. -->
             @if (activeTab() === 'help-faq')              { <app-help-faq-admin /> }
             @if (activeTab() === 'candidate-emails')      { <app-candidate-email-templates-admin [paysId]="paysId()" /> }

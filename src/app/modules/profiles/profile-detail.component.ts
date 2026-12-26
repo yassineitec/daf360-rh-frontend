@@ -9,6 +9,8 @@ import {
   ButtonComponent,
   DrawerComponent,
   type DrawerConfig,
+  CheckboxComponent,
+  FileUploadComponent,
   FormFieldComponent,
   ModalService,
   MultiDatePickerComponent,
@@ -59,7 +61,9 @@ import { ContractLifecycleService } from './lifecycle/contract-lifecycle.service
 import {
   ContractListDto, ContractDetailDto, ContractTransitionHistoryDto,
   ContractDecisionOptions, ContractDecisionOption, ContractDecisionAction,
+  ContractProcessActionCode, ContractProcessOption,
 } from './lifecycle/contract-lifecycle.model';
+import { HolidayScopeService } from '../admin/holiday-scope.service';
 import { NewContractFormComponent } from './lifecycle/new-contract-form.component';
 import { DocumentEditFormComponent } from './documents/document-edit-form.component';
 import { ItAssetService } from './it-assets/it-asset.service';
@@ -191,7 +195,7 @@ const TAB_FIELDS: Partial<Record<TabId, (keyof ProfileUpdateDto)[]>> = {
   standalone: true,
   imports: [
     PageComponent, PageHeaderComponent, TabsComponent, ButtonComponent, PageGuideComponent,
-    FormFieldComponent, MultiDatePickerComponent, StatusBadgeComponent,
+    FormFieldComponent, MultiDatePickerComponent, StatusBadgeComponent, CheckboxComponent, FileUploadComponent,
     IdentityCardComponent, EmploymentSectionComponent,
     PositionSectionComponent, RegimeSectionComponent, ContactSectionComponent,
     EmergencySectionComponent, BankingSectionComponent, LifecycleSectionComponent,
@@ -847,12 +851,48 @@ export class ProfileDetailComponent implements OnInit {
   cdiStartDate  = '';
   cdiComment    = '';
 
+  // ── Process steps (start, signatures, détachement, mission — spec « Cycle de vie ») ──
+  private scopeSvc = inject(HolidayScopeService);
+  /** Entity names by pays id — the détachement line of a contract card. */
+  readonly lcPaysLabels = signal<Record<number, string>>({});
+  /** The contract and step the process modal is open for. */
+  readonly processCtx = signal<{ contract: ContractListDto; option: ContractProcessOption } | null>(null);
+  /**
+   * Starting a contract after its planned date: the trial still counts from that date, so RH is
+   * told how much of it is left — or that it is already over.
+   */
+  readonly processLate = computed(() => {
+    const ctx = this.processCtx();
+    if (ctx?.option.action !== 'START_CONTRACT' || !ctx.contract.dateDebut) return null;
+    const now = new Date();
+    const today = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map(n => String(n).padStart(2, '0')).join('-');
+    const start = ctx.contract.dateDebut.slice(0, 10);
+    if (start >= today) return null;
+    const end = ctx.contract.dateFinPeriodeEssai?.slice(0, 10) ?? null;
+    const hasTrial = !!end && end > start;
+    return {
+      key: 'PROFILES.PROCESS.' + (!hasTrial ? 'LATE' : end < today ? 'LATE_TRIAL_OVER' : 'LATE_TRIAL'),
+      start: fmtDate(start),
+      end: hasTrial ? fmtDate(end) : '',
+    };
+  });
+  processDate    = '';
+  processComment = '';
+  processConsent = false;
+  processAvenant = false;
+  /** The signed contract attached to the step (option `requiresFile`). */
+  readonly processFiles = signal<UploadedFile[]>([]);
+  /** Same limits as rh-service EmployeeDocumentService. */
+  readonly signedContractAccept = '.pdf,.jpg,.jpeg,.png';
+  readonly signedContractMaxMb  = 10;
+
   // ── Modal bodies, opened imperatively via ModalService ─────────────────────
   transitionTpl    = viewChild<TemplateRef<unknown>>('transitionTpl');
   offboardingTpl   = viewChild<TemplateRef<unknown>>('offboardingTpl');
   decisionTpl      = viewChild<TemplateRef<unknown>>('decisionTpl');
   renewCDDTpl      = viewChild<TemplateRef<unknown>>('renewCDDTpl');
   convertCDITpl    = viewChild<TemplateRef<unknown>>('convertCDITpl');
+  processTpl       = viewChild<TemplateRef<unknown>>('processTpl');
 
   constructor() {
     // Contracts are fetched the first time their tab is opened, not on page load.
@@ -1415,7 +1455,88 @@ export class ProfileDetailComponent implements OnInit {
     // lets one refresh after a contract is created cover both lists.
     this.contractHistorySvc.getHistory(this.profileId).pipe(catchError(() => of([])))
       .subscribe(l => this.lcContractLog.set(l));
+    // Entity names for the détachement line (origin → host). Fetched once.
+    if (!Object.keys(this.lcPaysLabels()).length) {
+      this.scopeSvc.scopedPays().subscribe(list =>
+        this.lcPaysLabels.set(Object.fromEntries(list.map(p => [p.id, p.frenchLabel]))));
+    }
   }
+
+  /**
+   * A process step of a contract (start, signature, détachement / mission step). Opens a
+   * confirmation modal that explains the step (spec wording) and asks what it needs: a date,
+   * a reason, the consents of an intégration définitive.
+   */
+  openProcessModal(e: { contractId: number; action: ContractProcessActionCode }): void {
+    const contract = this.lcContracts().find(c => c.id === e.contractId);
+    const option = contract?.processActions?.find(o => o.action === e.action);
+    const tpl = this.processTpl();
+    if (!contract || !option || !tpl) return;
+    this.processCtx.set({ contract, option });
+    this.processDate = '';
+    this.processComment = '';
+    this.processConsent = false;
+    this.processAvenant = false;
+    this.processFiles.set([]);
+    this.lcError.set(null);
+    this.modalService.open({
+      title: this.translate.instant('PROFILES.PROCESS.ACTION.' + e.action),
+      body: tpl,
+      minWidth:    '420px',
+      minHeight:   '260px',
+      resizable:   true,
+      maximizable: true,
+      buttons: [
+        { label: this.translate.instant('PROFILES.COMMON.CANCEL'),  variant: 'secondary', action: ref => ref.close() },
+        { label: this.translate.instant('PROFILES.COMMON.CONFIRM'), variant: 'primary',   action: ref => this.confirmProcess(ref) },
+      ],
+    });
+  }
+
+  confirmProcess(ref: ModalRef): void {
+    const ctx = this.processCtx();
+    if (!ctx || this.lcSaving()) return;
+    const o = ctx.option;
+    if (o.requiresDate && !this.processDate) {
+      this.lcError.set(this.translate.instant('PROFILES.PROCESS.ERR_DATE')); return;
+    }
+    if (o.requiresComment && !this.processComment.trim()) {
+      this.lcError.set(this.translate.instant('PROFILES.PROCESS.ERR_COMMENT')); return;
+    }
+    if (o.requiresConsent && !(this.processConsent && this.processAvenant)) {
+      this.lcError.set(this.translate.instant('PROFILES.PROCESS.ERR_CONSENT')); return;
+    }
+    // daf-file-upload keeps a rejected file in the list with its error.
+    const file = this.processFiles().find(f => !f.error)?.file ?? null;
+    if (o.requiresFile && !file) {
+      this.lcError.set(this.translate.instant('PROFILES.PROCESS.ERR_FILE')); return;
+    }
+    this.lcSaving.set(true);
+    this.lcError.set(null);
+    const call = o.requiresFile && file
+      ? this.lcSvc.processWithFile(ctx.contract.id, o.action, this.processComment.trim() || null, file)
+      : this.lcSvc.process(ctx.contract.id, {
+      action:          o.action,
+      date:            o.requiresDate ? this.processDate : null,
+      commentaire:     this.processComment.trim() || null,
+      employeeConsent: o.requiresConsent ? this.processConsent : undefined,
+      avenantSigned:   o.requiresConsent ? this.processAvenant : undefined,
+    });
+    call.pipe(catchError(err => {
+      this.lcError.set(this.extractErrorMessage(err, this.translate.instant('PROFILES.COMMON.GENERIC_ERROR')));
+      this.lcSaving.set(false);
+      return of(null);
+    })).subscribe(r => {
+      if (r) {
+        this.lcSaving.set(false);
+        this.refreshContracts();
+        ref.close();
+        this.notify.success(this.translate.instant('PROFILES.PROCESS.DONE'));
+      }
+    });
+  }
+
+  onProcessComment(v: string | number | null): void { this.processComment = v == null ? '' : String(v); }
 
   private refreshContracts(): void {
     this.lcLoaded = false;
@@ -1544,7 +1665,7 @@ export class ProfileDetailComponent implements OnInit {
   /**
    * « Décider » — the choices come from the backend (GET /decisions): the admin names them
    * (list « Décision de contrat ») and picks which ones each contract type offers
-   * (Échéances de contrat). The modal opens at once and fills when they arrive.
+   * (Listes configurables › Type de contrat). The modal opens at once and fills when they arrive.
    */
   openDecisionModal(contractId: number): void {
     this.selectedContractId = contractId;
@@ -1691,7 +1812,15 @@ export class ProfileDetailComponent implements OnInit {
       this.lcSaving.set(false);
       return of(null);
     })).subscribe(r => {
-      if (r) { this.lcSaving.set(false); this.refreshContracts(); ref.close(); }
+      if (!r) return;
+      this.lcSaving.set(false);
+      this.refreshContracts();
+      ref.close();
+      // The validated CDI salary (CIVP → CDI): waiting for approval, or what RH has to do.
+      const salary = r.payrollSalaryStatus;
+      if (!salary) return;
+      const message = this.translate.instant('PROFILES.CONVERT.SALARY.' + salary);
+      if (salary === 'SUBMITTED') this.notify.success(message); else this.notify.warning(message);
     });
   }
 

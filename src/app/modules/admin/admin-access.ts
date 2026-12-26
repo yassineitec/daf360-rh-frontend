@@ -39,8 +39,6 @@ export const ADMIN_TAB_ACCESS = {
   'pays-calendar':       ['ADMIN_REGIMES'],
   'autorisation-rules':  ['ADMIN_REGIMES'],
   'teletravail-rules':   ['ADMIN_REGIMES'],
-  /** EmployeeLifecycleService configs + POST /lifecycle/alerts/process. */
-  'contract-alerts':     ['RH_MANAGE_ALERTS'],
   /** HelpFaqService (new code, RH-050). */
   'help-faq':            ['RH_ADMIN_HELP_FAQ'],
   /** AuditController (new code, RH-050). */

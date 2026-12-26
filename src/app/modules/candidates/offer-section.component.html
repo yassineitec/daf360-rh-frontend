@@ -95,6 +95,17 @@
           }
         </span>
       </div>
+      <!-- The budget decision, as in the finance queue (/finance/cost/approval). -->
+      @if (canDecide()) {
+        <div class="mt-3 flex flex-wrap gap-2">
+          <daf-button [label]="'CANDIDATES.OFFER.DECISION_APPROVE' | translate" variant="teal"
+            [options]="{ iconStart: 'check_circle', size: 'sm' }"
+            (onClick)="openDecision('approve')" />
+          <daf-button [label]="'CANDIDATES.OFFER.DECISION_REJECT' | translate" variant="danger"
+            [options]="{ iconStart: 'cancel', size: 'sm' }"
+            (onClick)="openDecision('reject')" />
+        </div>
+      }
     }
 
     @if (actionError()) {
@@ -105,7 +116,7 @@
          Moving the candidature on — sending the approved offer, recording the
          candidate's answer — is the page's single « étape suivante » button, so
          there is one place to advance the file, not three. -->
-    @if (isDraft) {
+    @if (isDraft && canHire()) {
       <div class="flex flex-wrap gap-2 mt-5 pt-4 border-t border-outline-variant">
         <daf-button [label]="'CANDIDATES.OFFER.REVISE' | translate" variant="secondary"
           [options]="{ iconStart: 'sync', size: 'sm' }"
@@ -116,7 +127,7 @@
     <!-- With the candidate: the negotiation goes both ways (V133). The candidate's own
          figure goes to the DAF; RH can also change its offer. Accept / decline are the
          page's « étape suivante » card. -->
-    @if (isPending) {
+    @if (isPending && canHire()) {
       <div class="flex flex-wrap gap-2 mt-5 pt-4 border-t border-outline-variant">
         <daf-button [label]="'CANDIDATES.OFFER.CANDIDATE_COUNTER' | translate" variant="teal"
           [options]="{ iconStart: 'reply', size: 'sm' }"
@@ -149,7 +160,7 @@
       </div>
     }
 
-  } @else if (canSend) {
+  } @else if (canSend && canHire()) {
     <!-- No offer yet, candidate accepted → can extend one -->
     <div class="flex items-center justify-between gap-4 p-4 rounded-xl border border-dashed border-outline-variant"
          style="background:var(--color-surface-container-low)">
@@ -166,6 +177,95 @@
     </p>
   }
 </rh-section-card>
+
+<!-- ── Budget decision modal ────────────────────────────────────────────────── -->
+<app-daf-modal
+  [title]="'CANDIDATES.OFFER.DECISION_TITLE' | translate"
+  [visible]="deciding() !== null"
+  [hasFooter]="true"
+  width="min(640px, 92vw)"
+  (closed)="closeDecision()">
+  @if (deciding(); as a) {
+    <div class="flex flex-col gap-4">
+      <div class="flex flex-col gap-1 rounded-xl bg-surface-container-low px-4 py-3">
+        <span class="text-label-caps text-outline">{{ candidateName() }} · {{ a.contractTypeCode }}</span>
+        <span class="text-[22px] font-black leading-tight text-on-surface">{{ formatAmount(requestedSim()?.loadedCost) }}</span>
+        <span class="text-[12.5px] text-on-surface-variant">
+          {{ 'CANDIDATES.OFFER.SIM_LOADED_COST' | translate }}
+          · {{ 'CANDIDATES.OFFER.SIM_NET' | translate }} {{ formatAmount(a.proposedSalary ?? a.salaireNetRh) }}
+        </span>
+      </div>
+
+      <div class="flex flex-wrap gap-2">
+        <daf-button [label]="'CANDIDATES.OFFER.DECISION_APPROVE' | translate"
+          [variant]="decision() === 'approve' ? 'teal' : 'secondary'"
+          [options]="{ iconStart: 'check_circle', size: 'sm' }"
+          (onClick)="decision.set('approve')" />
+        <daf-button [label]="'CANDIDATES.OFFER.DECISION_REJECT' | translate"
+          [variant]="decision() === 'reject' ? 'danger' : 'secondary'"
+          [options]="{ iconStart: 'cancel', size: 'sm' }"
+          (onClick)="decision.set('reject')" />
+      </div>
+
+      @if (decision() === 'reject') {
+        <daf-form-field [value]="counterNet()" [options]="counterFieldOpts()" (valueChange)="onCounterChange($event)" />
+
+        @if (counterNet() !== null) {
+          <div class="flex flex-col gap-2 rounded-xl bg-surface-container-low px-4 py-3 text-[12.5px]">
+            <span class="text-label-caps text-outline">{{ 'CANDIDATES.OFFER.DECISION_COUNTER_SIM' | translate }}</span>
+            @if (counterSimLoading()) {
+              <span class="text-on-surface-variant">{{ 'CANDIDATES.OFFER.LOADING' | translate }}</span>
+            } @else if (counterSimError()) {
+              <span class="text-danger">{{ counterSimError() }}</span>
+            } @else if (counterSim(); as s) {
+              <div class="flex justify-between gap-4">
+                <span class="text-on-surface-variant">{{ 'CANDIDATES.OFFER.SIM_GROSS' | translate }}</span>
+                <span class="font-semibold text-on-surface">{{ formatAmount(s.gross) }}</span>
+              </div>
+              <div class="flex justify-between gap-4">
+                <span class="text-on-surface-variant">{{ 'CANDIDATES.OFFER.SIM_EMPLOYEE_CHARGES' | translate }}</span>
+                <span class="font-semibold text-on-surface">{{ formatAmount(s.employeeCharges) }}</span>
+              </div>
+              <div class="flex justify-between gap-4">
+                <span class="text-on-surface-variant">{{ 'CANDIDATES.OFFER.SIM_IRPP' | translate }}</span>
+                <span class="font-semibold text-on-surface">{{ formatAmount(s.irppAmount) }}</span>
+              </div>
+              <div class="flex justify-between gap-4">
+                <span class="text-on-surface-variant">{{ 'CANDIDATES.OFFER.SIM_EMPLOYER_CHARGES' | translate }}</span>
+                <span class="font-semibold text-on-surface">{{ formatAmount(s.employerCharges) }}</span>
+              </div>
+              <div class="flex justify-between gap-4 border-t border-outline-variant pt-2">
+                <span class="font-bold text-on-surface">{{ 'CANDIDATES.OFFER.SIM_LOADED_COST' | translate }}</span>
+                <span class="font-bold text-primary">{{ formatAmount(s.loadedCost) }}</span>
+              </div>
+              @if (requestedSim()?.loadedCost; as requested) {
+                <div class="flex justify-between gap-4">
+                  <span class="text-on-surface-variant">{{ 'CANDIDATES.OFFER.DECISION_VS_REQUEST' | translate }}</span>
+                  <span class="font-semibold text-on-surface">{{ formatAmount(s.loadedCost - requested) }}</span>
+                </div>
+              }
+              @if (!s.convergenceOk) {
+                <span class="text-on-surface-variant">{{ 'CANDIDATES.OFFER.SIM_NO_CONVERGENCE' | translate }}</span>
+              }
+            }
+          </div>
+        }
+      }
+
+      <daf-form-field [value]="decisionComment()" [options]="decisionCommentOpts()" (valueChange)="onDecisionComment($event)" />
+
+      @if (decisionError()) {
+        <p class="m-0 rounded-lg bg-danger/10 px-3.5 py-2.5 text-[13px] text-danger">{{ decisionError() }}</p>
+      }
+    </div>
+  }
+  <div slot="footer">
+    <daf-button [label]="'CANDIDATES.OFFER.CANCEL' | translate" variant="secondary" (onClick)="closeDecision()" />
+    <daf-button [label]="'CANDIDATES.OFFER.DECISION_CONFIRM' | translate" variant="primary"
+      [options]="{ loading: decisionSaving(), disabled: decisionSaving() }"
+      (onClick)="submitDecision()" />
+  </div>
+</app-daf-modal>
 
 <!-- ── Send / renegotiate modal ─────────────────────────────────────────────── -->
 <app-daf-modal

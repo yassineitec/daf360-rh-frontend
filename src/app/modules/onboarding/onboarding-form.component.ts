@@ -15,7 +15,9 @@ import { OnboardingService } from './onboarding.service';
 import {
   OnboardingFormData,
   OnboardingProfileDto,
+  CompletionResult,
   STEPS,
+  contractNeedsEndDate,
 } from './onboarding.model';
 import { StepIdentityComponent } from './steps/step-identity.component';
 import { StepContractComponent } from './steps/step-contract.component';
@@ -369,6 +371,11 @@ export class OnboardingFormComponent implements OnInit, HasUnsavedChanges {
       contractEndDate:         data.contractEndDate         ?? undefined,
       probationEndDate:        data.probationEndDate        ?? undefined,
       isOnProbation:           data.isOnProbation           ?? false,
+      civpAnetiReference:      data.civpAnetiReference      ?? undefined,
+      civpConventionDate:      data.civpConventionDate      ?? undefined,
+      // The signed PDF of the draft: without it, submitting before opening step 3 dropped it.
+      contractDocumentUrl:     data.contractDocumentUrl     ?? undefined,
+      contractDocumentName:    data.contractDocumentName    ?? undefined,
       // Dimension FK IDs (for dropdowns)
       gradeId:                 data.gradeId                 ?? undefined,
       disciplineId:            data.disciplineId            ?? undefined,
@@ -486,6 +493,12 @@ export class OnboardingFormComponent implements OnInit, HasUnsavedChanges {
       this.currentStep.set(2);
       return;
     }
+    // Without it the server refuses the contract (CDD, CIVP, stage, détachement).
+    if (contractNeedsEndDate(d.contractNature ?? d.contractType) && !d.contractEndDate) {
+      this.error.set(this.translate.instant('ONBOARDING.FORM.ERR_CONTRACT_END_REQUIRED'));
+      this.currentStep.set(2);
+      return;
+    }
     // Contrat is step 3 now, so every target below shifted by one. The préavis is
     // deliberately NOT required: it can legitimately be unknown, and completion then resolves
     // it from the offer or the grade. Blocking here would strand a hire over a figure the
@@ -550,7 +563,7 @@ export class OnboardingFormComponent implements OnInit, HasUnsavedChanges {
     });
   }
 
-  private goToSuccess(result: { employeeProfileId: number; userId: number; ms365Email: string }): void {
+  private goToSuccess(result: CompletionResult): void {
     this.submitted = true;   // the file exists now: nothing left to lose
     this.router.navigate(['../success'], {
       relativeTo: this.route,
@@ -559,6 +572,11 @@ export class OnboardingFormComponent implements OnInit, HasUnsavedChanges {
         userId:     result.userId,
         ms365Email: result.ms365Email,
         fullName:   this.firstName() + ' ' + this.lastName(),
+        contractId:     result.contractId ?? '',
+        contractStatus: result.contractStatusCode ?? '',
+        contractStart:  result.contractStartDate ?? '',
+        salaryStatus:   result.payrollSalaryStatus ?? '',
+        awaitingSignature: result.contractAwaitingSignature ? '1' : '',
       },
     });
   }

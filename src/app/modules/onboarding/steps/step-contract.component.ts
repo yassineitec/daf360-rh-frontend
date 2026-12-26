@@ -9,6 +9,7 @@ import { RefDataItem } from '../../../core/ref/ref-data.model';
 import { UserStore } from '../../../core/user.store';
 import { input } from '@angular/core';
 import {
+  FormFieldComponent,
   SelectComponent,
   MultiDatePickerComponent,
   SelectOption,
@@ -19,7 +20,7 @@ import { isoToDate, dateToIso } from '../../../shared/date-picker.utils';
 @Component({
   selector: 'app-step-contract',
   standalone: true,
-  imports: [ SelectComponent, MultiDatePickerComponent, TranslatePipe],
+  imports: [FormFieldComponent, SelectComponent, MultiDatePickerComponent, TranslatePipe],
   templateUrl: './step-contract.component.html',
   styleUrl: './step-contract.component.scss',
 })
@@ -48,7 +49,16 @@ export class StepContractComponent implements OnInit {
   });
 
   /** Fixed-term types ask for an end date (CDD, CIVP, stage, détachement). */
-  readonly needsEndDate = computed(() => contractNeedsEndDate(this.contractType()));
+  readonly needsEndDate = computed(() => contractNeedsEndDate(this.nature()));
+
+  /**
+   * Legal category of the chosen type: a type added in the admin (« CDD saisonnier ») follows
+   * its category's rules on the server, so the fields must too. The code itself until the list loads.
+   */
+  readonly nature = computed(() => {
+    const code = this.contractType();
+    return this.contractTypes().find(v => v.valueCode === code)?.lifecycleNature || code;
+  });
 
   hireDate         = signal('');
   contractType     = signal('');
@@ -59,6 +69,8 @@ export class StepContractComponent implements OnInit {
   departmentId     = signal<number | null>(null);
   isOnProbation    = signal(false);
   probationEndDate = signal('');
+  civpAnetiReference = signal('');
+  civpConventionDate = signal('');
 
   grades      = signal<RefDataItem[]>([]);
   disciplines = signal<RefDataItem[]>([]);
@@ -86,6 +98,8 @@ export class StepContractComponent implements OnInit {
     this.departmentId.set(d.departmentId ?? null);
     this.isOnProbation.set(d.isOnProbation ?? false);
     this.probationEndDate.set(d.probationEndDate ?? '');
+    this.civpAnetiReference.set(d.civpAnetiReference ?? '');
+    this.civpConventionDate.set(d.civpConventionDate ?? '');
 
     // Scoped to the RH officer's own entity. These four used to pass nothing, and the
     // endpoints answered with every entity's rows — the same defect the create-candidate
@@ -97,7 +111,7 @@ export class StepContractComponent implements OnInit {
     this.refSvc.getDisciplines(paysId).subscribe(r => { this.disciplines.set(r); this.emit(); });
     this.refSvc.getNogLevels(paysId).subscribe(r => { this.nogLevels.set(r); this.emit(); });
     this.refSvc.getDepartments(paysId).subscribe(r => { this.departments.set(r); this.emit(); });
-    this.listSvc.getListValues('CONTRACT_TYPE', paysId).subscribe(v => this.contractTypes.set(v));
+    this.listSvc.getListValues('CONTRACT_TYPE', paysId).subscribe(v => { this.contractTypes.set(v); this.emit(); });
 
     this.emit();
   }
@@ -111,7 +125,11 @@ export class StepContractComponent implements OnInit {
     this.changed.emit({
       hireDate:         this.hireDate()         || undefined,
       contractType:     this.contractType()      || undefined,
-      contractEndDate:  this.contractEndDate()   || null,
+      // A date left from another type is not sent: the field is hidden then.
+      contractEndDate:  (this.needsEndDate() && this.contractEndDate()) || null,
+      contractNature:   this.nature() || null,
+      civpAnetiReference: (this.nature() === 'CIVP' && this.civpAnetiReference().trim()) || null,
+      civpConventionDate: (this.nature() === 'CIVP' && this.civpConventionDate()) || null,
       gradeId:          this.gradeId(),
       disciplineId:     this.disciplineId(),
       nogLevelId:       this.nogLevelId(),

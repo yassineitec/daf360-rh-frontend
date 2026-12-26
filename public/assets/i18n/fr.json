@@ -875,7 +875,7 @@
           },
           "CANCEL": {
             "Q": "Comment annuler une demande de passage en CDI ?",
-            "A": "Ouvrez la demande, puis « Annuler la demande » (commentaire facultatif). Elle est close sans décision ; une nouvelle demande reste possible."
+            "A": "Ouvrez la demande, puis « Annuler la demande » (commentaire facultatif). Elle est close sans décision ; une nouvelle demande reste possible. Une demande déjà validée mais pas encore convertie peut être annulée par les RH, avec un motif obligatoire."
           },
           "EVALUATION": {
             "Q": "Où voir le fichier d'évaluation du CIVP ?",
@@ -893,7 +893,7 @@
           },
           "FIND": {
             "Q": "Où trouver une section de l'Administration ?",
-            "A": "Chaque carte de l'Administration est une section : Accès et comptes (Rôles & Permissions, Utilisateurs) ; Temps de travail et congés (Jours fériés, Calendrier des entités, Régimes horaires, Pauses, Heures supplémentaires, Types de congés) ; Demandes et listes (Types de demandes, Listes configurables, Données de référence, Types d'entretiens) ; Documents, alertes et paramètres (Notifications & Emails, Maquettes documents, SharePoint, Échéances de contrat, Tâches offboarding, Paramètres). Choisissez-la dans « Section » pour voir ses questions et son guide."
+            "A": "Chaque carte de l'Administration est une section : Accès et comptes (Rôles & Permissions, Utilisateurs) ; Temps de travail et congés (Jours fériés, Calendrier des entités, Régimes horaires, Pauses, Heures supplémentaires, Types de congés) ; Demandes et listes (Types de demandes, Listes configurables, Données de référence, Types d'entretiens) ; Documents, alertes et paramètres (Notifications & Emails, Maquettes documents, SharePoint, Tâches offboarding, Paramètres). Choisissez-la dans « Section » pour voir ses questions et son guide."
           },
           "ROLES": {
             "Q": "Où gérer les rôles et les permissions ?",
@@ -933,7 +933,7 @@
           },
           "CONTRACT_ALERTS": {
             "Q": "Comment être prévenu des fins de contrat et de période d'essai ?",
-            "A": "Section « Échéances de contrat » : choisissez combien de jours avant la fin d'un contrat ou d'une période d'essai l'alerte part (365 au maximum). « Lancer la vérification maintenant » la déclenche tout de suite."
+            "A": "Listes configurables › Type de contrat : crayon du type, onglet « Échéances & règles » — combien de jours avant la fin d'un contrat ou d'une période d'essai l'alerte part (365 au maximum), propre à chaque type et à chaque entité. « Lancer la vérification maintenant », dans la barre de la liste, démarre les contrats dont la date est atteinte puis envoie les alertes dues."
           },
           "WORK_TIME": {
             "Q": "Où configurer les régimes horaires, les pauses et les heures supplémentaires ?",
@@ -976,28 +976,6 @@
           "RENAME": {
             "Q": "Puis-je renommer un rôle déjà attribué ?",
             "A": "Oui : changez le nom dans l'onglet « Informations », puis « Enregistrer ». Si des utilisateurs ont ce rôle, une confirmation est demandée (« Renommer quand même ») ; leurs permissions ne changent pas."
-          }
-        },
-        "ADMIN_CONTRACT_ALERTS": {
-          "CHANGE_DELAY": {
-            "Q": "Comment changer le délai d'alerte avant la fin d'un CDD ?",
-            "A": "Administration, carte « Échéances de contrat » : crayon de la ligne CDD, « Fin de contrat (jours avant) », puis « Enregistrer ». Le délai vaut pour l'entité sélectionnée."
-          },
-          "RECIPIENTS": {
-            "Q": "Qui reçoit les alertes de fin de contrat et de fin de période d'essai ?",
-            "A": "Les destinataires et le texte se règlent dans Administration, « Notifications & Emails », événements « Échéance de contrat » et « Fin de période d'essai ». Cette carte ne fixe que le nombre de jours."
-          },
-          "NO_RECIPIENT": {
-            "Q": "Pourquoi une alerte reste « sans destinataire » ?",
-            "A": "La règle de notification correspondante n'a trouvé personne à prévenir pour cette entité. L'alerte reste en attente et repart au passage suivant : vérifiez la règle et ses destinataires dans « Notifications & Emails »."
-          },
-          "CDI": {
-            "Q": "Pourquoi aucune alerte de fin de contrat pour un CDI ?",
-            "A": "Un CDI n'a pas de date de fin : son délai « Fin de contrat » est sans effet. Seule l'alerte de fin de période d'essai le concerne."
-          },
-          "DEFAULTS": {
-            "Q": "Que signifie « Valeurs par défaut » sur une ligne d'échéances ?",
-            "A": "Aucune configuration n'est enregistrée pour ce type de contrat dans l'entité. Ouvrez la ligne avec le crayon et cliquez sur « Enregistrer » pour lui donner ses propres délais."
           }
         },
         "ADMIN_SHAREPOINT": {
@@ -1562,8 +1540,8 @@
         "TEXT": "Les collaborateurs dont le dossier est incomplet, classés par urgence, pour savoir quels dossiers compléter en priorité."
       },
       "PROBATION": {
-        "TITLE": "Périodes d'essai",
-        "TEXT": "Les périodes d'essai qui arrivent à échéance, avec le nombre de jours restants, pour décider à temps de la suite du contrat."
+        "TITLE": "Périodes d'essai et fins de contrat",
+        "TEXT": "En haut, les périodes d'essai qui arrivent à échéance ; en bas, les contrats à durée déterminée (CDD, CIVP, stage…) qui se terminent dans les 30 jours, avec leur type. Un clic ouvre l'onglet « Contrats » du collaborateur."
       },
       "WORKFORCE": {
         "TITLE": "Statistiques des effectifs",
@@ -1601,13 +1579,15 @@
     "ALERT_CARD": {
       "TITLE": "À surveiller",
       "PROBATION_TITLE": "Fin de période d'essai",
-      "PROBATION_EMPTY": "Aucune échéance proche.",
+      "PROBATION_EMPTY": "Aucune période d'essai ne se termine bientôt.",
       "PROBATION_DAYS": "J-{{days}}",
       "MISSING_DOCS_TITLE": "Documents manquants",
       "MISSING_DOCS_EMPTY": "Aucun document manquant",
       "URGENT": "Urgent",
       "REMINDER_SENT": "Relance envoyée",
-      "SEE_ALL": "Voir tout"
+      "SEE_ALL": "Voir tout",
+      "CONTRACT_END_TITLE": "Fin de contrat",
+      "CONTRACT_END_EMPTY": "Aucun contrat à durée déterminée ne se termine bientôt."
     },
     "EMPLOYEE_CARD": {
       "ROLE": "Poste",
@@ -2021,6 +2001,7 @@
       "LOAD_CANDIDATE": "Impossible de charger le candidat."
     },
     "DETAIL": {
+      "BACK_TO_APPROVALS": "File de validation",
       "BACK_TO_CANDIDATES": "Retour aux candidats",
       "BREADCRUMB": "Candidats",
       "BREADCRUMB_ARIA": "Fil d'Ariane",
@@ -2172,6 +2153,7 @@
         "ACTION": "Envoyer l'offre au candidat",
         "ACTION_SHORT": "Envoyer",
         "BLOCKED_PREPARE": "Préparez l'offre dans l'onglet Offre pour continuer.",
+        "DECIDE": "À vous de décider : approuvez ou refusez le coût dans l'onglet Offre.",
         "BLOCKED_FINANCE": "En attente de la validation budgétaire de la finance.",
         "BLOCKED_REFUSED": "Le coût a été refusé par la finance : révisez l'offre dans l'onglet Offre.",
         "TEXT_CANDIDATE_COUNTER": "Le candidat a fait une contre-proposition, soumise à la DAF. Si la DAF l'accepte, l'accord est conclu et la candidature passe au provisioning IT ; si elle propose un autre montant, il vous revient pour l'envoyer au candidat.",
@@ -2328,6 +2310,20 @@
       }
     },
     "OFFER": {
+      "DECISION_TITLE": "Décision — coût de l'offre",
+      "DECISION_APPROVE": "Approuver",
+      "DECISION_REJECT": "Refuser",
+      "DECISION_CONFIRM": "Confirmer la décision",
+      "DECISION_COMMENT": "Commentaire",
+      "DECISION_COUNTER": "Contre-proposition (salaire net)",
+      "DECISION_COUNTER_PH": "Montant net que vous accepteriez…",
+      "DECISION_COUNTER_HINT": "Optionnel — ce montant devient votre offre, déjà validée : RH l'envoie au candidat, qui l'accepte, la refuse ou fait une contre-proposition.",
+      "DECISION_COUNTER_SIM": "Chiffrage de la contre-proposition (mensuel)",
+      "DECISION_VS_REQUEST": "Écart avec la demande",
+      "DECISION_ERR_COMMENT": "Un commentaire est obligatoire en cas de refus.",
+      "DECISION_ERR_SIM_WAIT": "Le chiffrage de la contre-proposition est en cours — patientez un instant.",
+      "DECISION_ERR_SIM": "La contre-proposition doit être chiffrée avant d'être confirmée.",
+      "DECISION_ERR_SAVE": "La décision n'a pas pu être enregistrée.",
       "TITLE": "Offre & Négociation",
       "STATUS_ACCEPTED": "Acceptée",
       "STATUS_REJECTED": "Refusée",
@@ -3165,8 +3161,6 @@
       "TRACKER_EQUIPMENT": "Matériel affecté",
       "TRACKER_HR_PROFILE": "Profil RH",
       "TRACKER_STEP_IN_PROGRESS": "Étape en cours",
-      "TRACKER_MANAGER_VALIDATION": "Validation Manager",
-      "TRACKER_CONTRACT_SIGNATURE": "Signature Contrat",
       "TRACKER_INTEGRATION_DONE": "Intégration terminée",
       "HR_TIP_LABEL": "Conseil RH :",
       "HR_TIP_TEXT": "Vérifiez bien la date de fin de période d'essai selon la convention collective.",
@@ -3192,14 +3186,22 @@
       "PHOTO_CHANGE": "Changer la photo",
       "ERR_CERT_REQUIRED": "Veuillez joindre l’attestation bancaire/RIB avant de finaliser.",
       "UPLOAD_PARTIAL_FAILED": "Profil créé, mais certaines pièces jointes n’ont pas pu être téléchargées. Vous pouvez les ajouter depuis la page du profil.",
-      "BREADCRUMB_ARIA": "Fil d’Ariane"
+      "BREADCRUMB_ARIA": "Fil d’Ariane",
+      "ERR_CONTRACT_END_REQUIRED": "La date de fin de contrat est obligatoire pour ce type de contrat (étape 2)."
     },
     "SUCCESS": {
       "TITLE": "Dossier créé avec succès !",
       "PROFILE_BADGE": "Profil #{{id}}",
       "EMAIL_SENT": "Un email de bienvenue a été envoyé à",
       "VIEW_PROFILE": "Voir le profil employé",
-      "BACK_TO_LIST": "Retour à la liste"
+      "BACK_TO_LIST": "Retour à la liste",
+      "CONTRACT_CREATED": "Contrat créé — statut : {{status}}.",
+      "CONTRACT_STARTS": "Il démarrera automatiquement le {{date}}.",
+      "CONTRACT_UNSIGNED": "Le contrat signé n'est pas joint : le contrat ne démarrera pas. Joignez-le depuis l'onglet « Contrats » du profil.",
+      "CONTRACT_MISSING": "Le dossier est créé, mais pas le contrat. Créez-le depuis l'onglet « Contrats » du profil.",
+      "SALARY_SAVED": "Le salaire convenu est enregistré dans l'onglet « Rémunération » du profil.",
+      "SALARY_TO_CONFIRM": "Le salaire n'est pas enregistré en paie : il ne correspond pas à l'offre approuvée. Confirmez-le depuis l'onglet « Rémunération » du profil.",
+      "SALARY_FAILED": "Le salaire n'a pas pu être enregistré en paie. Enregistrez-le depuis l'onglet « Rémunération » du profil."
     },
     "CONFIRM": {
       "TITLE": "Confirmer la création du dossier",
@@ -4245,32 +4247,6 @@
       "TEXT": "Vous pouvez relancer ce guide à tout moment depuis « Aide & guides », onglet « Administration », « Rôles & Permissions ». Vous y trouverez aussi les questions fréquentes de cette section."
     }
   },
-  "ADMIN_CONTRACT_ALERTS_GUIDE": {
-    "WELCOME": {
-      "TITLE": "Échéances de contrat",
-      "TEXT": "Combien de jours avant la fin d'un contrat et avant la fin d'une période d'essai les RH sont alertés, pour l'entité sélectionnée et par type de contrat. Les destinataires et le texte des alertes se règlent dans « Notifications & Emails »."
-    },
-    "TABLE": {
-      "TITLE": "Les délais par type",
-      "TEXT": "Une ligne par type de contrat (CDI, CDD, CIVP, STAGE, FREELANCE, DETACHEMENT), avec le délai de l'alerte de fin de contrat et celui de l'alerte de fin de période d'essai, en jours avant l'échéance."
-    },
-    "EDIT": {
-      "TITLE": "Modifier les délais",
-      "TEXT": "Le crayon d'une ligne ouvre « Délais d'alerte » : les jours avant la fin du contrat (sans effet sur un CDI, qui n'a pas de date de fin) et avant la fin de la période d'essai (0 = le jour même). Chaque délai est un entier de 0 à 365 ; « Enregistrer » valide."
-    },
-    "STATUS": {
-      "TITLE": "Configuré ou valeurs par défaut",
-      "TEXT": "« Configuré » : l'entité a ses propres délais pour ce type. « Valeurs par défaut » : rien n'est encore enregistré pour ce type dans l'entité ; « Enregistrer » crée sa configuration. Un changement s'applique dès la vérification quotidienne suivante, à 8 h."
-    },
-    "RUN": {
-      "TITLE": "Lancer la vérification",
-      "TEXT": "« Lancer la vérification maintenant » exécute tout de suite la vérification quotidienne et affiche son bilan : alertes à envoyer, envoyées, et sans destinataire (réessayées au prochain passage). Le bouton n'apparaît qu'avec la permission de gestion des alertes."
-    },
-    "END": {
-      "TITLE": "C'est terminé !",
-      "TEXT": "Vous pouvez relancer ce guide à tout moment depuis « Aide & guides », onglet « Administration », « Échéances de contrat ». Vous y trouverez aussi les questions fréquentes de cette section."
-    }
-  },
   "ADMIN_SHAREPOINT_GUIDE": {
     "WELCOME": {
       "TITLE": "SharePoint",
@@ -4942,6 +4918,17 @@
       }
     },
     "REMUNERATION_TAB": {
+      "HIRING": {
+        "BANNER": "Salaire convenu à l'embauche : {{net}} net.",
+        "HINT": "Il n'est pas encore enregistré en paie.",
+        "HINT_READONLY": "Il n'est pas encore enregistré en paie : le service paie doit le confirmer.",
+        "ACTION": "Enregistrer ce salaire",
+        "TITLE": "Salaire convenu à l'embauche",
+        "NET": "Net convenu",
+        "GROSS": "Brut calculé",
+        "NOTE": "Le brut est calculé comme le chiffrage de l'offre : année complète, sans avantage ni situation familiale. Ce sera le premier salaire de l'employé ; toute modification passera ensuite par une approbation.",
+        "SAVED": "Le salaire convenu à l'embauche est enregistré."
+      },
       "TITLE": "Rémunération",
       "NEW": "Nouvelle rémunération",
       "NEW_TITLE": "Nouvelle rémunération",
@@ -5234,7 +5221,28 @@
       "RESILIE": "Résilié",
       "CONVERTI": "Converti en CDI",
       "RENOUVELE": "Renouvelé",
-      "INACTIF": "Inactif"
+      "INACTIF": "Inactif",
+      "RECRUTEMENT": "Recrutement",
+      "SUSPENDU": "Suspendu",
+      "FIN_CONTRAT": "Fin de contrat",
+      "RUPTURE_PE": "Rupture de la période d'essai",
+      "RETRAITE": "Retraite",
+      "RENOUVELLEMENT_CDD": "CDD renouvelé",
+      "CONVERSION_CDI": "Converti en CDI",
+      "CONVENTION_SIGNEE": "Convention signée",
+      "STAGE_ACTIF": "Stage actif",
+      "FIN_STAGE": "Fin de stage",
+      "SOURCING_PRESTATAIRE": "Sourcing prestataire",
+      "CONTRAT_PRESTATION": "Contrat de prestation",
+      "MISSION_ACTIVE": "Mission active",
+      "FIN_MISSION": "Fin de mission",
+      "RESILIATION": "Résiliation",
+      "ACCORD_DETACHEMENT": "Accord de détachement",
+      "DETACHEMENT_ACTIF": "Détachement actif",
+      "RETOUR_ENTITE_A": "Retour à l'entité d'origine",
+      "INTEGRATION_DEFINITIVE": "Intégration définitive",
+      "RUPTURE_ACCORD": "Rupture de l'accord",
+      "ANNULE": "Annulé"
     },
     "MARITAL": {
       "SINGLE": "Célibataire",
@@ -5422,6 +5430,7 @@
       "ERR": "Le régime personnel n'a pas pu être retiré."
     },
     "LC": {
+      "AWAITING_SIGNATURE": "Contrat signé à joindre",
       "FROM_CANDIDATE": "Recruté via candidature",
       "VIEW_CANDIDATE": "Voir le dossier candidat →",
       "NEW_CONTRACT": "Nouveau contrat",
@@ -5512,7 +5521,14 @@
       "MODAL_TITLE": "Convertir en CDI",
       "START_DATE": "Date de début du CDI *",
       "CONFIRM": "Convertir",
-      "ERR_DATE": "La date de début CDI est obligatoire."
+      "ERR_DATE": "La date de début CDI est obligatoire.",
+      "DATE_DIFFERS": "La date validée était le {{date}}. Le validateur de la demande sera prévenu du changement.",
+      "SALARY": {
+        "SUBMITTED": "Le salaire net validé a été transmis à la paie. Il s'appliquera après approbation par la finance (Approbations, « Révision salariale »).",
+        "PENDING_EXISTS": "Une autre révision de salaire est déjà en attente pour ce collaborateur : le salaire validé du CDI n'a pas été transmis. Soumettez-le depuis l'onglet Rémunération une fois celle-ci traitée.",
+        "NO_SALARY": "Ce collaborateur n'a pas encore de salaire en paie : enregistrez le salaire validé du CDI dans l'onglet Rémunération.",
+        "FAILED": "Le CDI est créé, mais le salaire validé n'a pas pu être transmis à la paie. Soumettez-le depuis l'onglet Rémunération."
+      }
     },
     "EDIT": {
       "REASON_LABEL": "Raison de la modification *",
@@ -5667,7 +5683,16 @@
       "ERR_START": "La date de début est obligatoire.",
       "ERR_NO_TYPE": "Choisissez un type de contrat.",
       "ERR_END": "La date de fin est obligatoire pour ce type de contrat.",
-      "ERR_CREATE": "Erreur lors de la création du contrat."
+      "ERR_CREATE": "Erreur lors de la création du contrat.",
+      "START_HINT_CDI": "Le contrat démarre à sa date de début : il passe alors en période d'essai (3 mois, 6 pour un encadrant — durées réglables par entité).",
+      "START_HINT_CDD": "Période d'essai calculée selon la durée : 1 jour par semaine de contrat, 14 jours maximum jusqu'à 6 mois (règles du type : Listes configurables › Type de contrat). Démarre à sa date de début.",
+      "START_HINT_CIVP": "Période d'essai d'un mois, non renouvelable. Démarre à sa date de début.",
+      "START_HINT_STAGE": "Sans convention signée, le contrat reste en « Recrutement » (candidature) jusqu'à la signature ; ensuite le stage démarre à sa date de début.",
+      "START_HINT_FREELANCE": "Le contrat commence en « Sourcing prestataire » ; enregistrez ensuite le contrat de prestation signé, la mission démarre à sa date de début.",
+      "START_HINT_PORTAGE": "Le contrat commence en « Sourcing prestataire » ; enregistrez ensuite le contrat de prestation signé, la mission démarre à sa date de début.",
+      "START_HINT_DETACHEMENT": "Le collaborateur doit avoir un contrat actif dans son entité : il est maintenu. Le détachement démarre à sa date de début.",
+      "HOST_ENTITY": "Entité d'accueil *",
+      "ERR_HOST": "Choisissez l'entité d'accueil du détachement."
     },
     "REGIME_MODAL": {
       "TITLE": "Assigner un régime horaire",
@@ -5864,7 +5889,7 @@
       "OVERDUE": "Dépassée de {{n}} j",
       "CHOOSE": "Votre décision",
       "NEEDS_DATE": "Une nouvelle date de fin sera demandée",
-      "NONE": "Aucun choix n'est proposé pour ce type de contrat. Configurez-les dans Administration › Échéances de contrat.",
+      "NONE": "Aucun choix n'est proposé pour ce type de contrat. Configurez-les dans Administration › Listes configurables › Type de contrat (onglet Décisions).",
       "NEW_DATE": "Nouvelle date de fin",
       "LOADING": "Chargement des choix…",
       "ERR_PICK": "Choisissez une décision.",
@@ -5878,7 +5903,78 @@
         "RENEWAL_CDD": "CDD renouvelé",
         "EXTEND": "Contrat prolongé",
         "END_CONTRACT": "Fin de contrat",
-        "CREATE_CONTRACT": "Création du contrat"
+        "CREATE_CONTRACT": "Création du contrat",
+        "SIGN_CONTRACT": "Contrat signé joint",
+        "START_CONTRACT": "Contrat démarré",
+        "CANCEL_CONTRACT": "Contrat annulé (non signé)",
+        "START_STAGE": "Stage démarré",
+        "START_MISSION": "Mission démarrée",
+        "START_DETACHMENT": "Détachement démarré",
+        "SIGN_CONVENTION": "Convention signée",
+        "SIGN_PRESTATION": "Contrat de prestation signé",
+        "SIGN_DETACHMENT_AGREEMENT": "Accord de détachement signé",
+        "TERMINATE_MISSION": "Mission résiliée",
+        "NEW_MISSION": "Nouvelle mission",
+        "RETURN_TO_ORIGIN": "Retour à l'entité d'origine",
+        "INTEGRATE": "Intégration définitive",
+        "BREAK_AGREEMENT": "Accord de détachement rompu",
+        "CONVERT_TO_CDI": "Converti en CDI",
+        "TRANSFER_TO_HOST_ENTITY": "Transfert vers l'entité d'accueil"
+      }
+    },
+    "PROCESS": {
+      "RAIL": "Parcours du contrat",
+      "CDD_RENEWALS": "Renouvellements : {{done}} / {{max}} autorisé(s)",
+      "DETACHMENT_ENTITIES": "Détachement : {{from}} → {{to}}",
+      "TARGET": "Nouveau statut : {{status}}",
+      "DATE": {
+        "NEW_MISSION": "Fin de la nouvelle mission *",
+        "INTEGRATE": "Début du CDI dans l'entité d'accueil *"
+      },
+      "CONSENT_EMPLOYEE": "Le collaborateur a donné son accord explicite",
+      "CONSENT_AVENANT": "L'avenant CDI de l'entité d'accueil est signé",
+      "REASON": "Motif *",
+      "ERR_DATE": "La date est obligatoire.",
+      "ERR_COMMENT": "Le motif est obligatoire.",
+      "ERR_FILE": "Joignez le contrat signé.",
+      "SIGNED_FILE": "Contrat signé",
+      "SIGNED_FILE_HINT": "PDF, JPG ou PNG, 10 Mo maximum. Il est classé dans les documents du collaborateur.",
+      "ERR_CONSENT": "Les deux accords sont requis pour l'intégration définitive.",
+      "DONE": "Étape enregistrée.",
+      "LATE": "La date de début prévue ({{start}}) est dépassée. Elle reste la date de début du contrat.",
+      "LATE_TRIAL": "La date de début prévue ({{start}}) est dépassée. La période d'essai compte toujours depuis cette date et se termine le {{end}}.",
+      "LATE_TRIAL_OVER": "La période d'essai compte depuis la date de début prévue ({{start}}) : elle est déjà terminée depuis le {{end}}. Une fois le contrat démarré, il restera à la confirmer ou à la rompre ; elle ne pourra plus être renouvelée.",
+      "ACTION": {
+        "SIGN_CONTRACT": "Joindre le contrat signé",
+        "START_CONTRACT": "Démarrer le contrat",
+        "CANCEL_CONTRACT": "Annuler le contrat",
+        "SIGN_CONVENTION": "Convention signée",
+        "START_STAGE": "Démarrer le stage",
+        "SIGN_PRESTATION": "Contrat de prestation signé",
+        "START_MISSION": "Démarrer la mission",
+        "TERMINATE_MISSION": "Résilier la mission",
+        "NEW_MISSION": "Nouvelle mission",
+        "SIGN_DETACHMENT_AGREEMENT": "Accord de détachement signé",
+        "START_DETACHMENT": "Démarrer le détachement",
+        "RETURN_TO_ORIGIN": "Retour à l'entité d'origine",
+        "INTEGRATE": "Intégration définitive",
+        "BREAK_AGREEMENT": "Rompre l'accord"
+      },
+      "HELP": {
+        "SIGN_CONTRACT": "Joignez le contrat signé avant la date de début. Le contrat démarre ensuite seul à cette date.",
+        "START_CONTRACT": "Le contrat signé est obligatoire pour démarrer. Le contrat entre en période d'essai (ou directement en « Actif » s'il n'a pas de période d'essai). Une fois signé, il démarre aussi seul à sa date de début.",
+        "CANCEL_CONTRACT": "Le collaborateur n'a pas signé : le contrat est clôturé sans avoir démarré et reste dans l'historique. Un autre contrat peut ensuite être créé. Le motif est obligatoire. Le compte du collaborateur n'est pas désactivé.",
+        "SIGN_CONVENTION": "Accord école + entreprise + stagiaire, avant tout démarrage. Le stage démarre ensuite à sa date de début.",
+        "START_STAGE": "Accueil du stagiaire — tuteur désigné — objectifs pédagogiques définis.",
+        "SIGN_PRESTATION": "Négociation du TJM, périmètre de la mission, bon de commande émis. La mission démarre ensuite à sa date de début.",
+        "START_MISSION": "Démarrage de la mission — accès IT limités au périmètre contractuel.",
+        "TERMINATE_MISSION": "Non-conformité ou rupture anticipée selon la clause contractuelle. Le motif est obligatoire.",
+        "NEW_MISSION": "Nouveau bon de commande — pas de période d'essai — accès réactivés. Indiquez la fin de la nouvelle mission.",
+        "SIGN_DETACHMENT_AGREEMENT": "Convention inter-entités signée — périmètre, durée, responsabilités définis.",
+        "START_DETACHMENT": "Accueil dans l'entité d'accueil — briefing poste — accès IT configurés. Le contrat d'origine est maintenu.",
+        "RETURN_TO_ORIGIN": "Terme de l'accord — mission accomplie — réintégration du poste d'origine. Le contrat d'origine continue.",
+        "INTEGRATE": "Transfert du contrat : un CDI est ouvert dans l'entité d'accueil à la date choisie, sans période d'essai ; le détachement et le contrat d'origine sont clôturés la veille. L'entité du profil n'est pas modifiée ici.",
+        "BREAK_AGREEMENT": "Non-conformité — résiliation bilatérale — préavis défini dans la convention. Le motif est obligatoire."
       }
     },
     "CHANGES": {
@@ -6793,7 +6889,7 @@
         "holidays": "jours fériés, fêtes, calendrier, récurrent, année",
         "request-types": "types de demandes, demandes, validation, SLA, niveau L1 L2, attestation, catégorie de demande",
         "regimes": "régimes horaires, horaires, temps de travail, heures, planning, affectation régime, semaine",
-        "lists": "listes configurables, listes de choix, genre, types de contrat, profils AD, valeurs, statut, situation familiale",
+        "lists": "échéances de contrat, fin de contrat, période d'essai, alertes, listes configurables, listes de choix, genre, types de contrat, profils AD, valeurs, statut, situation familiale",
         "notifications": "notifications, e-mails, mails, alertes, destinataires, modèles e-mail, événements, CC, CCI",
         "breaks": "pauses, pause déjeuner, pointage, règles légales, durée de pause",
         "ref-data": "données de référence, grades, disciplines, niveaux NOG, départements, banques, nationalités, matériels informatiques, préavis, postes, types de dépense, frais de mission, dépense",
@@ -6808,7 +6904,6 @@
         "pays-calendar": "calendrier des entités, jours de repos, week-end, jours ouvrés, délais de congé, semaine de travail",
         "autorisation-rules": "autorisations, sorties, quota, heures d'absence, règles autorisation",
         "teletravail-rules": "télétravail, remote, travail à distance, demi-journée, plafond, quota, préavis",
-        "contract-alerts": "échéances de contrat, fin de contrat, période d'essai, CDD, CDI, alertes, types de contrat, renouvellement",
         "help-faq": "FAQ, aide, questions, réponses, assistant, guides, chatbot",
         "audit": "journal d'audit, historique, traçabilité, logs, modifications, qui a fait quoi",
         "document-signatories": "signataires, signature, soussigné, DG, directeur, gérant, CIN, raison sociale, attestation, certificat de travail, reçu pour solde, PDF"
@@ -6848,7 +6943,6 @@
         "paysCalendar": "Calendrier des entités",
         "autorisationRules": "Autorisations",
         "teletravailRules": "Télétravail",
-        "contractAlerts": "Échéances de contrat",
         "helpFaq": "Assistant & FAQ",
         "documentTypes": "Types de documents",
         "documentSignatories": "Signataires des documents",
@@ -6986,34 +7080,15 @@
       }
     },
     "contractAlerts": {
-      "title": "Échéances de contrat",
-      "subtitle": "Combien de jours avant la fin d'un contrat et avant la fin d'une période d'essai les RH sont notifiés, pour cette entité et par type de contrat. Les destinataires et le texte se règlent dans Notifications (Échéance de contrat, Fin de période d'essai).",
-      "colType": "Type de contrat",
-      "colExpiry": "Alerte fin de contrat",
-      "colTrial": "Alerte fin de période d'essai",
-      "colStatus": "État",
-      "days": "{{n}} jour(s) avant",
-      "configured": "Configuré",
-      "defaults": "Valeurs par défaut",
-      "edit": "Modifier les délais",
-      "editTitle": "Délais d'alerte",
       "expiryLabel": "Fin de contrat (jours avant)",
       "expiryHint": "Sans effet sur un CDI, qui n'a pas de date de fin.",
       "trialLabel": "Fin de période d'essai (jours avant)",
       "trialHint": "0 = le jour même.",
-      "save": "Enregistrer",
-      "saving": "Enregistrement…",
-      "cancel": "Annuler",
       "invalid": "Chaque délai doit être un nombre entier entre 0 et {{max}}.",
-      "saveError": "Impossible d'enregistrer les délais.",
-      "loadError": "Impossible de charger la configuration des contrats.",
-      "empty": "Aucun type de contrat.",
-      "note": "« Valeurs par défaut » : aucune configuration pour ce type dans cette entité ; l'alerte part tout de même avec ces délais. Enregistrer crée la configuration. Une modification s'applique dès le prochain passage quotidien (08h00).",
       "runNow": "Lancer la vérification maintenant",
       "runResult": "Vérification terminée : {{due}} alerte(s) à envoyer, {{sent}} envoyée(s), {{pending}} sans destinataire (réessayée(s) au prochain passage).",
       "runBusy": "Une vérification est déjà en cours.",
       "runError": "La vérification a échoué.",
-      "colDecisions": "Choix « Décider »",
       "decisionsTitle": "Décisions proposées",
       "renewable": "Période d'essai renouvelable",
       "maxRenewals": "Renouvellements max.",
@@ -7030,14 +7105,40 @@
         "EXTEND": "Prolonger le contrat",
         "END_CONTRACT": "Fin de contrat"
       },
-      "short": {
-        "CONFIRM_TRIAL": "Confirmer",
-        "RENEW_TRIAL": "Renouveler",
-        "BREAK_TRIAL": "Rompre",
-        "RENEW_CDD": "Renouveler CDD",
-        "EXTEND": "Prolonger",
-        "END_CONTRACT": "Fin de contrat"
-      }
+      "cddTitle": "CDD — renouvellements et période d'essai",
+      "cddMaxRenewals": "Renouvellements max.",
+      "cddMaxRenewalsHint": "Cahier des charges : 1 en règle générale.",
+      "cddPerWeek": "Jours d'essai par semaine de contrat",
+      "cddShortMonths": "CDD « court » jusqu'à (mois)",
+      "cddCapShort": "Plafond d'essai d'un CDD court (jours)",
+      "cddCapLong": "Plafond d'essai au-delà (jours)",
+      "cddHint": "Période d'essai = semaines pleines du contrat × jours par semaine, plafonnée. Cahier des charges : 1 jour par semaine, 14 jours maximum pour un CDD de 6 mois ou moins. S'applique aux CDD créés après l'enregistrement.",
+      "cddSummary": "CDD : {{max}} renouvellement(s), essai {{perWeek}} j/sem. (max {{cap}} j)",
+      "runStarted": "{{n}} contrat(s) démarré(s) car leur date de début est atteinte.",
+      "legal": {
+        "trialTitle": "Période d'essai (CDI)",
+        "trialStandard": "Durée d'essai standard (jours)",
+        "trialManager": "Durée d'essai encadrant / cadre (jours)",
+        "trialHint": "Cahier des charges : 1 à 3 mois (ouvriers), 3 à 6 mois (cadres). La case « Profil encadrant » du contrat choisit la durée cadre. Renouvellement : section « Décisions proposées ».",
+        "civpTitle": "CIVP",
+        "civpMaxAge": "Âge maximum (moins de … ans)",
+        "civpMaxMonths": "Durée maximale (mois)",
+        "civpAneti": "Référence ANETI obligatoire",
+        "civpHint": "La période d'essai d'un CIVP est fixée à 1 mois, non renouvelable.",
+        "stageTitle": "Stage",
+        "stageMaxMonths": "Durée maximale (mois)",
+        "stageGratification": "Gratification obligatoire au-delà de (mois)",
+        "indemnityTitle": "Indemnité de sortie",
+        "indemnityApplicable": "Indemnité due à la fin du contrat",
+        "indemnityRate": "Taux (% du salaire brut)",
+        "indemnityHint": "Cahier des charges : CDD 10 % (précarité), non due en cas de passage en CDI. Valeur enregistrée par entité ; elle n'est pas encore reprise dans le solde de tout compte.",
+        "sumCdi": "Essai {{std}} j / {{mgr}} j cadre",
+        "sumCivp": "< {{age}} ans, {{months}} mois max",
+        "sumAneti": "ANETI obligatoire",
+        "sumStage": "{{months}} mois max",
+        "sumIndemnity": "Indemnité {{rate}} %"
+      },
+      "leadSummary": "Alerte fin {{expiry}} j · essai {{trial}} j"
     },
     "paysCalendar": {
       "intro": "Les jours de repos d'une entité décident du coût d'un congé en jours, des jours où la présence est attendue, et de la résolution des régimes horaires. Une entité sans configuration retombe silencieusement sur samedi/dimanche.",
@@ -7094,7 +7195,8 @@
         "missing": "Types utilisés par l'application absents ou désactivés pour ce pays : {{codes}}. Les téléversements de ces étapes seront refusés tant qu'ils ne sont pas créés ou réactivés.",
         "ONBOARDING": "onboarding — attestation RIB",
         "OFFBOARDING": "offboarding — lettre de démission",
-        "CIVP_CDI": "passage CIVP → CDI — fiche d'évaluation"
+        "CIVP_CDI": "passage CIVP → CDI — fiche d'évaluation",
+        "CONTRACT_START": "démarrage du contrat — contrat signé"
       },
       "active": "Actif",
       "inactive": "Désactivé",
@@ -7120,7 +7222,8 @@
         "CODE_BLANK": "Le code est obligatoire.",
         "CODE_INVALID": "Code invalide : majuscules, chiffres et _ uniquement, 100 caractères maximum.",
         "CODE_TAKEN": "Ce code existe déjà pour ce pays (peut-être désactivé) : modifiez-le ou réactivez-le.",
-        "LABEL_BLANK": "Le libellé français est obligatoire."
+        "LABEL_BLANK": "Le libellé français est obligatoire.",
+        "SYSTEM": "Ce type est utilisé par l'application : il ne peut pas être désactivé."
       }
     },
     "sharepoint": {
@@ -7640,23 +7743,31 @@
           "TITLE": "Modifier le type de contrat {{label}}",
           "TAB_INFO": "Informations",
           "TAB_RULES": "Décisions « Décider »",
-          "ERR_LABELS": "Les libellés français et anglais sont obligatoires."
+          "ERR_LABELS": "Les libellés français et anglais sont obligatoires.",
+          "TAB_DEADLINES": "Échéances & règles",
+          "COL_DEADLINES": "Échéances & règles (entité)",
+          "DEADLINES_SCOPE": "Règles du type « {{label}} » dans cette entité",
+          "DEADLINES_HINT": "Propres à ce type : délais d'alerte, période d'essai, limites et indemnité de sortie. Les champs affichés dépendent de sa catégorie légale ({{category}}).",
+          "DEADLINES_NO_ENTITY": "Choisissez une seule entité (drapeau du header) pour voir et modifier les échéances et règles de ce type : elles sont propres à chaque entité.",
+          "DEADLINES_INHERITED": "Ce type n'a pas encore ses propres règles : il suit les valeurs de sa catégorie pour cette entité. Enregistrer crée ses règles.",
+          "DEFAULTS_SUFFIX": "valeurs de la catégorie",
+          "ADD_NEXT": "Après la création, la fiche du type s'ouvre sur « Échéances & règles » pour compléter ses délais d'alerte, sa période d'essai et ses limites."
         },
         "RULES": {
           "COL": "Décisions",
           "ACTION": "Décisions « Décider »",
           "TITLE": "Décisions « Décider »",
           "MODAL_TITLE": "Décisions — {{label}}",
-          "NATURE": "Nature du contrat",
-          "NATURE_HINT": "Les contrats de ce type suivent les règles de cette nature (cycle de vie, échéances).",
+          "NATURE": "Catégorie légale",
+          "NATURE_HINT": "Le cycle de vie que suivent les contrats de ce type : états, période d'essai, renouvellement, contrôles (âge CIVP, durée de stage…). Ce n'est pas un autre type de contrat : c'est l'une des six catégories du cahier des charges.",
           "CUSTOM": "Définir des choix propres à ce type",
-          "INHERITED": "Hérité de {{nature}} (Administration › Échéances de contrat)",
+          "INHERITED": "Hérité de {{nature}}",
           "INHERITED_SHORT": "Hérité · {{nature}}",
           "OWN": "Propre à ce type",
           "NONE": "Aucun choix",
           "RENEWABLE_YES": "Période d'essai renouvelable (max. {{n}} fois)",
           "RENEWABLE_NO": "Période d'essai non renouvelable",
-          "HINT": "Sans choix propres, le type suit sa nature. Les choix sont les valeurs de la liste « Décision de contrat » : une valeur ajoutée là apparaît ici, sous le moment de son action.",
+          "HINT": "Les choix proposés sont les valeurs de la liste « Décision de contrat » : une valeur ajoutée là apparaît ici, sous le moment de son action.",
           "ERR_MAX": "Le nombre de renouvellements doit être compris entre 0 et 10.",
           "SAVED": "Décisions enregistrées."
         },
@@ -7690,6 +7801,14 @@
             "trialDecisions": "Décisions d'essai",
             "endDecisions": "Décisions de fin"
           }
+        },
+        "CATEGORY": {
+          "CDI": "CDI — Contrat à durée indéterminée",
+          "CDD": "CDD — Contrat à durée déterminée",
+          "CIVP": "CIVP — Stage d'initiation à la vie professionnelle",
+          "STAGE": "Stage (convention tripartite)",
+          "FREELANCE": "Freelance / prestation de service",
+          "DETACHEMENT": "Détachement inter-entités"
         }
       },
       "refData": {
@@ -9514,6 +9633,8 @@
     "CANCEL": {
       "TITLE": "Annuler la demande",
       "HELP": "La demande sera close sans décision. Un nouveau dépôt reste possible.",
+      "HELP_APPROVED": "Cette demande est déjà validée. L'annuler empêche la conversion : le CIVP continue sans changement et une nouvelle demande reste possible.",
+      "REASON": "Motif *",
       "CONFIRM": "Annuler la demande"
     },
     "CARD": {

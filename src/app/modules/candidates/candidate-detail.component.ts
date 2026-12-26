@@ -212,6 +212,8 @@ export class CandidateDetailComponent implements OnInit {
   // ── Permissions ────────────────────────────────────────────────────────────
   readonly canAcceptReject = computed(() => this.userStore.hasPermission('ACCEPT_REJECT_CANDIDATE'));
   readonly canHire         = computed(() => this.userStore.hasPermission('RH_HIRE_CANDIDATE'));
+  /** Approves / refuses the cost of the offer (Offre tab) — the server's exact code. */
+  readonly canDecideCost   = computed(() => this.userStore.hasPermission('APPROVE_HIRING_COST'));
   /**
    * V132 — the record was served to an interviewer who holds no candidate right: a reduced
    * page (Profil, Entretiens, CV), no workflow card, no editing.
@@ -345,7 +347,9 @@ export class CandidateDetailComponent implements OnInit {
               { label: t('OFFER.CHECK_DAF_DECIDED'), done: approval === 'APPROVED' || approval === 'REJECTED' },
             ],
             action: null,
-            waiting: approval === 'REJECTED' ? t('OFFER.BLOCKED_REFUSED') : t('OFFER.WAITING_DAF_COUNTER'),
+            waiting: approval === 'REJECTED' ? t('OFFER.BLOCKED_REFUSED')
+              : approval === 'PENDING' && this.canDecideCost() ? t('OFFER.DECIDE')
+              : t('OFFER.WAITING_DAF_COUNTER'),
             end: null,
             done: false,
           };
@@ -354,8 +358,10 @@ export class CandidateDetailComponent implements OnInit {
           const prepared = round?.status === 'DRAFT';
           const approval = this.currentApprovalStatus();
           const approved = prepared && approval === 'APPROVED';
+          const toDecide = prepared && approval === 'PENDING' && this.canDecideCost();
           const hint = !prepared ? 'OFFER.BLOCKED_PREPARE'
             : approval === 'REJECTED' ? 'OFFER.BLOCKED_REFUSED'
+            : toDecide ? 'OFFER.DECIDE'
             : 'OFFER.BLOCKED_FINANCE';
           return {
             icon: 'handshake', title: t('OFFER.TITLE'),
@@ -370,7 +376,7 @@ export class CandidateDetailComponent implements OnInit {
                   icon: 'send', enabled: approved,
                   blockedHint: approved ? null : t(hint) }
               : null,
-            waiting: this.canHire() ? null : t('NO_RIGHT'),
+            waiting: this.canHire() ? null : t(toDecide ? 'OFFER.DECIDE' : 'NO_RIGHT'),
             end: null,
             done: false,
           };
@@ -521,7 +527,13 @@ export class CandidateDetailComponent implements OnInit {
     // back is their interviews — the « Entretiens » tab of the shell's self-service.
     const listRights = ['VIEW_CANDIDATES', 'HR_ONBOARDING', 'EDIT_CANDIDATE', 'CREATE_CANDIDATE']
       .some(p => this.userStore.hasPermission(p));
-    if (!listRights || this.route.snapshot.queryParamMap.get('from') === 'mes-entretiens') {
+    const fromInterviews = this.route.snapshot.queryParamMap.get('from') === 'mes-entretiens';
+    // Finance opens the page to decide on the offer, without the candidate lists: back to the
+    // approval queue the request sits in.
+    if (!listRights && !fromInterviews && this.userStore.hasPermission('APPROVE_HIRING_COST')) {
+      return { labelKey: 'CANDIDATES.DETAIL.BACK_TO_APPROVALS', link: '/finance/cost/approval', queryParams: { tab: 'requests' } };
+    }
+    if (!listRights || fromInterviews) {
       return { labelKey: 'NAV.MY_INTERVIEWS', link: '/home/self-service', queryParams: { tab: 'entretiens' } };
     }
     switch (this.route.snapshot.queryParamMap.get('from')) {
@@ -955,7 +967,7 @@ export class CandidateDetailComponent implements OnInit {
    * interviewer — each would be a 403.
    */
   private readonly hasCandidateRights = computed(() =>
-    ['VIEW_CANDIDATES', 'HR_ONBOARDING', 'EDIT_CANDIDATE', 'CREATE_CANDIDATE', 'IT_PROVISIONING']
+    ['VIEW_CANDIDATES', 'HR_ONBOARDING', 'EDIT_CANDIDATE', 'CREATE_CANDIDATE', 'IT_PROVISIONING', 'APPROVE_HIRING_COST']
       .some(p => this.userStore.hasPermission(p)));
 
   private loadCandidate(): void {

@@ -26,11 +26,15 @@ const NO_FOLDER_FILTER = '__NONE__';
  *   RIB             — onboarding form, RIB attestation (onboarding-form.component.ts)
  *   RESIGNATION     — offboarding, resignation letter (offboarding.service.ts)
  *   EVALUATION_CIVP — CIVP → CDI request, evaluation file (CdiConversionService)
+ *   CONTRACT_SIGNED — start of a contract, signed contract (ContractProcessService)
+ *
+ * The server refuses to deactivate them too: DocumentTypeService.SYSTEM_CODES, same list.
  */
 const SYSTEM_TYPES: Record<string, string> = {
   RIB:             'ADMIN.documentTypes.system.ONBOARDING',
   RESIGNATION:     'ADMIN.documentTypes.system.OFFBOARDING',
   EVALUATION_CIVP: 'ADMIN.documentTypes.system.CIVP_CDI',
+  CONTRACT_SIGNED: 'ADMIN.documentTypes.system.CONTRACT_START',
 };
 
 /** Un type avec son pays (le back ne le renvoie pas : on le tient de l'appel qui l'a lu). */
@@ -357,7 +361,7 @@ export class DocumentTypesAdminComponent {
 
   /**
    * Protected codes absent or inactive in a CONFIGURED country. An unconfigured country runs on
-   * the backend's built-in list, which has all three — no warning there.
+   * the backend's built-in list, which has them all — no warning there.
    */
   readonly missingSystemTypes = computed<{ paysId: number; codes: string[] }[]>(() => {
     const rows = this.types();
