@@ -875,7 +875,7 @@
           },
           "CANCEL": {
             "Q": "How do I cancel a move-to-CDI request?",
-            "A": "Open the request, then « Cancel request » (optional comment). It is closed without a decision; a new request is still possible."
+            "A": "Open the request, then « Cancel request » (optional comment). It is closed without a decision; a new request is still possible. A request already approved but not converted yet can be cancelled by HR, with a required reason."
           },
           "EVALUATION": {
             "Q": "Where do I see the CIVP evaluation file?",
@@ -893,7 +893,7 @@
           },
           "FIND": {
             "Q": "Where do I find a section of Administration?",
-            "A": "Each Administration card is a section: Access and accounts (Roles & Permissions, Users); Working time and leave (Public holidays, Entity calendar, Work regimes, Breaks, Overtime, Leave types); Requests and lists (Request types, Configurable lists, Reference data, Interview types); Documents, alerts and settings (Notifications & Emails, Document templates, SharePoint, Contract deadlines, Offboarding tasks, Parameters). Pick it in « Section » to see its questions and its guide."
+            "A": "Each Administration card is a section: Access and accounts (Roles & Permissions, Users); Working time and leave (Public holidays, Entity calendar, Work regimes, Breaks, Overtime, Leave types); Requests and lists (Request types, Configurable lists, Reference data, Interview types); Documents, alerts and settings (Notifications & Emails, Document templates, SharePoint, Offboarding tasks, Parameters). Pick it in « Section » to see its questions and its guide."
           },
           "ROLES": {
             "Q": "Where do I manage roles and permissions?",
@@ -976,28 +976,6 @@
           "RENAME": {
             "Q": "Can I rename a role that is already assigned?",
             "A": "Yes: change the name in the « Information » tab, then « Save ». If users hold the role, a confirmation is asked (« Rename anyway »); their permissions don't change."
-          }
-        },
-        "ADMIN_CONTRACT_ALERTS": {
-          "CHANGE_DELAY": {
-            "Q": "How do I change the alert lead time before a CDD ends?",
-            "A": "Administration, « Contract deadlines » card: pencil of the CDD row, « Contract end (days before) », then « Save ». The lead time applies to the selected entity."
-          },
-          "RECIPIENTS": {
-            "Q": "Who receives the contract-end and trial-end alerts?",
-            "A": "Recipients and wording are set in Administration, « Notifications & Emails », events « Contract expiry » and « Trial period ending ». This card only sets the number of days."
-          },
-          "NO_RECIPIENT": {
-            "Q": "Why does an alert stay « with no recipient »?",
-            "A": "The matching notification rule found nobody to notify for this entity. The alert stays pending and goes out again on the next run: check the rule and its recipients in « Notifications & Emails »."
-          },
-          "CDI": {
-            "Q": "Why is there no contract-end alert for a CDI?",
-            "A": "A CDI has no end date: its « Contract end » lead time has no effect. Only the trial-end alert applies to it."
-          },
-          "DEFAULTS": {
-            "Q": "What does « Defaults » mean on a deadlines row?",
-            "A": "No configuration is saved for this contract type in the entity. Open the row with the pencil and click « Save » to give it its own lead times."
           }
         },
         "ADMIN_SHAREPOINT": {
@@ -4269,32 +4247,6 @@
       "TEXT": "You can replay this guide at any time from « Help & guides », « Administration » tab, « Roles & Permissions ». You will also find this section's frequently asked questions there."
     }
   },
-  "ADMIN_CONTRACT_ALERTS_GUIDE": {
-    "WELCOME": {
-      "TITLE": "Contract deadlines",
-      "TEXT": "How many days before a contract ends and before a trial period ends HR is alerted, for the selected entity and per contract type. The alerts' recipients and wording are set in « Notifications & Emails »."
-    },
-    "TABLE": {
-      "TITLE": "Lead times per type",
-      "TEXT": "One row per contract type (CDI, CDD, CIVP, STAGE, FREELANCE, DETACHEMENT), with the contract-end alert's lead time and the trial-end alert's, in days before the deadline."
-    },
-    "EDIT": {
-      "TITLE": "Edit lead times",
-      "TEXT": "A row's pencil opens « Alert lead times »: the days before the contract ends (no effect on a CDI, which has no end date) and before the trial period ends (0 = on the day). Each lead time is a whole number from 0 to 365; « Save » confirms."
-    },
-    "STATUS": {
-      "TITLE": "Configured or defaults",
-      "TEXT": "« Configured »: the entity has its own lead times for this type. « Defaults »: nothing is saved yet for this type in the entity; « Save » creates its configuration. A change applies from the next daily check, at 08:00."
-    },
-    "RUN": {
-      "TITLE": "Run the check",
-      "TEXT": "« Run the check now » runs the daily check straight away and shows its summary: alerts due, sent, and with no recipient (retried on the next run). The button only shows with the alert management permission."
-    },
-    "END": {
-      "TITLE": "All done!",
-      "TEXT": "You can restart this guide at any time from « Help & guides », « Administration » tab, « Contract deadlines ». You will also find this section's frequently asked questions there."
-    }
-  },
   "ADMIN_SHAREPOINT_GUIDE": {
     "WELCOME": {
       "TITLE": "SharePoint",
@@ -5570,11 +5522,12 @@
       "START_DATE": "CDI start date *",
       "CONFIRM": "Convert",
       "ERR_DATE": "The CDI start date is required.",
+      "DATE_DIFFERS": "The approved date was {{date}}. The person who approved the request will be notified of the change.",
       "SALARY": {
-        "SUBMITTED": "The approved net salary was sent to payroll. It will apply once approved in the salary changes queue (finance).",
-        "PENDING_EXISTS": "Another salary change is already waiting for this employee, so the approved CDI salary was not sent. Submit it from the Compensation tab once that one is decided.",
-        "NO_SALARY": "This employee has no salary in payroll yet: record the approved CDI salary in the Compensation tab.",
-        "FAILED": "The CDI is created, but the approved salary could not be sent to payroll. Submit it from the Compensation tab."
+        "SUBMITTED": "The approved net salary was sent to payroll. It will apply once finance approves it (Approvals, « Salary revision »).",
+        "PENDING_EXISTS": "Another salary change is already waiting for this employee, so the approved CDI salary was not sent. Submit it from the Remuneration tab once that one is decided.",
+        "NO_SALARY": "This employee has no salary in payroll yet: record the approved CDI salary in the Remuneration tab.",
+        "FAILED": "The CDI is created, but the approved salary could not be sent to payroll. Submit it from the Remuneration tab."
       }
     },
     "EDIT": {
@@ -6936,7 +6889,7 @@
         "holidays": "public holidays, holidays, calendar, recurring, year",
         "request-types": "request types, requests, approval, SLA, L1 L2 level, certificate, request category",
         "regimes": "work schedules, schedules, working time, hours, planning, regime assignment, week",
-        "lists": "configurable lists, picklists, gender, contract types, AD profiles, values, status, marital status",
+        "lists": "contract deadlines, contract end, trial period, alerts, configurable lists, picklists, gender, contract types, AD profiles, values, status, marital status",
         "notifications": "notifications, emails, mails, alerts, recipients, email templates, events, CC, BCC",
         "breaks": "breaks, lunch break, time clock, legal rules, break duration",
         "ref-data": "reference data, grades, disciplines, NOG levels, departments, banks, nationalities, IT equipment, notice period, positions, expense types, mission expenses, expense",
@@ -6951,7 +6904,6 @@
         "pays-calendar": "entity calendar, rest days, weekend, working days, leave delays, working week",
         "autorisation-rules": "authorisations, short leave, quota, absence hours, authorisation rules",
         "teletravail-rules": "remote work, telework, work from home, half day, cap, quota, notice",
-        "contract-alerts": "contract deadlines, contract end, trial period, probation, fixed-term, permanent, alerts, contract types, renewal",
         "help-faq": "FAQ, help, questions, answers, assistant, guides, chatbot",
         "audit": "audit log, history, traceability, logs, changes, who did what",
         "document-signatories": "signatories, signature, undersigned, director, manager, gérant, ID card, CIN, company name, attestation, employment certificate, PDF"
@@ -6991,7 +6943,6 @@
         "paysCalendar": "Entity calendar",
         "autorisationRules": "Permissions",
         "teletravailRules": "Remote work",
-        "contractAlerts": "Contract deadlines",
         "helpFaq": "Assistant & FAQ",
         "documentTypes": "Document types",
         "documentSignatories": "Document signatories",
@@ -7129,34 +7080,15 @@
       }
     },
     "contractAlerts": {
-      "title": "Contract deadlines",
-      "subtitle": "Values of each contract category for this entity: alert lead times and offered decisions. They apply to the contract types that have no rules of their own (Configurable lists › Contract type). Recipients and wording are set in Notifications (Contract expiry, End of trial period).",
-      "colType": "Contract type",
-      "colExpiry": "Contract-end alert",
-      "colTrial": "Trial-end alert",
-      "colStatus": "Status",
-      "days": "{{n}} day(s) before",
-      "configured": "Configured",
-      "defaults": "Defaults",
-      "edit": "Edit lead times",
-      "editTitle": "Alert lead times",
       "expiryLabel": "Contract end (days before)",
       "expiryHint": "No effect on a CDI, which has no end date.",
       "trialLabel": "Trial period end (days before)",
       "trialHint": "0 = on the day.",
-      "save": "Save",
-      "saving": "Saving…",
-      "cancel": "Cancel",
       "invalid": "Each lead time must be a whole number between 0 and {{max}}.",
-      "saveError": "Could not save the lead times.",
-      "loadError": "Could not load the contract configuration.",
-      "empty": "No contract type.",
-      "note": "\"Defaults\": this type has no configuration in this entity; the alert still goes out with these lead times. Saving creates the configuration. A change applies from the next daily run (08:00).",
       "runNow": "Run the check now",
       "runResult": "Check complete: {{due}} alert(s) due, {{sent}} sent, {{pending}} with no recipient (retried on the next run).",
       "runBusy": "A check is already running.",
       "runError": "The check failed.",
-      "colDecisions": "« Decide » choices",
       "decisionsTitle": "Decisions offered",
       "renewable": "Probation renewable",
       "maxRenewals": "Max. renewals",
@@ -7171,14 +7103,6 @@
         "BREAK_TRIAL": "End probation",
         "RENEW_CDD": "Renew fixed-term contract",
         "EXTEND": "Extend contract",
-        "END_CONTRACT": "End of contract"
-      },
-      "short": {
-        "CONFIRM_TRIAL": "Confirm",
-        "RENEW_TRIAL": "Renew",
-        "BREAK_TRIAL": "End",
-        "RENEW_CDD": "Renew CDD",
-        "EXTEND": "Extend",
         "END_CONTRACT": "End of contract"
       },
       "cddTitle": "Fixed-term — renewals and trial period",
@@ -7837,7 +7761,7 @@
           "NATURE": "Legal category",
           "NATURE_HINT": "The lifecycle contracts of this type follow: states, trial period, renewal, checks (CIVP age, internship length…). It is not another contract type: it is one of the six categories of the specification.",
           "CUSTOM": "Define choices specific to this type",
-          "INHERITED": "Inherited from {{nature}} (Administration › Contract deadlines)",
+          "INHERITED": "Inherited from {{nature}}",
           "INHERITED_SHORT": "Inherited · {{nature}}",
           "OWN": "Specific to this type",
           "NONE": "No choice",
@@ -9705,6 +9629,8 @@
     "CANCEL": {
       "TITLE": "Cancel the request",
       "HELP": "The request is closed without a decision. A new one can be filed later.",
+      "HELP_APPROVED": "This request is already approved. Cancelling it prevents the conversion: the CIVP carries on unchanged and a new request can be filed.",
+      "REASON": "Reason *",
       "CONFIRM": "Cancel request"
     },
     "CARD": {

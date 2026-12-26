@@ -3,7 +3,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../../environments/environment';
 
-/** One row of contract_type_config — only the fields this screen edits are typed. */
+/** One row of contract_type_config — only the fields « Type de contrat » edits are typed. */
 export interface ContractTypeConfig {
   /** Null on a type that has no row of its own yet (`inherited`). */
   id: number | null;
@@ -53,7 +53,6 @@ export interface LeadTimes {
   alertDaysBeforeTrialEnd: number;
 }
 
-/** Everything this screen edits on a contract type: lead times + decision rules. */
 /**
  * The legal parameters of one contract type in one country — only the ones that type uses
  * are sent (CDI: trial days; CIVP: age, duration, ANETI; STAGE: duration, gratification;
@@ -94,22 +93,6 @@ export interface AlertRunSummary {
 export class ContractAlertsService {
   private http = inject(HttpClient);
   private base = `${environment.hrApiUrl}/api/hr/lifecycle`;
-
-  list(paysId: number): Observable<ContractTypeConfig[]> {
-    return this.http.get<ContractTypeConfig[]>(`${this.base}/configs`, {
-      params: new HttpParams().set('paysId', paysId),
-    });
-  }
-
-  create(paysId: number, contractTypeCode: string, lead: LeadTimes | ContractRules): Observable<ContractTypeConfig> {
-    return this.http.post<ContractTypeConfig>(`${this.base}/configs`, lead, {
-      params: new HttpParams().set('paysId', paysId).set('contractTypeCode', contractTypeCode),
-    });
-  }
-
-  update(id: number, lead: LeadTimes | ContractRules): Observable<ContractTypeConfig> {
-    return this.http.patch<ContractTypeConfig>(`${this.base}/config/${id}`, lead);
-  }
 
   /** V170 — the rules of every contract type of an entity (own row, or what it inherits). */
   listTypeConfigs(paysId: number): Observable<ContractTypeConfig[]> {

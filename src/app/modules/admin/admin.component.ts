@@ -158,9 +158,6 @@ const TABS: { key: AdminTab; category: AdminCategory; labelKey: string; permissi
   // Télétravail rules per entity — durations (the half-day option), caps, notice, balance.
   // Same gate as the autorisation rules beside it, for the same reason.
   { key: 'teletravail-rules', category: 'time',     labelKey: 'ADMIN.shell.tabs.teletravailRules',    permission: ADMIN_TAB_ACCESS['teletravail-rules'], icon: 'home_work',             tone: 'warning' },
-  // How many days ahead HR hears about a contract end / a trial-period end. RH_MANAGE_ALERTS,
-  // what the backend's configs and « Lancer la vérification » check (RH-050).
-  { key: 'contract-alerts', category: 'career',       labelKey: 'ADMIN.shell.tabs.contractAlerts',      permission: ADMIN_TAB_ACCESS['contract-alerts'], icon: 'event_upcoming',        tone: 'danger' },
   // Questions / answers typed by HR, shown by the help assistant and « Aide & guides » next
   // to the FAQ shipped with the app. RH_ADMIN_HELP_FAQ: what HelpFaqService checks (RH-050).
   { key: 'help-faq', category: 'general',              labelKey: 'ADMIN.shell.tabs.helpFaq',             permission: ADMIN_TAB_ACCESS['help-faq'], icon: 'smart_toy',             tone: 'teal' },

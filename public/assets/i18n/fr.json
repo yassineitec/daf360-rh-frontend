@@ -875,7 +875,7 @@
           },
           "CANCEL": {
             "Q": "Comment annuler une demande de passage en CDI ?",
-            "A": "Ouvrez la demande, puis « Annuler la demande » (commentaire facultatif). Elle est close sans décision ; une nouvelle demande reste possible."
+            "A": "Ouvrez la demande, puis « Annuler la demande » (commentaire facultatif). Elle est close sans décision ; une nouvelle demande reste possible. Une demande déjà validée mais pas encore convertie peut être annulée par les RH, avec un motif obligatoire."
           },
           "EVALUATION": {
             "Q": "Où voir le fichier d'évaluation du CIVP ?",
@@ -893,7 +893,7 @@
           },
           "FIND": {
             "Q": "Où trouver une section de l'Administration ?",
-            "A": "Chaque carte de l'Administration est une section : Accès et comptes (Rôles & Permissions, Utilisateurs) ; Temps de travail et congés (Jours fériés, Calendrier des entités, Régimes horaires, Pauses, Heures supplémentaires, Types de congés) ; Demandes et listes (Types de demandes, Listes configurables, Données de référence, Types d'entretiens) ; Documents, alertes et paramètres (Notifications & Emails, Maquettes documents, SharePoint, Échéances de contrat, Tâches offboarding, Paramètres). Choisissez-la dans « Section » pour voir ses questions et son guide."
+            "A": "Chaque carte de l'Administration est une section : Accès et comptes (Rôles & Permissions, Utilisateurs) ; Temps de travail et congés (Jours fériés, Calendrier des entités, Régimes horaires, Pauses, Heures supplémentaires, Types de congés) ; Demandes et listes (Types de demandes, Listes configurables, Données de référence, Types d'entretiens) ; Documents, alertes et paramètres (Notifications & Emails, Maquettes documents, SharePoint, Tâches offboarding, Paramètres). Choisissez-la dans « Section » pour voir ses questions et son guide."
           },
           "ROLES": {
             "Q": "Où gérer les rôles et les permissions ?",
@@ -976,28 +976,6 @@
           "RENAME": {
             "Q": "Puis-je renommer un rôle déjà attribué ?",
             "A": "Oui : changez le nom dans l'onglet « Informations », puis « Enregistrer ». Si des utilisateurs ont ce rôle, une confirmation est demandée (« Renommer quand même ») ; leurs permissions ne changent pas."
-          }
-        },
-        "ADMIN_CONTRACT_ALERTS": {
-          "CHANGE_DELAY": {
-            "Q": "Comment changer le délai d'alerte avant la fin d'un CDD ?",
-            "A": "Administration, carte « Échéances de contrat » : crayon de la ligne CDD, « Fin de contrat (jours avant) », puis « Enregistrer ». Le délai vaut pour l'entité sélectionnée."
-          },
-          "RECIPIENTS": {
-            "Q": "Qui reçoit les alertes de fin de contrat et de fin de période d'essai ?",
-            "A": "Les destinataires et le texte se règlent dans Administration, « Notifications & Emails », événements « Échéance de contrat » et « Fin de période d'essai ». Cette carte ne fixe que le nombre de jours."
-          },
-          "NO_RECIPIENT": {
-            "Q": "Pourquoi une alerte reste « sans destinataire » ?",
-            "A": "La règle de notification correspondante n'a trouvé personne à prévenir pour cette entité. L'alerte reste en attente et repart au passage suivant : vérifiez la règle et ses destinataires dans « Notifications & Emails »."
-          },
-          "CDI": {
-            "Q": "Pourquoi aucune alerte de fin de contrat pour un CDI ?",
-            "A": "Un CDI n'a pas de date de fin : son délai « Fin de contrat » est sans effet. Seule l'alerte de fin de période d'essai le concerne."
-          },
-          "DEFAULTS": {
-            "Q": "Que signifie « Valeurs par défaut » sur une ligne d'échéances ?",
-            "A": "Aucune configuration n'est enregistrée pour ce type de contrat dans l'entité. Ouvrez la ligne avec le crayon et cliquez sur « Enregistrer » pour lui donner ses propres délais."
           }
         },
         "ADMIN_SHAREPOINT": {
@@ -4269,32 +4247,6 @@
       "TEXT": "Vous pouvez relancer ce guide à tout moment depuis « Aide & guides », onglet « Administration », « Rôles & Permissions ». Vous y trouverez aussi les questions fréquentes de cette section."
     }
   },
-  "ADMIN_CONTRACT_ALERTS_GUIDE": {
-    "WELCOME": {
-      "TITLE": "Échéances de contrat",
-      "TEXT": "Combien de jours avant la fin d'un contrat et avant la fin d'une période d'essai les RH sont alertés, pour l'entité sélectionnée et par type de contrat. Les destinataires et le texte des alertes se règlent dans « Notifications & Emails »."
-    },
-    "TABLE": {
-      "TITLE": "Les délais par type",
-      "TEXT": "Une ligne par type de contrat (CDI, CDD, CIVP, STAGE, FREELANCE, DETACHEMENT), avec le délai de l'alerte de fin de contrat et celui de l'alerte de fin de période d'essai, en jours avant l'échéance."
-    },
-    "EDIT": {
-      "TITLE": "Modifier les délais",
-      "TEXT": "Le crayon d'une ligne ouvre « Délais d'alerte » : les jours avant la fin du contrat (sans effet sur un CDI, qui n'a pas de date de fin) et avant la fin de la période d'essai (0 = le jour même). Chaque délai est un entier de 0 à 365 ; « Enregistrer » valide."
-    },
-    "STATUS": {
-      "TITLE": "Configuré ou valeurs par défaut",
-      "TEXT": "« Configuré » : l'entité a ses propres délais pour ce type. « Valeurs par défaut » : rien n'est encore enregistré pour ce type dans l'entité ; « Enregistrer » crée sa configuration. Un changement s'applique dès la vérification quotidienne suivante, à 8 h."
-    },
-    "RUN": {
-      "TITLE": "Lancer la vérification",
-      "TEXT": "« Lancer la vérification maintenant » exécute tout de suite la vérification quotidienne et affiche son bilan : alertes à envoyer, envoyées, et sans destinataire (réessayées au prochain passage). Le bouton n'apparaît qu'avec la permission de gestion des alertes."
-    },
-    "END": {
-      "TITLE": "C'est terminé !",
-      "TEXT": "Vous pouvez relancer ce guide à tout moment depuis « Aide & guides », onglet « Administration », « Échéances de contrat ». Vous y trouverez aussi les questions fréquentes de cette section."
-    }
-  },
   "ADMIN_SHAREPOINT_GUIDE": {
     "WELCOME": {
       "TITLE": "SharePoint",
@@ -5570,8 +5522,9 @@
       "START_DATE": "Date de début du CDI *",
       "CONFIRM": "Convertir",
       "ERR_DATE": "La date de début CDI est obligatoire.",
+      "DATE_DIFFERS": "La date validée était le {{date}}. Le validateur de la demande sera prévenu du changement.",
       "SALARY": {
-        "SUBMITTED": "Le salaire net validé a été transmis à la paie. Il s'appliquera après approbation dans « Révisions de salaire » (finance).",
+        "SUBMITTED": "Le salaire net validé a été transmis à la paie. Il s'appliquera après approbation par la finance (Approbations, « Révision salariale »).",
         "PENDING_EXISTS": "Une autre révision de salaire est déjà en attente pour ce collaborateur : le salaire validé du CDI n'a pas été transmis. Soumettez-le depuis l'onglet Rémunération une fois celle-ci traitée.",
         "NO_SALARY": "Ce collaborateur n'a pas encore de salaire en paie : enregistrez le salaire validé du CDI dans l'onglet Rémunération.",
         "FAILED": "Le CDI est créé, mais le salaire validé n'a pas pu être transmis à la paie. Soumettez-le depuis l'onglet Rémunération."
@@ -6936,7 +6889,7 @@
         "holidays": "jours fériés, fêtes, calendrier, récurrent, année",
         "request-types": "types de demandes, demandes, validation, SLA, niveau L1 L2, attestation, catégorie de demande",
         "regimes": "régimes horaires, horaires, temps de travail, heures, planning, affectation régime, semaine",
-        "lists": "listes configurables, listes de choix, genre, types de contrat, profils AD, valeurs, statut, situation familiale",
+        "lists": "échéances de contrat, fin de contrat, période d'essai, alertes, listes configurables, listes de choix, genre, types de contrat, profils AD, valeurs, statut, situation familiale",
         "notifications": "notifications, e-mails, mails, alertes, destinataires, modèles e-mail, événements, CC, CCI",
         "breaks": "pauses, pause déjeuner, pointage, règles légales, durée de pause",
         "ref-data": "données de référence, grades, disciplines, niveaux NOG, départements, banques, nationalités, matériels informatiques, préavis, postes, types de dépense, frais de mission, dépense",
@@ -6951,7 +6904,6 @@
         "pays-calendar": "calendrier des entités, jours de repos, week-end, jours ouvrés, délais de congé, semaine de travail",
         "autorisation-rules": "autorisations, sorties, quota, heures d'absence, règles autorisation",
         "teletravail-rules": "télétravail, remote, travail à distance, demi-journée, plafond, quota, préavis",
-        "contract-alerts": "échéances de contrat, fin de contrat, période d'essai, CDD, CDI, alertes, types de contrat, renouvellement",
         "help-faq": "FAQ, aide, questions, réponses, assistant, guides, chatbot",
         "audit": "journal d'audit, historique, traçabilité, logs, modifications, qui a fait quoi",
         "document-signatories": "signataires, signature, soussigné, DG, directeur, gérant, CIN, raison sociale, attestation, certificat de travail, reçu pour solde, PDF"
@@ -6991,7 +6943,6 @@
         "paysCalendar": "Calendrier des entités",
         "autorisationRules": "Autorisations",
         "teletravailRules": "Télétravail",
-        "contractAlerts": "Échéances de contrat",
         "helpFaq": "Assistant & FAQ",
         "documentTypes": "Types de documents",
         "documentSignatories": "Signataires des documents",
@@ -7129,34 +7080,15 @@
       }
     },
     "contractAlerts": {
-      "title": "Échéances de contrat",
-      "subtitle": "Valeurs de chaque catégorie de contrat pour cette entité : délais d'alerte et décisions proposées. Elles s'appliquent aux types de contrat qui n'ont pas leurs propres règles (Listes configurables › Type de contrat). Les destinataires et le texte se règlent dans Notifications (Échéance de contrat, Fin de période d'essai).",
-      "colType": "Type de contrat",
-      "colExpiry": "Alerte fin de contrat",
-      "colTrial": "Alerte fin de période d'essai",
-      "colStatus": "État",
-      "days": "{{n}} jour(s) avant",
-      "configured": "Configuré",
-      "defaults": "Valeurs par défaut",
-      "edit": "Modifier les délais",
-      "editTitle": "Délais d'alerte",
       "expiryLabel": "Fin de contrat (jours avant)",
       "expiryHint": "Sans effet sur un CDI, qui n'a pas de date de fin.",
       "trialLabel": "Fin de période d'essai (jours avant)",
       "trialHint": "0 = le jour même.",
-      "save": "Enregistrer",
-      "saving": "Enregistrement…",
-      "cancel": "Annuler",
       "invalid": "Chaque délai doit être un nombre entier entre 0 et {{max}}.",
-      "saveError": "Impossible d'enregistrer les délais.",
-      "loadError": "Impossible de charger la configuration des contrats.",
-      "empty": "Aucun type de contrat.",
-      "note": "« Valeurs par défaut » : aucune configuration pour ce type dans cette entité ; l'alerte part tout de même avec ces délais. Enregistrer crée la configuration. Une modification s'applique dès le prochain passage quotidien (08h00).",
       "runNow": "Lancer la vérification maintenant",
       "runResult": "Vérification terminée : {{due}} alerte(s) à envoyer, {{sent}} envoyée(s), {{pending}} sans destinataire (réessayée(s) au prochain passage).",
       "runBusy": "Une vérification est déjà en cours.",
       "runError": "La vérification a échoué.",
-      "colDecisions": "Choix « Décider »",
       "decisionsTitle": "Décisions proposées",
       "renewable": "Période d'essai renouvelable",
       "maxRenewals": "Renouvellements max.",
@@ -7171,14 +7103,6 @@
         "BREAK_TRIAL": "Rompre la période d'essai",
         "RENEW_CDD": "Renouveler le CDD",
         "EXTEND": "Prolonger le contrat",
-        "END_CONTRACT": "Fin de contrat"
-      },
-      "short": {
-        "CONFIRM_TRIAL": "Confirmer",
-        "RENEW_TRIAL": "Renouveler",
-        "BREAK_TRIAL": "Rompre",
-        "RENEW_CDD": "Renouveler CDD",
-        "EXTEND": "Prolonger",
         "END_CONTRACT": "Fin de contrat"
       },
       "cddTitle": "CDD — renouvellements et période d'essai",
@@ -7837,7 +7761,7 @@
           "NATURE": "Catégorie légale",
           "NATURE_HINT": "Le cycle de vie que suivent les contrats de ce type : états, période d'essai, renouvellement, contrôles (âge CIVP, durée de stage…). Ce n'est pas un autre type de contrat : c'est l'une des six catégories du cahier des charges.",
           "CUSTOM": "Définir des choix propres à ce type",
-          "INHERITED": "Hérité de {{nature}} (Administration › Échéances de contrat)",
+          "INHERITED": "Hérité de {{nature}}",
           "INHERITED_SHORT": "Hérité · {{nature}}",
           "OWN": "Propre à ce type",
           "NONE": "Aucun choix",
@@ -9705,6 +9629,8 @@
     "CANCEL": {
       "TITLE": "Annuler la demande",
       "HELP": "La demande sera close sans décision. Un nouveau dépôt reste possible.",
+      "HELP_APPROVED": "Cette demande est déjà validée. L'annuler empêche la conversion : le CIVP continue sans changement et une nouvelle demande reste possible.",
+      "REASON": "Motif *",
       "CONFIRM": "Annuler la demande"
     },
     "CARD": {

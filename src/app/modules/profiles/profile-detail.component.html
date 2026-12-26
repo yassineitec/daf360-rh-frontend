@@ -393,7 +393,7 @@
 </ng-template>
 
 <!-- « Décider » — end of trial / end of contract. Choices = list « Décision de contrat »
-     filtered by the contract type's rules (Administration › Échéances de contrat). -->
+     filtered by the contract type's rules (Listes configurables › Type de contrat). -->
 <ng-template #decisionTpl>
   <div class="flex flex-col gap-4">
     @if (lcError()) {
@@ -584,6 +584,12 @@
       <div class="rounded-lg bg-info/10 px-3.5 py-2.5 text-[13px] text-on-surface">
         {{ 'CDI_CONVERSION.CONVERT_INFO' | translate:{ salary: a.validatedNetSalary, by: a.decidedByName } }}
       </div>
+      @if (cdiStartDate && a.validatedStartDate && cdiStartDate.slice(0, 10) !== a.validatedStartDate.slice(0, 10)) {
+        <div class="flex items-start gap-2 rounded-lg bg-warning/10 px-3.5 py-2.5 text-[13px] text-on-surface" role="status">
+          <span class="material-symbols-outlined shrink-0 text-[18px] text-warning">warning</span>
+          <span>{{ 'PROFILES.CONVERT.DATE_DIFFERS' | translate:{ date: fmtDate(a.validatedStartDate) } }}</span>
+        </div>
+      }
     }
     <daf-multi-date-picker
       [config]="{ label: ('PROFILES.CONVERT.START_DATE' | translate), selectionMode: 'single' }"

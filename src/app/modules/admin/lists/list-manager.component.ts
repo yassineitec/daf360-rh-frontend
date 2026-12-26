@@ -489,7 +489,7 @@ export class ListManagerComponent implements OnInit {
   /** The selected list is « Décision de contrat » — its values carry an action. */
   readonly isDecisionList = computed(() => this.selectedType()?.code === DECISION_LIST_CODE);
 
-  /** The engine's actions, in the UI language (same wording as Échéances de contrat). */
+  /** The engine's actions, in the UI language. */
   readonly actionOptions = computed<SelectOption[]>(() => {
     this.translate.currentLang();
     return DECISION_ACTIONS.map(a => ({ value: a, label: this.actionLabel(a) }));
@@ -504,8 +504,8 @@ export class ListManagerComponent implements OnInit {
   // A contract type carries everything in one modal (Listes configurables › Type de contrat):
   // its « catégorie légale » (which lifecycle the engine runs), its « Décider » choices, and —
   // since V170 — its own rules per entity (lead times, trial, CDD / CIVP / stage limits,
-  // indemnity). Administration › Échéances de contrat keeps the values each CATEGORY gives to the
-  // types that have no rules of their own.
+  // indemnity). A type without rules of its own follows its CATEGORY's values
+  // (contract_type_config rows without a type), which are no longer edited on screen.
 
   /** The selected list is « Type de contrat ». */
   readonly isContractTypeList = computed(() => this.selectedType()?.code === CONTRACT_TYPE_LIST_CODE);
@@ -764,7 +764,7 @@ export class ListManagerComponent implements OnInit {
   readonly running = signal(false);
   readonly runMsg  = signal<string | null>(null);
   /** Same permission as the backend endpoint. */
-  readonly canRunNow = computed(() => this.userStore.hasPermission('RH_MANAGE_ALERTS') || this.userStore.isAdmin());
+  readonly canRunNow = computed(() => this.userStore.hasPermission('RH_MANAGE_ALERTS'));
 
   runNow(): void {
     this.running.set(true);

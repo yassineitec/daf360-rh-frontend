@@ -115,7 +115,7 @@ import { cdiStatusKey, cdiStatusVariant } from '../../cdi-conversions/cdi-conver
                     }
                     <!-- One « Décider » button for both deadlines (end of trial, end of
                          contract): the choices come from the backend, as configured in
-                         Administration (Type de contrat / Échéances de contrat). Review
+                         Administration (Listes configurables › Type de contrat). Review
                          RH-002: end of trial = RH_VALIDATE_TRIAL_PERIOD, end of contract and
                          CDD → CDI = RH_MANAGE_LIFECYCLE — the service-layer checks. -->
                     @if (hasDeadline(c) && (c.currentStatusCode === 'PERIODE_ESSAI' ? canDecideTrial() : canManageLifecycle())) {

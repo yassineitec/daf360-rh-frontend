@@ -101,8 +101,7 @@ export function configRulesSummary(code: string, r: ContractRules, translate: Tr
 }
 
 /**
- * The form of one nature's rules in one entity (contract_type_config), shared by
- * Administration › Échéances de contrat and Listes configurables › Type de contrat
+ * The form of one nature's rules in one entity (contract_type_config), used by Listes configurables › Type de contrat
  * (« Échéances & règles » tab of the type's edit modal).
  *
  * Edits the `form` object in place, like the rest of these admin modals; the host saves it.

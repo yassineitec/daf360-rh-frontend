@@ -1665,7 +1665,7 @@ export class ProfileDetailComponent implements OnInit {
   /**
    * « Décider » — the choices come from the backend (GET /decisions): the admin names them
    * (list « Décision de contrat ») and picks which ones each contract type offers
-   * (Échéances de contrat). The modal opens at once and fills when they arrive.
+   * (Listes configurables › Type de contrat). The modal opens at once and fills when they arrive.
    */
   openDecisionModal(contractId: number): void {
     this.selectedContractId = contractId;

@@ -310,8 +310,8 @@
   } @else if (typeEditTab() === 'rules') {
     <ng-container [ngTemplateOutlet]="rulesFieldsTpl" />
   } @else {
-    <!-- « Échéances & règles » — the rules of the type's NATURE in this entity, the same form
-         as Administration › Échéances de contrat (same table, contract_type_config). -->
+    <!-- « Échéances & règles » — the rules of the type's NATURE in this entity, stored in
+         contract_type_config. -->
     @if (ctxPays() == null) {
       <p class="lm-rules-inherited">{{ 'ADMIN.data.lists.TYPE_EDIT.DEADLINES_NO_ENTITY' | translate }}</p>
     } @else {
