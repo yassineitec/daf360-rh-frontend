@@ -9409,6 +9409,10 @@
     }
   },
   "CDI_CONVERSION": {
+    "SEARCH": "Search an employee, a requester…",
+    "VIEW_GRID": "Card view",
+    "VIEW_TABLE": "Table view",
+    "EMPTY_SEARCH": "No request matches the search.",
     "TITLE": "Permanent contract requests",
     "SUBTITLE": "CIVP to permanent contract (CDI) requests: technical and salary validation, escalation, then conversion by HR",
     "TABS": {
@@ -10516,6 +10520,8 @@
     "ERR_EXPORT": "The export failed."
   },
   "HISTORY": {
+    "VIEW_GRID": "Card view",
+    "VIEW_TABLE": "Table view",
     "TAB": "History",
     "SEARCH": "Search a person, an action, a detail…",
     "RETRY": "Retry",

@@ -50,3 +50,15 @@ export interface HistoryLabels {
   categoryVariant?: (code: string) => BadgeOptions['variant'];
   statusVariant?: (code: string) => BadgeOptions['variant'];
 }
+
+/**
+ * Body of an rh-service Excel export (same contract as `POST /api/hr/missions/export`):
+ * headers and rows already labelled in the user's language. Cells: string | number |
+ * boolean | null; an ISO day « yyyy-MM-dd » becomes an Excel date.
+ */
+export interface XlsxExportRequest {
+  fileName: string;
+  sheetName: string;
+  headers: string[];
+  rows: (string | number | boolean | null)[][];
+}

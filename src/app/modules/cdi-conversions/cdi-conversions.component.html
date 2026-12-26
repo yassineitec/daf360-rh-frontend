@@ -55,13 +55,47 @@
         [source]="historySource"
         [labels]="historyLabels"
         [avatar]="historyAvatar"
+        [cardView]="true"
+        [exporter]="historyExporter"
+        exportName="Historique_passages_CDI"
         (open)="openHistory($event)" />
     } @else {
-      <daf-data-table data-guide="table"
-        [columns]="columns()"
-        [rows]="rows()"
-        [config]="config()"
-        (rowClick)="onRowClick($event)" />
+      <!-- Search + export + filters + cards / table, like the other RH lists; same choice on both tabs. -->
+      <div class="flex flex-col gap-4">
+        <daf-search-toolbar
+          [placeholder]="'CDI_CONVERSION.SEARCH' | translate"
+          [value]="search()"
+          [debounce]="300"
+          (valueChange)="onSearch($event)"
+          [filterFields]="filterFields()"
+          [filterConfig]="filterConfig()"
+          (filterApply)="applyFilters($event)"
+          [views]="viewOptions()"
+          [view]="viewMode()"
+          (viewChange)="setView($event)"
+          [table]="table() ?? null">
+          <!-- Projected just left of « Filtres », same button as the other lists. -->
+          <app-excel-export-button
+            [title]="'COMMON.exportExcel' | translate"
+            [disabled]="!visible().length"
+            [loading]="exporting()"
+            (pressed)="exportExcel()" />
+        </daf-search-toolbar>
+
+        @if (viewMode() === 'grid') {
+          <rh-cdi-conversion-cards-section data-guide="table"
+            [items]="visible()"
+            [loading]="loading()"
+            [emptyMessage]="emptyMessage()"
+            (open)="onCardOpen($event)" />
+        } @else {
+          <daf-data-table data-guide="table"
+            [columns]="columns()"
+            [rows]="rows()"
+            [config]="config()"
+            (rowClick)="onRowClick($event)" />
+        }
+      </div>
     }
   </div>
 

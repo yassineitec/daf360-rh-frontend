@@ -9409,6 +9409,10 @@
     }
   },
   "CDI_CONVERSION": {
+    "SEARCH": "Rechercher un collaborateur, un demandeur…",
+    "VIEW_GRID": "Vue en cartes",
+    "VIEW_TABLE": "Vue en tableau",
+    "EMPTY_SEARCH": "Aucune demande ne correspond à la recherche.",
     "TITLE": "Passages en CDI",
     "SUBTITLE": "Demandes de passage d'un CIVP en CDI : validation technique et salariale, escalade, puis conversion par les RH",
     "TABS": {
@@ -10516,6 +10520,8 @@
     "ERR_EXPORT": "L’export a échoué."
   },
   "HISTORY": {
+    "VIEW_GRID": "Vue en cartes",
+    "VIEW_TABLE": "Vue en tableau",
     "TAB": "Historique",
     "SEARCH": "Rechercher une personne, une action, un détail…",
     "RETRY": "Réessayer",

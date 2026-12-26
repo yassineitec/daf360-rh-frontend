@@ -5,7 +5,7 @@ import { environment } from '../../../environments/environment';
 import {
   CdiConversion, CdiDecisionPayload, SubmitCdiConversionPayload,
 } from './cdi-conversion.model';
-import { HistoryEntry } from '../../shared/history/history.model';
+import { HistoryEntry, XlsxExportRequest } from '../../shared/history/history.model';
 
 @Injectable({ providedIn: 'root' })
 export class CdiConversionService {
@@ -24,6 +24,11 @@ export class CdiConversionService {
     if (from) params['from'] = from;
     if (to)   params['to'] = to;
     return this.http.get<HistoryEntry[]>(`${this.base}/api/hr/cdi-conversions/history`, { params });
+  }
+
+  /** Excel file of a tab, built by rh-service from the rows the page shows. */
+  exportXlsx(request: XlsxExportRequest): Observable<Blob> {
+    return this.http.post(`${this.base}/api/hr/cdi-conversions/export`, request, { responseType: 'blob' });
   }
 
   get(id: number): Observable<CdiConversion> {

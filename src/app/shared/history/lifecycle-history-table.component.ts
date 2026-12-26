@@ -4,12 +4,18 @@ import {
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { Observable } from 'rxjs';
 import {
-  BadgeCell, BadgeOptions, DataTableComponent, FilterField, FilterResult, PaginationComponent,
-  SearchToolbarComponent, SearchToolbarFilterConfig, SortDirection, TableColumn, TableConfig, TableRow,
+  BadgeCell, BadgeOptions, DataTableComponent, EntityCardComponent, EntityCardOptions, FilterField, FilterResult,
+  PaginationComponent, SearchToolbarComponent, SearchToolbarFilterConfig, SkeletonComponent, SortDirection,
+  TableColumn, TableConfig, TableRow, ToolbarToggleOption,
 } from '@khalilrebhiitec/daf360';
 
 import { getInitials } from '../utils/avatar.utils';
-import { HistoryEntry, HistoryLabels } from './history.model';
+import { EmptyStateComponent } from '../empty-state.component';
+import { ListViewMode } from '../view-toggle.component';
+import { HistoryEntry, HistoryLabels, XlsxExportRequest } from './history.model';
+import { ExcelExportButtonComponent } from '../excel-export-button.component';
+import { saveBlob } from '../utils/file-download.utils';
+import { NotificationService } from '../../core/notification.service';
 
 const PAGE_SIZE = 20;
 const PAGE_SIZE_OPTIONS = [10, 20, 50, 100];
@@ -70,7 +76,11 @@ const ISO_INSTANT = /^\d{4}-\d{2}-\d{2}T/;
   selector: 'rh-lifecycle-history-table',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DataTableComponent, PaginationComponent, SearchToolbarComponent, TranslatePipe],
+  imports: [
+    DataTableComponent, EntityCardComponent, EmptyStateComponent, ExcelExportButtonComponent, PaginationComponent,
+    SearchToolbarComponent,
+    SkeletonComponent, TranslatePipe,
+  ],
   host: { class: 'flex flex-col gap-4' },
   template: `
     <daf-search-toolbar
@@ -81,7 +91,19 @@ const ISO_INSTANT = /^\d{4}-\d{2}-\d{2}T/;
       [filterFields]="filterFields()"
       [filterConfig]="filterConfig()"
       (filterApply)="applyFilters($event)"
-      [table]="table() ?? null" />
+      [views]="viewOptions()"
+      [view]="viewMode()"
+      (viewChange)="setView($event)"
+      [table]="table() ?? null">
+      @if (exporter()) {
+        <!-- Projected just left of « Filtres », like the other RH lists. -->
+        <app-excel-export-button
+          [title]="'COMMON.exportExcel' | translate"
+          [disabled]="!filtered().length"
+          [loading]="exporting()"
+          (pressed)="exportExcel()" />
+      }
+    </daf-search-toolbar>
 
     @if (!range()) {
       <p class="m-0 text-xs text-outline">{{ 'HISTORY.DEFAULT_WINDOW' | translate }}</p>
@@ -97,15 +119,35 @@ const ISO_INSTANT = /^\d{4}-\d{2}-\d{2}T/;
       </div>
     }
 
-    <!-- manualSort: the rows handed in are one page, so the header only reports the sort
-         and this component orders the whole filtered list. Reset clears it too. -->
-    <daf-data-table
-      [columns]="columns()"
-      [rows]="pagedRows()"
-      [config]="tableConfig()"
-      (rowClick)="onRow($any($event)['_source'])"
-      (sortChange)="onSort($event.key, $event.dir)"
-      (resetClick)="onSort('', null)" />
+    @if (viewMode() === 'grid') {
+      <!-- Cards: same page of lines as the table, in the same order. -->
+      <div class="grid grid-cols-1 gap-6 min-[420px]:grid-cols-2 xl:grid-cols-3">
+        @if (loading()) {
+          @for (i of skeletonSlots; track i) {
+            <daf-skeleton variant="block" radius="xl" width="100%" height="232px" />
+          }
+        } @else {
+          @for (card of pagedCards(); track card.entry.id) {
+            <daf-entity-card
+              [options]="card.options"
+              (cardClick)="onRow(card.entry)"
+              (viewClick)="onRow(card.entry)" />
+          } @empty {
+            <rh-empty-state class="col-span-full" icon="history" [message]="emptyMessage()" />
+          }
+        }
+      </div>
+    } @else {
+      <!-- manualSort: the rows handed in are one page, so the header only reports the sort
+           and this component orders the whole filtered list. Reset clears it too. -->
+      <daf-data-table
+        [columns]="columns()"
+        [rows]="pagedRows()"
+        [config]="tableConfig()"
+        (rowClick)="onRow($any($event)['_source'])"
+        (sortChange)="onSort($event.key, $event.dir)"
+        (resetClick)="onSort('', null)" />
+    }
 
     @if (totalPages() > 0) {
       <daf-pagination
@@ -127,8 +169,69 @@ export class LifecycleHistoryTableComponent implements OnInit {
   readonly labels = input.required<HistoryLabels>();
   /** Avatar of a line's subject; none = initials only. */
   readonly avatar = input<((e: HistoryEntry) => string | undefined) | null>(null);
+  /**
+   * true = the toolbar offers cards / table and the tab opens on cards;
+   * false = table only, as before.
+   */
+  readonly cardView = input(false);
   /** Lines without a subject to open (e.g. a deleted file) are not clickable. */
   readonly open = output<HistoryEntry>();
+
+  /** Given = an Excel button beside « Filtres »: every filtered, sorted line, not just the page. */
+  readonly exporter = input<((r: XlsxExportRequest) => Observable<Blob>) | null>(null);
+  /** File name without date nor extension, e.g. `Historique_passages_CDI`. */
+  readonly exportName = input('Historique');
+
+  readonly exporting = signal(false);
+  private readonly notify = inject(NotificationService);
+
+  exportExcel(): void {
+    const exporter = this.exporter();
+    const lines = this.sorted(this.filtered());
+    if (!exporter || !lines.length || this.exporting()) return;
+    const t = (k: string) => this.translate.instant(k);
+    const l = this.labels();
+    const system = t('HISTORY.SYSTEM');
+    const request: XlsxExportRequest = {
+      fileName: `${this.exportName()}_${toIsoDay(new Date())}.xlsx`,
+      sheetName: t('HISTORY.TAB').slice(0, 31),
+      headers: [t('HISTORY.COL_DATE'), l.subject(), ...(l.subtitle ? [l.subtitle()] : []),
+                t('HISTORY.COL_ACTION'), t('HISTORY.COL_CATEGORY'), t('HISTORY.COL_ACTOR'),
+                t('HISTORY.COL_STATUS'), t('HISTORY.COL_DETAIL')],
+      rows: lines.map(e => [
+        this.dateTime(e.timestamp),
+        e.subjectName ?? '',
+        ...(l.subtitle ? [this.subtitleOf(e)] : []),
+        l.action(e),
+        e.category ? l.category(e.category) : '',
+        e.actorName || system,
+        e.status ? l.status(e.status) : '',
+        this.detailOf(e),
+      ]),
+    };
+    this.exporting.set(true);
+    exporter(request).subscribe({
+      next: blob => { saveBlob(blob, request.fileName); this.exporting.set(false); },
+      error: () => { this.exporting.set(false); this.notify.error(t('COMMON.exportError')); },
+    });
+  }
+
+  readonly viewMode = signal<ListViewMode>('table');
+  protected readonly skeletonSlots = [0, 1, 2, 3, 4, 5];
+
+  readonly viewOptions = computed<ToolbarToggleOption[]>(() => {
+    this.translate.currentLang();
+    if (!this.cardView()) return [];
+    return [
+      { id: 'grid',  icon: 'grid_view', tooltip: this.translate.instant('HISTORY.VIEW_GRID') },
+      { id: 'table', icon: 'view_list', tooltip: this.translate.instant('HISTORY.VIEW_TABLE') },
+    ];
+  });
+
+  setView(mode: string): void {
+    const view: ListViewMode = mode === 'table' ? 'table' : 'grid';
+    this.viewMode.set(view);
+  }
 
   /** Handed to the toolbar: column picker and sort reset sit beside Filtres. */
   readonly table = viewChild(DataTableComponent);
@@ -148,6 +251,7 @@ export class LifecycleHistoryTableComponent implements OnInit {
   readonly pageSizeOptions = PAGE_SIZE_OPTIONS;
 
   ngOnInit(): void {
+    if (this.cardView()) this.viewMode.set('grid');
     this.load();
   }
 
@@ -433,6 +537,48 @@ export class LifecycleHistoryTableComponent implements OnInit {
     return this.rows().slice(start, start + this.pageSize());
   });
 
+  readonly emptyMessage = computed(() => {
+    this.translate.currentLang();
+    return this.translate.instant(this.items().length ? 'HISTORY.EMPTY_FILTERED' : 'HISTORY.EMPTY');
+  });
+
+  /** Card view of the same page: who, what (status badge), when, by whom, on what, detail. */
+  readonly pagedCards = computed(() => {
+    this.translate.currentLang();
+    const t = (k: string) => this.translate.instant(k);
+    const l = this.labels();
+    const system = t('HISTORY.SYSTEM');
+    const statusVariant = l.statusVariant ?? defaultStatusVariant;
+    return this.pagedRows().map(row => {
+      const e = row['_source'] as HistoryEntry;
+      const subject = row['subject'] as { avatar?: string; initials: string; subtitle: string };
+      const variant = e.status ? statusVariant(e.status) : null;
+      const subtitle = subject.subtitle;
+      return {
+        entry: e,
+        options: {
+          variant: 'glass',
+          clickable: e.subjectId != null,
+          image: { avatar: subject.avatar, initials: subject.initials,
+                   badgeBg: variant === 'danger' ? 'bg-danger' : undefined },
+          metadata: {
+            title: e.subjectName || '—',
+            subtitle: subtitle ? l.action(e) + ' · ' + subtitle : l.action(e),
+            status: variant === 'success' ? 'active' : variant === 'warning' || variant === 'danger' ? 'pending' : 'inactive',
+            statusLabel: e.status ? l.status(e.status) : undefined,
+          },
+          metricsColumns: 2,
+          metrics: [
+            { label: t('HISTORY.COL_DATE'), value: this.dateTime(e.timestamp) },
+            { label: t('HISTORY.COL_ACTOR'), value: e.actorName || system },
+            { label: t('HISTORY.COL_CATEGORY'), value: e.category ? l.category(e.category) : '—' },
+            { label: t('HISTORY.COL_DETAIL'), value: this.detailOf(e) || '—' },
+          ],
+        } satisfies EntityCardOptions,
+      };
+    });
+  });
+
   readonly tableConfig = computed<TableConfig>(() => {
     this.translate.currentLang();
     const t = (k: string) => this.translate.instant(k);
@@ -444,6 +590,7 @@ export class LifecycleHistoryTableComponent implements OnInit {
       emptyMessage: t(this.items().length ? 'HISTORY.EMPTY_FILTERED' : 'HISTORY.EMPTY'),
       rowId:        (row) => (row['_source'] as HistoryEntry).id,
       resizableColumns:  true,
+      resizableRows:     true,
       columnPicker:      true,
       columnPickerLabel: t('REQUESTS.TABLE.COLUMN_PICKER'),
       showReset:         true,

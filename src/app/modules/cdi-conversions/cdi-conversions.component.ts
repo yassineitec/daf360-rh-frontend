@@ -1,4 +1,4 @@
-import { Component, computed, effect, inject, OnInit, signal, untracked } from '@angular/core';
+import { Component, computed, effect, inject, OnInit, signal, untracked, viewChild } from '@angular/core';
 import { injectHeaderPays } from '../../core/header-pays';
 import { ActivatedRoute } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -7,8 +7,14 @@ import { GuideStep } from '../../shared/guide/page-guide.types';
 import {
   BadgeCell, ButtonComponent, DataTableComponent, FormFieldComponent, MetricCardComponent,
   PageComponent, PageHeaderComponent, TabItem, TableColumn, TableConfig, TableRow,
-  TabsComponent, tabParam, BadgeVariant, BreadcrumbItem,
+  TabsComponent, tabParam, BadgeVariant, BreadcrumbItem, SearchToolbarComponent, ToolbarToggleOption,
+  FilterField, FilterResult, SearchToolbarFilterConfig,
 } from '@khalilrebhiitec/daf360';
+import { ExcelExportButtonComponent } from '../../shared/excel-export-button.component';
+import { saveBlob } from '../../shared/utils/file-download.utils';
+import { NotificationService } from '../../core/notification.service';
+import { XlsxExportRequest } from '../../shared/history/history.model';
+import { ListViewMode } from '../../shared/view-toggle.component';
 import { LifecycleHistoryTableComponent } from '../../shared/history/lifecycle-history-table.component';
 import { HistoryEntry, HistoryLabels } from '../../shared/history/history.model';
 import { employeeAvatar } from '../../shared/utils/avatar.utils';
@@ -22,6 +28,28 @@ import { CDI_CONVERSION_ACCESS } from './cdi-conversion-access';
 import { UserStore } from '../../core/user.store';
 import { CdiConversionDetailDrawerComponent, CdiDrawerAction } from './cdi-conversion-detail-drawer.component';
 import { CdiConversionDecisionModalComponent } from './cdi-conversion-decision-modal.component';
+import { CdiConversionCardsSectionComponent } from './cdi-conversion-cards-section.component';
+
+
+/** Status as read on screen: an APPROVED request with its CDI contract reads CONVERTED. */
+function statusCode(r: CdiConversion): string {
+  return cdiStatusKey(r).split('.').pop()!;
+}
+
+/** Local calendar day as yyyy-MM-dd — toISOString() would shift it to UTC. */
+function isoDay(d: Date): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+}
+
+/** A day (yyyy-MM-dd) or an instant inside a panel range (one day, or [from, to], both included). */
+function inRange(iso: string | null | undefined, range: Date[]): boolean {
+  if (!iso) return false;
+  const d = iso.length === 10 ? iso : isoDay(new Date(iso));
+  const from = isoDay(range[0]);
+  const to = isoDay(range[1] ?? range[0]);
+  return d >= from && d <= to;
+}
 
 type TabKey = 'todo' | 'all' | 'history';
 
@@ -49,7 +77,8 @@ const GUIDE_STEPS: GuideStep[] = [
   standalone: true,
   imports: [
     PageComponent, PageHeaderComponent, MetricCardComponent, TabsComponent, DataTableComponent,
-    ButtonComponent, FormFieldComponent, DafModalComponent,
+    ButtonComponent, FormFieldComponent, DafModalComponent, SearchToolbarComponent, CdiConversionCardsSectionComponent,
+    ExcelExportButtonComponent,
     CdiConversionDetailDrawerComponent, CdiConversionDecisionModalComponent, LifecycleHistoryTableComponent, TranslatePipe,
     PageGuideComponent,
   ],
@@ -62,6 +91,7 @@ export class CdiConversionsComponent implements OnInit {
   private translate = inject(TranslateService);
   private route = inject(ActivatedRoute);
   private userStore = inject(UserStore);
+  private notify = inject(NotificationService);
 
   /**
    * « À traiter par moi » KPI and « À traiter » tab — review RH-025: only for the codes the
@@ -208,7 +238,169 @@ export class CdiConversionsComponent implements OnInit {
     if (!crumb.link) this.activeTab.set(this.canTreat ? 'todo' : 'all');
   }
 
-  readonly visible = computed(() => (this.activeTab() === 'todo' ? this.todo() : this.all()));
+  // ── Search + view ────────────────────────────────────────────────────────
+
+  readonly search = signal('');
+  /** Cards or table — always opens on cards; the choice holds across « À traiter » / « Toutes ». */
+  readonly viewMode = signal<ListViewMode>('grid');
+  /** Table view only (undefined in cards view) — handed to the toolbar's `[table]`. */
+  readonly table = viewChild(DataTableComponent);
+
+  readonly viewOptions = computed<ToolbarToggleOption[]>(() => {
+    this.translate.currentLang();
+    return [
+      { id: 'grid',  icon: 'grid_view', tooltip: this.translate.instant('CDI_CONVERSION.VIEW_GRID') },
+      { id: 'table', icon: 'view_list', tooltip: this.translate.instant('CDI_CONVERSION.VIEW_TABLE') },
+    ];
+  });
+
+  setView(mode: string): void {
+    const view: ListViewMode = mode === 'table' ? 'table' : 'grid';
+    this.viewMode.set(view);
+  }
+
+  onSearch(value: string): void {
+    this.search.set(value ?? '');
+  }
+
+  // ── Filtres (« À traiter » / « Toutes ») ──────────────────────────────────
+
+  /** Status as read on screen (CONVERTED = APPROVED + contract created); [] = all. */
+  readonly statusFilter = signal<string[]>([]);
+  readonly employeeFilter = signal('');
+  readonly requesterFilter = signal('');
+  readonly startRange = signal<Date[] | null>(null);
+  readonly requestedRange = signal<Date[] | null>(null);
+
+  private readonly hasFilters = computed(() =>
+    !!(this.statusFilter().length || this.employeeFilter() || this.requesterFilter()
+       || this.startRange() || this.requestedRange()));
+
+  /** One value per select, from the requests of the active tab only (no choice can empty it). */
+  readonly filterFields = computed<FilterField[]>(() => {
+    this.translate.currentLang();
+    const t = (k: string) => this.translate.instant(k);
+    const list = this.activeTab() === 'todo' ? this.todo() : this.all();
+    const options = (pairs: [string, string][]) =>
+      [...new Map(pairs.filter(([v]) => v)).entries()]
+        .map(([value, label]) => ({ value, label }))
+        .sort((a, b) => a.label.localeCompare(b.label));
+    const statuses = [...new Set(list.map(statusCode))];
+    return [
+      { name: 'status', label: t('CDI_CONVERSION.COLS.STATUS'), type: 'multiselect',
+        placeholder: t('HISTORY.ALL_STATUSES'),
+        options: statuses.map(code => ({ value: code, label: t('CDI_CONVERSION.STATUS.' + code) })) },
+      { name: 'employee', label: t('CDI_CONVERSION.COLS.EMPLOYEE'), type: 'select', searchable: true,
+        placeholder: t('HISTORY.ALL'),
+        options: options(list.map(r => [String(r.employeeProfileId), r.employeeName ?? '—'])) },
+      { name: 'requester', label: t('CDI_CONVERSION.COLS.REQUESTER'), type: 'select', searchable: true,
+        placeholder: t('HISTORY.ALL'),
+        options: options(list.map(r => [String(r.requestedBy), r.requestedByName ?? '—'])) },
+      { name: 'start', label: t('CDI_CONVERSION.COLS.START'), type: 'daterange' },
+      { name: 'requested', label: t('CDI_CONVERSION.COLS.REQUESTED_AT'), type: 'daterange' },
+    ];
+  });
+
+  readonly filterConfig = computed<SearchToolbarFilterConfig>(() => {
+    this.translate.currentLang();
+    const t = (k: string) => this.translate.instant(k);
+    return {
+      title:        t('HISTORY.FILTERS.TITLE'),
+      applyLabel:   t('HISTORY.FILTERS.APPLY'),
+      cancelLabel:  t('HISTORY.FILTERS.CANCEL'),
+      resetLabel:   t('HISTORY.FILTERS.RESET'),
+      triggerLabel: t('HISTORY.FILTERS.TRIGGER'),
+      align:        'right',
+      initialValues: {
+        status:    [...this.statusFilter()],
+        employee:  this.employeeFilter() ? [this.employeeFilter()] : [],
+        requester: this.requesterFilter() ? [this.requesterFilter()] : [],
+        start:     this.startRange(),
+        requested: this.requestedRange(),
+      },
+    };
+  });
+
+  applyFilters(result: FilterResult): void {
+    const str = (k: string) => (typeof result[k] === 'string' ? result[k] as string : '');
+    const range = (k: string) => {
+      const v = result[k];
+      return Array.isArray(v) && v.length ? v as Date[] : null;
+    };
+    const raw = result['status'];
+    this.statusFilter.set((Array.isArray(raw) ? raw : raw ? [raw] : []).filter((s): s is string => typeof s === 'string'));
+    this.employeeFilter.set(str('employee'));
+    this.requesterFilter.set(str('requester'));
+    this.startRange.set(range('start'));
+    this.requestedRange.set(range('requested'));
+  }
+
+  /** The active tab's requests, narrowed by the filters and the search (employee, requester, decider, status). */
+  readonly visible = computed(() => {
+    const list = this.activeTab() === 'todo' ? this.todo() : this.all();
+    const q = this.search().trim().toLowerCase();
+    const statuses = this.statusFilter();
+    const employee = this.employeeFilter();
+    const requester = this.requesterFilter();
+    const start = this.startRange();
+    const requested = this.requestedRange();
+    this.translate.currentLang();
+    return list.filter(r => {
+      if (statuses.length && !statuses.includes(statusCode(r))) return false;
+      if (employee && String(r.employeeProfileId) !== employee) return false;
+      if (requester && String(r.requestedBy) !== requester) return false;
+      if (start && !inRange(r.validatedStartDate ?? r.requestedStartDate, start)) return false;
+      if (requested && !inRange(r.requestedAt, requested)) return false;
+      if (q && ![r.employeeName, r.requestedByName, r.decidedByName, this.translate.instant(cdiStatusKey(r))]
+        .filter(Boolean).join(' ').toLowerCase().includes(q)) return false;
+      return true;
+    });
+  });
+
+  // ── Export Excel ─────────────────────────────────────────────────────────
+
+  readonly exporting = signal(false);
+  /** Handed to the « Historique » table, which builds its own rows. */
+  readonly historyExporter = (r: XlsxExportRequest) => this.svc.exportXlsx(r);
+
+  /** What the active tab shows (filters + search, every line) as an Excel file. */
+  exportExcel(): void {
+    const list = this.visible();
+    if (!list.length || this.exporting()) return;
+    const t = (k: string) => this.translate.instant(k);
+    const day = (iso: string | null | undefined) => (iso ? iso.slice(0, 10) : null);
+    const tab = this.tabs().find(x => x.id === this.activeTab());
+    const request: XlsxExportRequest = {
+      fileName: `Passages_CDI_${this.activeTab() === 'todo' ? 'a_traiter_' : ''}${isoDay(new Date())}.xlsx`,
+      sheetName: (tab?.label ?? t('CDI_CONVERSION.TITLE')).slice(0, 31),
+      headers: [
+        t('CDI_CONVERSION.COLS.EMPLOYEE'), t('CDI_CONVERSION.COLS.STATUS'), t('CDI_CONVERSION.COLS.START'),
+        t('CDI_CONVERSION.COLS.SALARY'), t('CDI_CONVERSION.COLS.REQUESTER'), t('CDI_CONVERSION.COLS.REQUESTED_AT'),
+        t('CDI_CONVERSION.FIELDS.JUSTIFICATION'), t('CDI_CONVERSION.FIELDS.DECIDED_BY'),
+      ],
+      rows: list.map(r => [
+        r.employeeName ?? '',
+        t(cdiStatusKey(r)),
+        day(r.validatedStartDate ?? r.requestedStartDate),
+        r.validatedNetSalary ?? r.proposedNetSalary ?? null,
+        r.requestedByName ?? '',
+        day(r.requestedAt),
+        r.justification ?? '',
+        r.decidedByName ?? '',
+      ]),
+    };
+    this.exporting.set(true);
+    this.svc.exportXlsx(request).subscribe({
+      next: blob => { saveBlob(blob, request.fileName); this.exporting.set(false); },
+      error: () => { this.exporting.set(false); this.notify.error(t('COMMON.exportError')); },
+    });
+  }
+
+  readonly emptyMessage = computed(() => {
+    this.translate.currentLang();
+    if (this.search().trim() || this.hasFilters()) return this.translate.instant('CDI_CONVERSION.EMPTY_SEARCH');
+    return this.translate.instant(this.activeTab() === 'todo' ? 'CDI_CONVERSION.EMPTY_TODO' : 'CDI_CONVERSION.EMPTY_ALL');
+  });
 
   // ── Table ────────────────────────────────────────────────────────────────
 
@@ -258,8 +450,16 @@ export class CdiConversionsComponent implements OnInit {
       hoverable: true,
       loading: this.loading(),
       skeletonRows: 5,
-      emptyMessage: t(this.activeTab() === 'todo' ? 'CDI_CONVERSION.EMPTY_TODO' : 'CDI_CONVERSION.EMPTY_ALL'),
+      emptyMessage: this.emptyMessage(),
       rowId: row => src(row).id,
+      // Same table tools as the other RH lists (missions, demandes…): beside « Filtres ».
+      resizableColumns:  true,
+      resizableRows:     true,
+      columnPicker:      true,
+      columnPickerLabel: t('REQUESTS.TABLE.COLUMN_PICKER'),
+      showReset:         true,
+      resetLabel:        t('REQUESTS.TABLE.RESET'),
+      sortLabel:         t('REQUESTS.TABLE.SORT_BY'),
       actions: [
         { id: 'open', icon: 'visibility', tooltip: t('CDI_CONVERSION.ACTIONS.OPEN'),
           onClick: row => this.selected.set(src(row)) },
@@ -268,6 +468,10 @@ export class CdiConversionsComponent implements OnInit {
   });
 
   // ── Actions ──────────────────────────────────────────────────────────────
+
+  onCardOpen(r: CdiConversion): void {
+    this.selected.set(r);
+  }
 
   onRowClick(row: TableRow): void {
     this.selected.set(row['_source'] as CdiConversion);
