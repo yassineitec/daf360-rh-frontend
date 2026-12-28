@@ -4523,7 +4523,7 @@
   "ADMIN_REGIMES_GUIDE": {
     "WELCOME": {
       "TITLE": "Working schedules",
-      "TEXT": "A regime sets the working hours and days per week. Three tabs: « Catalog » (the entity's regimes), « Role assignment » and « Overview » (the regime applied to each employee)."
+      "TEXT": "A regime sets the working hours and days per week. Four tabs: « Catalog » (the entity's regimes), « Role assignment », the lateness levels of each regime and « Overview » (the regime applied to each employee)."
     },
     "TIMEZONE": {
       "TITLE": "The entity's timezone",
@@ -4540,6 +4540,10 @@
     "ROLES": {
       "TITLE": "Assignment by role",
       "TEXT": "Each role can get a regime, with an effective date and, if needed, an end date. « Assign » or the pencil opens the choice; the bin removes the assignment: the role's employees go back to the default regime. A role without an assignment follows the default regime."
+    },
+    "LATE": {
+      "TITLE": "The lateness levels",
+      "TEXT": "Each regime names its late arrivals. Click a regime, then set its levels: for example “Tolerated delay” from 1 minute, “Late” from 15. “Add a rule” sets the period and the levels; the current rule without an end date then stops the day before. The pointage “Full history” applies the rule of the regime followed each day."
     },
     "OVERVIEW": {
       "TITLE": "The overview",
@@ -8095,7 +8099,66 @@
         "errorUpdate": "Error while updating.",
         "errorDelete": "Error while deleting."
       },
+      "late": {
+        "hint": "Each regime has its lateness levels. For each day, the pointage “Full history” takes the employee's regime (seasonal, else personal, else the one of their role, else the default), then that regime's rule on that date. Click a regime to set its levels.",
+        "colRegime": "Regime",
+        "colTimes": "Hours",
+        "colUsage": "Followed today by",
+        "colNow": "Current levels",
+        "colNext": "Next rule",
+        "open": "See the rules",
+        "back": "All regimes",
+        "noRegime": "No regime for this country.",
+        "noRule": "Original levels, no current rule",
+        "noTimes": "No fixed hours, no lateness computed",
+        "noTimesHelp": "This regime has no start time: nobody can be late on it. The rules will apply if you give it hours.",
+        "people": "{{n}} employee",
+        "peopleMany": "{{n}} employees",
+        "by": {
+          "EMPLOYEE_OVERRIDE": "{{n}} personal",
+          "ROLE_ASSIGNMENT": "{{n}} by role",
+          "DEFAULT": "{{n}} by default",
+          "SEASONAL": "{{n}} seasonal"
+        },
+        "alsoTo": "Also apply to",
+        "alsoToHint": "These regimes get the same dates and levels. If one already has a rule starting the same day, it is replaced.",
+        "add": "Add a rule",
+        "addTitle": "Add a lateness rule",
+        "editTitle": "Edit the lateness rule",
+        "from": "From",
+        "to": "To",
+        "noEnd": "No end date",
+        "levels": "Levels",
+        "current": "Current",
+        "counted": "counted as late",
+        "range": "{{from}} to {{to}} min",
+        "exactly": "{{from}} min",
+        "andMore": "{{from}} min or more",
+        "empty": "No rule for this regime: the original levels apply.",
+        "defaults": "Days not covered by any rule use:",
+        "errorLoad": "The lateness rules could not be loaded.",
+        "retry": "Try again",
+        "inUse": "This rule has already started. Editing it also changes the status of past days in its period. To change only the future, add a new rule.",
+        "levelsHint": "A level runs from its first minute up to the next level. Below the first one, the arrival is “On time”.",
+        "fromMinutes": "From (min)",
+        "nameFr": "French name",
+        "nameEn": "English name",
+        "color": "Colour",
+        "countsAsLate": "Count in the number of late arrivals",
+        "addLevel": "Add a level",
+        "removeTitle": "Delete the lateness rule",
+        "removeText": "Delete the rule starting on {{date}}? The days of its period go back to the original levels.",
+        "colors": {
+          "AMBER": "Yellow",
+          "ORANGE": "Orange",
+          "RED": "Red",
+          "PURPLE": "Purple",
+          "BLUE": "Blue",
+          "GREY": "Grey"
+        }
+      },
       "tabs": {
+        "late": "Late arrivals",
         "breakTemplates": "Break templates",
         "legalRules": "Legal rules",
         "catalog": "Catalog",

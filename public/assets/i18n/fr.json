@@ -4523,7 +4523,7 @@
   "ADMIN_REGIMES_GUIDE": {
     "WELCOME": {
       "TITLE": "Régimes horaires",
-      "TEXT": "Un régime fixe les heures et jours de travail par semaine. Trois onglets : « Catalogue » (les régimes de l'entité), « Assignation rôles » et « Vue d'ensemble » (le régime appliqué à chaque employé)."
+      "TEXT": "Un régime fixe les heures et jours de travail par semaine. Quatre onglets : « Catalogue » (les régimes de l'entité), « Assignation rôles », « Retards » (les niveaux de retard de chaque régime) et « Vue d'ensemble » (le régime appliqué à chaque employé)."
     },
     "TIMEZONE": {
       "TITLE": "Le fuseau horaire de l'entité",
@@ -4540,6 +4540,10 @@
     "ROLES": {
       "TITLE": "L'assignation par rôle",
       "TEXT": "Chaque rôle peut recevoir un régime, avec une date d'effet et, au besoin, une date de fin. « Assigner » ou le crayon ouvre le choix ; la corbeille retire l'assignation : les employés du rôle reviennent au régime par défaut. Un rôle sans assignation suit le régime par défaut."
+    },
+    "LATE": {
+      "TITLE": "Les niveaux de retard",
+      "TEXT": "Chaque régime nomme ses retards. Cliquez un régime, puis réglez ses niveaux : par exemple « Retard légal » dès 1 minute, « Retard » dès 15. « Ajouter une règle » fixe la période et les niveaux ; la règle en cours sans date de fin s'arrête alors la veille. Le pointage « Historique total » applique la règle du régime suivi chaque jour."
     },
     "OVERVIEW": {
       "TITLE": "La vue d'ensemble",
@@ -8095,7 +8099,66 @@
         "errorUpdate": "Erreur lors de la modification.",
         "errorDelete": "Erreur lors de la suppression."
       },
+      "late": {
+        "hint": "Chaque régime a ses niveaux de retard. Pour chaque jour, le pointage « Historique total » prend le régime de l'employé (saisonnier, sinon personnel, sinon celui de son rôle, sinon celui par défaut), puis la règle de ce régime à cette date. Cliquez un régime pour régler ses niveaux.",
+        "colRegime": "Régime",
+        "colTimes": "Horaires",
+        "colUsage": "Suivi aujourd'hui par",
+        "colNow": "Niveaux en cours",
+        "colNext": "Prochaine règle",
+        "open": "Voir les règles",
+        "back": "Tous les régimes",
+        "noRegime": "Aucun régime pour ce pays.",
+        "noRule": "Niveaux d'origine, aucune règle en cours",
+        "noTimes": "Sans horaires, aucun retard calculé",
+        "noTimesHelp": "Ce régime n'a pas d'heure de début : personne ne peut y être en retard. Les règles s'appliqueront si vous lui donnez des horaires.",
+        "people": "{{n}} employé",
+        "peopleMany": "{{n}} employés",
+        "by": {
+          "EMPLOYEE_OVERRIDE": "{{n}} en personnel",
+          "ROLE_ASSIGNMENT": "{{n}} par leur rôle",
+          "DEFAULT": "{{n}} par défaut",
+          "SEASONAL": "{{n}} en saisonnier"
+        },
+        "alsoTo": "Appliquer aussi à",
+        "alsoToHint": "Ces régimes reçoivent les mêmes dates et niveaux. S'ils ont déjà une règle qui commence le même jour, elle est remplacée.",
+        "add": "Ajouter une règle",
+        "addTitle": "Ajouter une règle de retard",
+        "editTitle": "Modifier la règle de retard",
+        "from": "Du",
+        "to": "Au",
+        "noEnd": "Sans date de fin",
+        "levels": "Niveaux",
+        "current": "En cours",
+        "counted": "compté comme retard",
+        "range": "de {{from}} à {{to}} min",
+        "exactly": "{{from}} min",
+        "andMore": "à partir de {{from}} min",
+        "empty": "Aucune règle pour ce régime : les niveaux d'origine s'appliquent.",
+        "defaults": "Les jours qu'aucune règle ne couvre utilisent :",
+        "errorLoad": "Les règles de retard n'ont pas pu être chargées.",
+        "retry": "Réessayer",
+        "inUse": "Cette règle est déjà commencée. La modifier change aussi le statut des jours passés de sa période. Pour ne changer que l'avenir, ajoutez une nouvelle règle.",
+        "levelsHint": "Un niveau va de sa première minute jusqu'au niveau suivant. En dessous du premier, l'arrivée est « À l'heure ».",
+        "fromMinutes": "Dès (min)",
+        "nameFr": "Nom en français",
+        "nameEn": "Nom en anglais",
+        "color": "Couleur",
+        "countsAsLate": "Compter dans le nombre de retards",
+        "addLevel": "Ajouter un niveau",
+        "removeTitle": "Supprimer la règle de retard",
+        "removeText": "Supprimer la règle qui commence le {{date}} ? Les jours de sa période reprendront les niveaux d'origine.",
+        "colors": {
+          "AMBER": "Jaune",
+          "ORANGE": "Orange",
+          "RED": "Rouge",
+          "PURPLE": "Violet",
+          "BLUE": "Bleu",
+          "GREY": "Gris"
+        }
+      },
       "tabs": {
+        "late": "Retards",
         "breakTemplates": "Modèles de pause",
         "legalRules": "Règles légales",
         "catalog": "Catalogue",

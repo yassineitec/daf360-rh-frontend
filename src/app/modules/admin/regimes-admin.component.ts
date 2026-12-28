@@ -2,6 +2,7 @@ import { Component, computed, inject, input, signal } from '@angular/core';
 import { injectAdminViewPays } from './admin-view-pays';
 import { RegimeCatalogComponent } from './regimes/tabs/regime-catalog.component';
 import { RegimeRoleAssignmentComponent } from './regimes/tabs/regime-role-assignment.component';
+import { RegimeLateRulesComponent } from './regimes/tabs/regime-late-rules.component';
 import { RegimeOverviewComponent } from './regimes/tabs/regime-overview.component';
 import { EntityTimezoneCardComponent } from './regimes/entity-timezone-card.component';
 import { SelectComponent, TabItem, TabsComponent } from '@khalilrebhiitec/daf360';
@@ -10,7 +11,7 @@ import { rememberAdminState } from './admin-section-state';
 import { PageGuideComponent } from '../../shared/guide/page-guide.component';
 import { GuideStep } from '../../shared/guide/page-guide.types';
 
-type RegimeTab = 'catalog' | 'roles' | 'overview';
+type RegimeTab = 'catalog' | 'roles' | 'late' | 'overview';
 
 /**
  * Guide of the « Régimes horaires » card, started from « Aide & guides ». The fuseau card
@@ -22,6 +23,7 @@ const GUIDE_STEPS: GuideStep[] = [
   { icon: 'add',             titleKey: 'ADMIN_REGIMES_GUIDE.CATALOG.TITLE',  textKey: 'ADMIN_REGIMES_GUIDE.CATALOG.TEXT',  target: 'regimes-catalog-toolbar', tab: 'catalog' },
   { icon: 'edit',            titleKey: 'ADMIN_REGIMES_GUIDE.EDITOR.TITLE',   textKey: 'ADMIN_REGIMES_GUIDE.EDITOR.TEXT',   target: 'regimes-catalog-editor',  tab: 'catalog' },
   { icon: 'manage_accounts', titleKey: 'ADMIN_REGIMES_GUIDE.ROLES.TITLE',    textKey: 'ADMIN_REGIMES_GUIDE.ROLES.TEXT',    target: 'regimes-roles-table',     tab: 'roles' },
+  { icon: 'timer',           titleKey: 'ADMIN_REGIMES_GUIDE.LATE.TITLE',     textKey: 'ADMIN_REGIMES_GUIDE.LATE.TEXT',     target: 'regimes-late-rules',      tab: 'late' },
   { icon: 'dashboard',       titleKey: 'ADMIN_REGIMES_GUIDE.OVERVIEW.TITLE', textKey: 'ADMIN_REGIMES_GUIDE.OVERVIEW.TEXT', target: 'regimes-overview-toolbar', tab: 'overview' },
   { icon: 'person',          titleKey: 'ADMIN_REGIMES_GUIDE.OVERRIDE.TITLE', textKey: 'ADMIN_REGIMES_GUIDE.OVERRIDE.TEXT', target: 'regimes-overview-table',  tab: 'overview' },
   { icon: 'help',            titleKey: 'ADMIN_REGIMES_GUIDE.END.TITLE',      textKey: 'ADMIN_REGIMES_GUIDE.END.TEXT' },
@@ -31,7 +33,7 @@ const GUIDE_STEPS: GuideStep[] = [
   selector: 'app-regimes-admin',
   standalone: true,
   imports: [
-    RegimeCatalogComponent, RegimeRoleAssignmentComponent, RegimeOverviewComponent,
+    RegimeCatalogComponent, RegimeRoleAssignmentComponent, RegimeLateRulesComponent, RegimeOverviewComponent,
     EntityTimezoneCardComponent, SelectComponent, TabsComponent, TranslatePipe, PageGuideComponent,
   ],
   template: `
@@ -80,6 +82,9 @@ const GUIDE_STEPS: GuideStep[] = [
       }
       @if (activeTab() === 'roles') {
         <app-regime-role-assignment [paysId]="pays" />
+      }
+      @if (activeTab() === 'late') {
+        <app-regime-late-rules [paysId]="pays" />
       }
       @if (activeTab() === 'overview') {
         <app-regime-overview [paysId]="pays" />
@@ -141,7 +146,7 @@ export class RegimesAdminComponent {
 
   /** A guide step asks for its tab: show it. */
   onGuideTab(id: string): void {
-    if (id === 'catalog' || id === 'roles' || id === 'overview') this.activeTab.set(id);
+    if (id === 'catalog' || id === 'roles' || id === 'late' || id === 'overview') this.activeTab.set(id);
   }
 
   // ── Mémoire de la section ──────────────────────────────────────────────────
@@ -153,6 +158,7 @@ export class RegimesAdminComponent {
     return [
       { id: 'catalog',  label: this.translate.instant('ADMIN.regimes.tabs.catalog'),        icon: 'schedule'        },
       { id: 'roles',    label: this.translate.instant('ADMIN.regimes.tabs.roleAssignment'), icon: 'manage_accounts' },
+      { id: 'late',     label: this.translate.instant('ADMIN.regimes.tabs.late'),           icon: 'timer'           },
       { id: 'overview', label: this.translate.instant('ADMIN.regimes.tabs.overview'),       icon: 'dashboard'       },
     ];
   });
