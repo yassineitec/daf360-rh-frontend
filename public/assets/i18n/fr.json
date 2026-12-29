@@ -4543,7 +4543,7 @@
     },
     "LATE": {
       "TITLE": "Les niveaux de retard",
-      "TEXT": "Chaque régime nomme ses retards. Cliquez un régime, puis réglez ses niveaux : par exemple « Retard légal » dès 1 minute, « Retard » dès 15. « Ajouter une règle » fixe la période et les niveaux ; la règle en cours sans date de fin s'arrête alors la veille. Le pointage « Historique total » applique la règle du régime suivi chaque jour."
+      "TEXT": "Chaque régime nomme ses retards. Cliquez un régime, puis réglez ses niveaux : par exemple « Retard légal » dès 1 minute, « Retard » dès 15. « Ajouter une règle » fixe la période et les niveaux ; la règle en cours sans date de fin s'arrête alors la veille. Le pointage « Historique global » applique la règle du régime suivi chaque jour."
     },
     "OVERVIEW": {
       "TITLE": "La vue d'ensemble",
@@ -8100,7 +8100,7 @@
         "errorDelete": "Erreur lors de la suppression."
       },
       "late": {
-        "hint": "Chaque régime a ses niveaux de retard. Pour chaque jour, le pointage « Historique total » prend le régime de l'employé (saisonnier, sinon personnel, sinon celui de son rôle, sinon celui par défaut), puis la règle de ce régime à cette date. Cliquez un régime pour régler ses niveaux.",
+        "hint": "Chaque régime a ses niveaux de retard. Pour chaque jour, le pointage « Historique global » prend le régime de l'employé (saisonnier, sinon personnel, sinon celui de son rôle, sinon celui par défaut), puis la règle de ce régime à cette date. Cliquez un régime pour régler ses niveaux.",
         "colRegime": "Régime",
         "colTimes": "Horaires",
         "colUsage": "Suivi aujourd'hui par",
