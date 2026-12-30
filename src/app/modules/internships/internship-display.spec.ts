@@ -97,11 +97,12 @@ describe('internships actions (rights x status)', () => {
 describe('internships query params', () => {
   it('drops empty values, repeats status and paysId, sends archived only when true', () => {
     const p: HttpParams = toParams({
-      q: '  amal ', typeId: 3, departmentId: null, status: ['PREPARATION', 'IN_PROGRESS'],
+      q: '  amal ', typeIds: [3], departmentIds: [], supervisorIds: [20, 21], status: ['PREPARATION', 'IN_PROGRESS'],
       from: '2026-03-01', to: '', archived: false, paysId: '179,64',
     });
     expect(p.get('q')).toBe('amal');
-    expect(p.get('typeId')).toBe('3');
+    expect(p.getAll('typeId')).toEqual(['3']);
+    expect(p.getAll('supervisorId')).toEqual(['20', '21']);
     expect(p.has('departmentId')).toBe(false);
     expect(p.getAll('status')).toEqual(['PREPARATION', 'IN_PROGRESS']);
     expect(p.getAll('paysId')).toEqual(['179', '64']);

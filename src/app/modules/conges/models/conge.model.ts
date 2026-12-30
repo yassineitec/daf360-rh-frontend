@@ -179,8 +179,8 @@ export interface BulkApproveResult {
 }
 
 export interface CongeFilter {
-  etat?: DemandeEtat | null;
-  type?: LeaveTypeCode | null;
+  etat?: DemandeEtat[] | null;   // multi-sélection : paramètre répété, vide = tous
+  type?: LeaveTypeCode[] | null;   // idem
   from?: string | null;
   to?: string | null;
   collaborateurId?: number | null;

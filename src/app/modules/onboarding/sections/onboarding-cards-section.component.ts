@@ -5,6 +5,7 @@ import { EntityCardComponent, EntityCardOptions, SkeletonComponent } from '@khal
 import { OnboardingListItem } from '../onboarding.model';
 import { initialsOf, isoDate, lastUpdated } from '../onboarding-display';
 import { avatarUrl } from '../../../shared/utils/avatar.utils';
+import { statusBadge } from '../../../shared/status-badge.utils';
 
 /** One card's options plus the candidate id its click needs. */
 interface OnboardingCard {
@@ -89,7 +90,8 @@ export class OnboardingCardsSectionComponent {
         metadata: {
           title:    item.candidateFullName,
           subtitle: item.appliedPosition ?? t('ONBOARDING.LIST.POSITION_UNSPECIFIED'),
-          status:   'pending',
+          // Même variante que le badge du tableau, ramenée aux 3 teintes de la carte.
+          status:   cardStatusOf(item.candidateStatus),
           // Candidate statuses come from CANDIDATES.STATUS.*, which is translated —
           // the shared `statusBadge` map is hardcoded French and display-only.
           statusLabel: t('CANDIDATES.STATUS.' + item.candidateStatus),
@@ -111,4 +113,10 @@ export class OnboardingCardsSectionComponent {
       } satisfies EntityCardOptions,
     }));
   });
+}
+
+/** Variante du badge du tableau (statusBadge) → teinte de la carte : vert / gris / ambre. */
+function cardStatusOf(status: string): 'active' | 'inactive' | 'pending' {
+  const v = statusBadge(status).options.variant;
+  return v === 'success' ? 'active' : v === 'neutral' || v === 'danger' ? 'inactive' : 'pending';
 }

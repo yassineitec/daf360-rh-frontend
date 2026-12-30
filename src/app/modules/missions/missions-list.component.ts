@@ -142,8 +142,8 @@ export class MissionsListComponent implements OnInit {
   readonly search = signal('');
   /** Picked statuses; empty = the default set (list) / every status (calendar, §3.4). */
   readonly statusFilter = signal<MissionStatus[]>([]);
-  readonly employeeFilter = signal('');
-  readonly scopeFilter = signal('');
+  readonly employeeFilter = signal<string[]>([]);
+  readonly scopeFilter = signal<string[]>([]);
   readonly periodFilter = signal<Date[] | null>(null);
   readonly currentPage = signal(0);
   readonly pageSize = signal(PAGE_SIZE);
@@ -184,6 +184,9 @@ export class MissionsListComponent implements OnInit {
 
   ngOnInit(): void {
     if (!Array.isArray(this.statusFilter())) this.statusFilter.set([]);
+    // Un état mémorisé avant la multi-sélection peut contenir une chaîne.
+    this.employeeFilter.set(many(this.employeeFilter()));
+    this.scopeFilter.set(many(this.scopeFilter()));
     this.load();
     if (this.viewMode() === 'calendar') this.loadCalendar();
     this.svc.paysOptions().pipe(catchError(() => of([] as MissionPaysOption[])))
@@ -256,8 +259,8 @@ export class MissionsListComponent implements OnInit {
         || m.title.toLowerCase().includes(term)
         || (m.destinationLabel ?? m.city).toLowerCase().includes(term);
       return matchesTerm
-        && (!employee || String(m.employeeUserId) === employee)
-        && (!scope || m.scope === scope)
+        && (!employee.length || employee.includes(String(m.employeeUserId)))
+        && (!scope.length || scope.includes(m.scope))
         && matchesPeriod(m, period);
     });
   });
@@ -268,8 +271,8 @@ export class MissionsListComponent implements OnInit {
     const scope = this.scopeFilter();
     const term = this.search().trim().toLowerCase();
     return this.calendarEvents().filter(e =>
-      (!employee || String(e.employeeUserId) === employee)
-      && (!scope || e.scope === scope)
+      (!employee.length || employee.includes(String(e.employeeUserId)))
+      && (!scope.length || scope.includes(e.scope))
       && (!term || (e.employeeName ?? '').toLowerCase().includes(term)
         || e.title.toLowerCase().includes(term)
         || (e.destinationLabel ?? '').toLowerCase().includes(term)));
@@ -285,8 +288,8 @@ export class MissionsListComponent implements OnInit {
 
   readonly emptyMessage = computed(() => {
     this.translate.currentLang();
-    const filtered = !!this.search().trim() || this.statusFilter().length > 0 || !!this.employeeFilter()
-      || !!this.scopeFilter() || !!this.periodFilter();
+    const filtered = !!this.search().trim() || this.statusFilter().length > 0 || this.employeeFilter().length > 0
+      || this.scopeFilter().length > 0 || !!this.periodFilter();
     return this.translate.instant(filtered ? 'MISSIONS.LIST.EMPTY_FILTERED' : 'MISSIONS.LIST.EMPTY');
   });
 
@@ -317,12 +320,12 @@ export class MissionsListComponent implements OnInit {
         options: MISSION_STATUSES.map(code => ({ value: code, label: t('MISSIONS.STATUS.' + code) })),
       },
       {
-        name: 'employee', label: t('MISSIONS.LIST.COL_EMPLOYEE'), type: 'select', searchable: true,
+        name: 'employee', label: t('MISSIONS.LIST.COL_EMPLOYEE'), type: 'multiselect', searchable: true,
         placeholder: t('MISSIONS.LIST.FILTERS.ALL_EMPLOYEES'),
         options: employeeOptions(this.missions(), this.employees()),
       },
       {
-        name: 'scope', label: t('MISSIONS.LIST.COL_SCOPE'), type: 'select',
+        name: 'scope', label: t('MISSIONS.LIST.COL_SCOPE'), type: 'multiselect',
         placeholder: t('MISSIONS.LIST.FILTERS.ALL_SCOPES'),
         options: MISSION_SCOPES.map(s => ({ value: s, label: t('MISSIONS.SCOPE.' + s) })),
       },
@@ -342,8 +345,8 @@ export class MissionsListComponent implements OnInit {
       align: 'right',
       initialValues: {
         status:   [...this.statusFilter()],
-        employee: this.employeeFilter() ? [this.employeeFilter()] : [],
-        scope:    this.scopeFilter()    ? [this.scopeFilter()]    : [],
+        employee: [...this.employeeFilter()],
+        scope:    [...this.scopeFilter()],
         period:   this.periodFilter(),
       },
     };
@@ -366,15 +369,14 @@ export class MissionsListComponent implements OnInit {
   }
 
   applyFilters(result: FilterResult): void {
-    const str = (key: string) => typeof result[key] === 'string' ? result[key] as string : '';
     const rawStatus = result['status'];
     const statuses = (Array.isArray(rawStatus) ? rawStatus : rawStatus ? [rawStatus] : [])
       .filter((s): s is MissionStatus => typeof s === 'string' && (MISSION_STATUSES as string[]).includes(s));
     const period = result['period'];
     const statusChanged = statuses.join(',') !== this.statusFilter().join(',');
     this.statusFilter.set(statuses);
-    this.employeeFilter.set(str('employee'));
-    this.scopeFilter.set(str('scope'));
+    this.employeeFilter.set(many(result['employee']));
+    this.scopeFilter.set(many(result['scope']));
     this.periodFilter.set(Array.isArray(period) && period.length ? period as Date[] : null);
     this.currentPage.set(0);
     if (statusChanged) {
@@ -537,4 +539,10 @@ export class MissionsListComponent implements OnInit {
 function firstOfMonth(d: Date): Date {
   const date = d instanceof Date ? d : new Date(d);
   return new Date(date.getFullYear(), date.getMonth(), 1);
+}
+
+/** Valeurs d'un filtre multi-sélection (`daf-filter` peut aussi renvoyer une chaîne). */
+function many(v: unknown): string[] {
+  if (Array.isArray(v)) return v.filter((x): x is string => typeof x === 'string' && x !== '');
+  return typeof v === 'string' && v !== '' ? [v] : [];
 }

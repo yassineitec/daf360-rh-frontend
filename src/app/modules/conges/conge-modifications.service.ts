@@ -89,6 +89,10 @@ export class CongeModificationsService {
     if (filter.sort) p = p.set('sort', filter.sort);
     if (filter.dir) p = p.set('dir', filter.dir);
     if (filter.paysId) p = p.set('paysId', filter.paysId);
+    if (filter.search) p = p.set('search', filter.search);
+    for (const t of filter.type ?? []) p = p.append('type', t);   // répété, jamais joint par des virgules
+    if (filter.from) p = p.set('from', filter.from);
+    if (filter.to) p = p.set('to', filter.to);
     return p;
   }
 }

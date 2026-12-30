@@ -115,8 +115,8 @@ export class MissionsHistoryComponent implements OnInit {
   readonly search = signal('');
   readonly statusFilter = signal<string[]>([]);
   readonly periodFilter = signal<Date[] | null>(null);
-  readonly employeeFilter = signal('');
-  readonly scopeFilter = signal('');
+  readonly employeeFilter = signal<string[]>([]);
+  readonly scopeFilter = signal<string[]>([]);
   readonly currentPage = signal(0);
   readonly pageSize = signal(PAGE_SIZE);
   readonly pageSizeOptions = PAGE_SIZE_OPTIONS;
@@ -133,6 +133,9 @@ export class MissionsHistoryComponent implements OnInit {
 
   ngOnInit(): void {
     if (!Array.isArray(this.statusFilter())) this.statusFilter.set([]);
+    // Un état mémorisé avant la multi-sélection peut contenir une chaîne.
+    this.employeeFilter.set(many(this.employeeFilter()));
+    this.scopeFilter.set(many(this.scopeFilter()));
     this.load();
     this.svc.paysOptions().pipe(catchError(() => of([] as MissionPaysOption[])))
       .subscribe(list => this.pays.set(list));
@@ -177,8 +180,8 @@ export class MissionsHistoryComponent implements OnInit {
       return matchesTerm
         && (!statuses.length || statuses.includes(m.status))
         && matchesPeriod(m, period)
-        && (!employee || String(m.employeeUserId) === employee)
-        && (!scope || m.scope === scope);
+        && (!employee.length || employee.includes(String(m.employeeUserId)))
+        && (!scope.length || scope.includes(m.scope));
     });
   });
 
@@ -193,7 +196,7 @@ export class MissionsHistoryComponent implements OnInit {
   readonly emptyMessage = computed(() => {
     this.translate.currentLang();
     const filtered = !!this.search().trim() || this.statusFilter().length > 0 || !!this.periodFilter()
-      || !!this.employeeFilter() || !!this.scopeFilter();
+      || this.employeeFilter().length > 0 || this.scopeFilter().length > 0;
     return this.translate.instant(filtered ? 'MISSIONS.LIST.EMPTY_FILTERED' : 'MISSIONS.HISTORY.EMPTY');
   });
 
@@ -214,12 +217,12 @@ export class MissionsHistoryComponent implements OnInit {
       },
       { name: 'period', label: t('MISSIONS.LIST.COL_PERIOD'), type: 'daterange' },
       {
-        name: 'employee', label: t('MISSIONS.LIST.COL_EMPLOYEE'), type: 'select', searchable: true,
+        name: 'employee', label: t('MISSIONS.LIST.COL_EMPLOYEE'), type: 'multiselect', searchable: true,
         placeholder: t('MISSIONS.LIST.FILTERS.ALL_EMPLOYEES'),
         options: employeeOptions(this.missions()),
       },
       {
-        name: 'scope', label: t('MISSIONS.LIST.COL_SCOPE'), type: 'select',
+        name: 'scope', label: t('MISSIONS.LIST.COL_SCOPE'), type: 'multiselect',
         placeholder: t('MISSIONS.LIST.FILTERS.ALL_SCOPES'),
         options: MISSION_SCOPES.map(s => ({ value: s, label: t('MISSIONS.SCOPE.' + s) })),
       },
@@ -239,8 +242,8 @@ export class MissionsHistoryComponent implements OnInit {
       initialValues: {
         status: [...this.statusFilter()],
         period: this.periodFilter(),
-        employee: this.employeeFilter() ? [this.employeeFilter()] : [],
-        scope:    this.scopeFilter()    ? [this.scopeFilter()]    : [],
+        employee: [...this.employeeFilter()],
+        scope:    [...this.scopeFilter()],
       },
     };
   });
@@ -260,14 +263,13 @@ export class MissionsHistoryComponent implements OnInit {
   }
 
   applyFilters(result: FilterResult): void {
-    const str = (key: string) => typeof result[key] === 'string' ? result[key] as string : '';
     const rawStatus = result['status'];
     const period = result['period'];
     this.statusFilter.set((Array.isArray(rawStatus) ? rawStatus : rawStatus ? [rawStatus] : [])
       .filter((s): s is string => typeof s === 'string'));
     this.periodFilter.set(Array.isArray(period) && period.length ? period as Date[] : null);
-    this.employeeFilter.set(str('employee'));
-    this.scopeFilter.set(str('scope'));
+    this.employeeFilter.set(many(result['employee']));
+    this.scopeFilter.set(many(result['scope']));
     this.currentPage.set(0);
   }
 
@@ -299,4 +301,10 @@ export class MissionsHistoryComponent implements OnInit {
       },
     });
   }
+}
+
+/** Valeurs d'un filtre multi-sélection (`daf-filter` peut aussi renvoyer une chaîne). */
+function many(v: unknown): string[] {
+  if (Array.isArray(v)) return v.filter((x): x is string => typeof x === 'string' && x !== '');
+  return typeof v === 'string' && v !== '' ? [v] : [];
 }

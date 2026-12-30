@@ -3,7 +3,9 @@ import { DatePipe } from '@angular/common';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { catchError, of } from 'rxjs';
 import { TranslateService } from '@ngx-translate/core';
-import { BadgeCell, DataTableComponent, TableColumn, TableConfig, TableRow } from '@khalilrebhiitec/daf360';
+import {
+  BadgeCell, DafCellDirective, DataTableComponent, TableAction, TableColumn, TableConfig, TableRow,
+} from '@khalilrebhiitec/daf360';
 
 import { RecruitmentDemandStatus, RecruitmentDemandSummary, demandPostsLabel } from '../recruitment-demand.model';
 import { RecruitmentDemandAction, isStaleDemand } from './recruitment-demand-cards-section.component';
@@ -11,6 +13,7 @@ import { demandDepartmentLabel, demandReasonLabel, demandUrgencyLabel } from '..
 import { ConfigurableListService } from '../../../core/lists/configurable-list.service';
 import { ListValue } from '../../../core/lists/configurable-list.model';
 import { initialsOf } from '../../it-provisioning/it-provisioning-display';
+import { RowActionsMenuComponent, rowMenuColumn } from '../../../shared/row-actions-menu.component';
 
 /** Same traffic-light mapping as the recruitment-demand status badges elsewhere. */
 const STATUS_VARIANT: Record<RecruitmentDemandStatus, 'success' | 'warning' | 'danger' | 'neutral' | 'info'> = {
@@ -42,8 +45,8 @@ const SERVER_SORT_FIELD: Record<string, string> = {
 
 /**
  * Table view of a recruitment-demand list, on `daf-data-table` — same house style as
- * `rh-it-provisioning-table-section` (`showHeader: false`, `emptyMessage`, icon-only row
- * actions from `config.actions`). `decisions` adds approve / reject for the validation queue.
+ * `rh-it-provisioning-table-section` (`showHeader: false`, `emptyMessage`, row actions in
+ * the ⋮ menu of `rowMenuColumn()`). `decisions` adds approve / reject for the validation queue.
  *
  * `tools` (on for /rh/requests) turns on sortable headers, resizable columns and rows, the
  * column picker and the reset icon — client-side, on the fetched page. Numbers and dates sort
@@ -56,7 +59,7 @@ const SERVER_SORT_FIELD: Record<string, string> = {
   selector: 'app-recruitment-demand-table-section',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DataTableComponent],
+  imports: [DataTableComponent, DafCellDirective, RowActionsMenuComponent],
   host: { class: 'block' },
   template: `
     <daf-data-table
@@ -65,7 +68,11 @@ const SERVER_SORT_FIELD: Record<string, string> = {
       [config]="config()"
       (rowClick)="emit('view', $event)"
       (sortChange)="onSortChange($event.key, $event.dir)"
-      (resetClick)="onSortChange('', null)" />
+      (resetClick)="onSortChange('', null)">
+      <ng-template dafCell="_actions" let-row>
+        <rh-row-actions [actions]="rowActions()" [row]="row" />
+      </ng-template>
+    </daf-data-table>
   `,
 })
 export class RecruitmentDemandTableSectionComponent {
@@ -119,6 +126,7 @@ export class RecruitmentDemandTableSectionComponent {
         sortAccessor: (row) => STATUS_RANK[src(row).statut] },
       { key: 'submitted',  label: t('COL_SUBMITTED'), sortable: sortable('submitted'),
         sortAccessor: (row) => new Date(src(row).submittedAt).getTime() || null },
+      rowMenuColumn(),
     ];
   });
 
@@ -169,18 +177,24 @@ export class RecruitmentDemandTableSectionComponent {
         resetLabel: t('REQUESTS.TABLE.RESET'),
         sortLabel: t('REQUESTS.TABLE.SORT_BY'),
       } : {}),
-      actions: [
-        { id: 'view', icon: 'visibility',
-          tooltip: t(this.decisions() ? 'RECRUITMENT_VALIDATION.OPEN' : 'RECRUITMENT_DEMANDS.LIST.VIEW'),
-          onClick: (row) => this.emit('view', row) },
-        { id: 'approve', icon: 'check_circle', tooltip: t('RECRUITMENT_VALIDATION.APPROVE'),
-          hidden: () => !this.decisions(),
-          onClick: (row) => this.emit('approve', row) },
-        { id: 'reject', icon: 'cancel', variant: 'danger', tooltip: t('RECRUITMENT_VALIDATION.REJECT'),
-          hidden: () => !this.decisions(),
-          onClick: (row) => this.emit('reject', row) },
-      ],
     };
+  });
+
+  /** Actions de ligne, dans le menu ⋮ de la colonne `_actions`. */
+  protected readonly rowActions = computed<TableAction[]>(() => {
+    this.translate.currentLang();
+    const t = (k: string) => this.translate.instant(k);
+    return [
+      { id: 'view', icon: 'visibility',
+        tooltip: t(this.decisions() ? 'RECRUITMENT_VALIDATION.OPEN' : 'RECRUITMENT_DEMANDS.LIST.VIEW'),
+        onClick: (row) => this.emit('view', row) },
+      { id: 'approve', icon: 'check_circle', tooltip: t('RECRUITMENT_VALIDATION.APPROVE'),
+        hidden: () => !this.decisions(),
+        onClick: (row) => this.emit('approve', row) },
+      { id: 'reject', icon: 'cancel', variant: 'danger', tooltip: t('RECRUITMENT_VALIDATION.REJECT'),
+        hidden: () => !this.decisions(),
+        onClick: (row) => this.emit('reject', row) },
+    ];
   });
 
   /** Inverse de `onSortChange` : `submittedAt,asc` → la flèche sur la colonne correspondante. */

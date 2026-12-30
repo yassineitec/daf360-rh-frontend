@@ -19,7 +19,7 @@ import {
 } from '@khalilrebhiitec/daf360';
 
 import { RequestsService } from './requests.service';
-import { EmployeeRequest, RequestStatus, RequestType, requestTypeName } from './models/request.model';
+import { EmployeeRequest, RequestCounts, RequestFilter, RequestStatus, RequestType, requestTypeName } from './models/request.model';
 import { SlaCountdownPipe, SlaLevel, SlaResult } from '../../shared/sla-countdown.pipe';
 import {
   RequestCardAction, RequestCardItem, RequestCardsSectionComponent, requestRef,
@@ -44,10 +44,16 @@ type MainTab = 'other' | 'recruitment';
 
 const ACTIVE_STATUSES: RequestStatus[] = ['SUBMITTED', 'IN_REVIEW', 'PENDING_L2'];
 
-/** Local calendar day as `yyyy-MM-dd` — `toISOString()` would shift it to UTC. */
-function toIsoDay(d: Date): string {
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+/** Minuit LOCAL du jour `d` (+ `plusDays`), en instant ISO — borne envoyée au serveur. */
+function localMidnightIso(d: Date, plusDays = 0): string {
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate() + plusDays).toISOString();
+}
+
+/** Valeur d'un filtre à choix multiple : `daf-filter` (ou un état mémorisé ancien) peut
+ *  rendre une seule chaîne au lieu d'un tableau. */
+function many(v: unknown): string[] {
+  if (Array.isArray(v)) return v.filter((x): x is string => typeof x === 'string' && x !== '');
+  return typeof v === 'string' && v !== '' ? [v] : [];
 }
 
 
@@ -130,7 +136,7 @@ interface RequestCard {
         @if (canValidateRecruitment() && mainTab() === 'recruitment') {
           <daf-metric-card
             [label]="'RECRUITMENT_VALIDATION.KPI_TOTAL' | translate"
-            [value]="(recruitmentSection()?.total() ?? 0).toString()"
+            [value]="(recruitmentSection()?.demandKpis()?.total ?? 0).toString()"
             [options]="{ icon: 'hourglass_empty', iconColor: 'text-warning', iconBg: 'bg-warning/10' }" />
           <daf-metric-card
             [label]="'RECRUITMENT_VALIDATION.KPI_HEADCOUNT' | translate"
@@ -191,8 +197,9 @@ interface RequestCard {
              breakdown as the KPI row above. -->
         <daf-search-toolbar data-guide="toolbar"
           [placeholder]="'REQUESTS.LIST.SEARCH_PLACEHOLDER' | translate"
-          [(value)]="searchQuery"
-          [debounce]="200"
+          [value]="searchQuery()"
+          (valueChange)="onSearch($event)"
+          [debounce]="300"
           [filterFields]="filterFields()"
           [filterConfig]="filterConfig()"
           (filterApply)="onFilterApply($event)"
@@ -310,10 +317,10 @@ export class RequestListComponent implements OnInit {
   /** The one filter dimension left once status no longer applies here — same three levels
    *  as the KPI row above ('all' shows everything, matching the unfiltered KPI total). */
   urgencyFilter = signal<'all' | 'critical' | 'warning' | 'ok'>('all');
-  /** Request type id as a string ('' = all types). */
-  typeFilter = signal('');
-  /** One of the "en cours" statuses ('' = all three). */
-  statusFilter = signal('');
+  /** Ids des types de demande cochés, en chaînes ([] = tous les types). */
+  typeFilter = signal<string[]>([]);
+  /** Statuts « en cours » cochés ([] = les trois). */
+  statusFilter = signal<string[]>([]);
   /** Submission-date range from the panel: one day or [from, to]; null = no bound. */
   submittedRange = signal<Date[] | null>(null);
 
@@ -429,6 +436,9 @@ export class RequestListComponent implements OnInit {
     for (const [key, sig] of Object.entries(this.persisted)) {
       if (key in s) sig.set(s[key]);
     }
+    // Un état mémorisé avant le choix multiple contient une chaîne : on la met en tableau.
+    this.typeFilter.set(many(this.typeFilter()));
+    this.statusFilter.set(many(this.statusFilter()));
   }
 
   currentPaysId = computed(() => this.userStore.currentUser()?.paysId ?? 1);
@@ -468,7 +478,7 @@ export class RequestListComponent implements OnInit {
       {
         name: 'type',
         label: t('REQUESTS.LIST.COL_TYPE'),
-        type: 'select',
+        type: 'multiselect',
         searchable: true,
         placeholder: t('REQUESTS.LIST.FILTERS.ALL_TYPES'),
         options: this.typeOptions(),
@@ -476,7 +486,7 @@ export class RequestListComponent implements OnInit {
       {
         name: 'status',
         label: t('REQUESTS.LIST.FILTERS.STATUS_LABEL'),
-        type: 'select',
+        type: 'multiselect',
         placeholder: t('REQUESTS.LIST.FILTERS.ALL_STATUSES'),
         options: ACTIVE_STATUSES.map(code => ({ value: code, label: t('REQUESTS.STATUS.' + code) })),
       },
@@ -489,20 +499,13 @@ export class RequestListComponent implements OnInit {
   });
 
   /**
-   * Distinct request types of the loaded "en cours" queue, sorted by label. The label
-   * follows the UI language (EN name from the admin catalog, FR when it is blank).
+   * Les types du catalogue (pas seulement ceux de la page chargée : le filtre porte sur toutes
+   * les demandes), triés par libellé. Le libellé suit la langue (EN du catalogue, sinon FR).
    */
   private readonly typeOptions = computed(() => {
     const isEn = (this.translate.currentLang() ?? '').startsWith('en');
-    const byId = new Map<number, string>();
-    for (const r of this.activeRows()) {
-      if (!byId.has(r.requestTypeId)) {
-        byId.set(r.requestTypeId, (isEn && r.typeDisplayNameEn) || r.typeDisplayNameFr
-          || this.translate.instant('REQUESTS.COMMON.REQUEST_NUMBER', { id: r.requestTypeId }));
-      }
-    }
-    return [...byId.entries()]
-      .map(([id, label]) => ({ value: String(id), label }))
+    return [...this.typesById().values()]
+      .map(t => ({ value: String(t.id), label: (isEn && t.displayNameEn) || t.displayNameFr || t.typeCode }))
       .sort((a, b) => a.label.localeCompare(b.label, isEn ? 'en' : 'fr'));
   });
 
@@ -518,76 +521,52 @@ export class RequestListComponent implements OnInit {
       align:        'right',
       initialValues: {
         urgency:   [this.urgencyFilter()],
-        type:      this.typeFilter()   ? [this.typeFilter()]   : [],
-        status:    this.statusFilter() ? [this.statusFilter()] : [],
+        type:      this.typeFilter(),
+        status:    this.statusFilter(),
         submitted: this.submittedRange(),
       },
     };
   });
 
   onFilterApply(result: FilterResult): void {
-    const str = (key: string) => typeof result[key] === 'string' ? result[key] as string : '';
     const value = result['urgency'];
     // A reset clears the select — back to "all", the unfiltered default.
     this.urgencyFilter.set(
       value === 'critical' || value === 'warning' || value === 'ok' ? value : 'all');
-    this.typeFilter.set(str('type'));
-    this.statusFilter.set(str('status'));
+    this.typeFilter.set(many(result['type']));
+    this.statusFilter.set(many(result['status']));
     const range = result['submitted'];
     this.submittedRange.set(Array.isArray(range) && range.length ? range as Date[] : null);
+    this.reload();
+  }
+
+  /** Recherche par nom : appliquée par le serveur sur toutes les demandes en cours. */
+  onSearch(value: string): void {
+    if (value === this.searchQuery()) return;
+    this.searchQuery.set(value);
+    this.reload();
   }
 
   /** True when any filter-panel field (not the search box) narrows the queue. */
   private readonly hasPanelFilter = computed(() =>
-    this.urgencyFilter() !== 'all' || !!this.typeFilter() || !!this.statusFilter() || !!this.submittedRange());
+    this.urgencyFilter() !== 'all' || this.typeFilter().length > 0 || this.statusFilter().length > 0 || !!this.submittedRange());
 
-  /** Active rows further filtered by the panel (urgency, type, status, submission date),
-   *  then by the employee-name search — all client-side, over the fetched batch. */
-  visibleRows = computed(() => {
-    const q = this.searchQuery().trim().toLowerCase();
-    const urgency = this.urgencyFilter();
-    const type = this.typeFilter();
-    const status = this.statusFilter();
-    const range = this.submittedRange();
-    let rows = this.activeRows();
-    if (urgency !== 'all') {
-      rows = rows.filter((r) => this.slaPipe.transform(this.slaDeadline(r))?.level === urgency);
-    }
-    if (type) {
-      rows = rows.filter((r) => String(r.requestTypeId) === type);
-    }
-    if (status) {
-      rows = rows.filter((r) => r.status === status);
-    }
-    if (range?.[0]) {
-      // A single picked day is a one-day range; compared as local calendar days.
-      const from = toIsoDay(range[0]);
-      const to = toIsoDay(range[1] ?? range[0]);
-      rows = rows.filter((r) => {
-        if (!r.submissionDate) return false;
-        const day = toIsoDay(new Date(r.submissionDate));
-        return day >= from && day <= to;
-      });
-    }
-    if (q) {
-      rows = rows.filter((r) => (r.employeeName ?? '').toLowerCase().includes(q));
-    }
-    return rows;
-  });
+  /**
+   * La page déjà filtrée par le serveur (recherche, urgence, type, statut, date de dépôt) :
+   * les filtres portent sur TOUTES les demandes en cours, pas seulement la page chargée.
+   */
+  visibleRows = computed(() => this.activeRows());
 
-  /** Counted from the fetched batch (like the Historique page's own KPI tiles), not the
-   *  search-narrowed `visibleRows` — the KPI row describes the whole "en cours" queue. */
-  readonly totalActive = computed(() => this.activeRows().length);
+  /** Compteurs serveur de toute la file « en cours » (drapeaux de la navbar), hors recherche
+   *  et panneau — les cartes décrivent la file entière, comme avant. */
+  private readonly counts = signal<RequestCounts | null>(null);
 
-  /** SLA breakdown of the "en cours" queue — this page's one meaningful KPI split now
-   *  that status (approuvée/rejetée/annulée) no longer applies to anything shown here. */
+  readonly totalActive = computed(() => this.counts()?.['total'] ?? 0);
+
+  /** Répartition SLA de la file « en cours », comptée par le serveur (dépôt + 72 h). */
   readonly slaCounts = computed(() => {
-    const counts = { critical: 0, warning: 0, ok: 0 };
-    for (const r of this.activeRows()) {
-      const level = this.slaPipe.transform(this.slaDeadline(r))?.level;
-      if (level === 'critical' || level === 'warning' || level === 'ok') counts[level]++;
-    }
-    return counts;
+    const c = this.counts();
+    return { critical: c?.['critical'] ?? 0, warning: c?.['warning'] ?? 0, ok: c?.['ok'] ?? 0 };
   });
 
   readonly skeletonPlaceholders = computed(() =>
@@ -596,7 +575,7 @@ export class RequestListComponent implements OnInit {
   /** True once search or a filter-panel field has narrowed a non-empty queue down to
    *  nothing — as opposed to the queue itself being empty, which needs different wording. */
   readonly isNarrowedEmpty = computed(() =>
-    this.activeRows().length > 0 && (!!this.searchQuery().trim() || this.hasPanelFilter()));
+    this.totalActive() > 0 && (!!this.searchQuery().trim() || this.hasPanelFilter()));
 
   readonly emptyMessage = computed(() => this.translate.instant(
     this.isNarrowedEmpty() ? 'REQUESTS.LIST.SEARCH_EMPTY' : 'REQUESTS.LIST.EMPTY_ACTIVE'));
@@ -608,7 +587,7 @@ export class RequestListComponent implements OnInit {
     this.translate.currentLang();
     return this.visibleRows().map((r) => {
       const isActive = this.isActive(r.status);
-      const sla = isActive ? this.slaPipe.transform(this.slaDeadline(r)) : null;
+      const sla = isActive ? this.requestSla(r) : null;
       const category = this.typesById().get(r.requestTypeId)?.category;
       return {
         id: r.id,
@@ -669,8 +648,7 @@ export class RequestListComponent implements OnInit {
       case 'critical':
         return this.translate.instant('REQUESTS.LIST.SLA_URGENT');
       case 'warning':
-        return this.translate.instant(
-          (sla.hours ?? 999) <= 24 ? 'REQUESTS.LIST.SLA_TODAY' : 'REQUESTS.LIST.SLA_SOON');
+        return this.translate.instant('REQUESTS.LIST.SLA_TODAY');
       case 'ok':
         return this.translate.instant('REQUESTS.LIST.SLA_OK');
       default:
@@ -735,6 +713,7 @@ export class RequestListComponent implements OnInit {
     }
     // `false` : garder la page restaurée — `reload()` repart sinon de la première.
     this.reload(false);
+    this.loadCounts();
     this.svc.listTypes(this.currentPaysId())
       .pipe(catchError(() => of([] as RequestType[])))
       .subscribe((types) => this.typesById.set(new Map(types.map((t) => [t.id, t]))));
@@ -750,7 +729,21 @@ export class RequestListComponent implements OnInit {
     // pays de l'utilisateur (`?? 1`) — que le serveur, sans statut, ignorait (tous les pays).
     // `open` : les demandes à traiter seulement. Sans lui, la page rapportait tous les statuts et
     // une demande ouverte pouvait rester cachée derrière une page de demandes déjà décidées.
-    const filter = { paysId: this.pays(), sort, page: this.page(), size: this.pageSize(), open: true };
+    // Recherche + panneau Filtres envoyés au serveur : ils portent sur toutes les demandes.
+    const range = this.submittedRange();
+    const urgency = this.urgencyFilter();
+    const filter: RequestFilter = {
+      paysId: this.pays(), sort, page: this.page(), size: this.pageSize(), open: true,
+      search: this.searchQuery().trim() || null,
+      urgency: urgency === 'all' ? null : urgency,
+      // Choix multiples : `typeId` et `statuses` répétés ; avec `open`, le serveur garde les
+      // demandes en cours dont le statut est coché.
+      typeIds: this.typeFilter().map(Number).filter(id => !isNaN(id)),
+      statuses: this.statusFilter() as RequestStatus[],
+      submittedFrom: range?.[0] ? localMidnightIso(range[0]) : null,
+      submittedBefore: range?.[0] ? localMidnightIso(range[1] ?? range[0], 1) : null,
+    };
+    if (resetPage) this.loadCounts();
     const seq = ++this.loadSeq;
     this.svc
       .listRequests(filter)
@@ -775,6 +768,13 @@ export class RequestListComponent implements OnInit {
           this.totalPages.set(res.totalPages);
         }
       });
+  }
+
+  /** Cartes KPI : toute la file « en cours » des pays cochés, comptée par le serveur. */
+  private loadCounts(): void {
+    this.svc.countRequests({ paysId: this.pays(), open: true })
+      .pipe(catchError(() => of(null)))
+      .subscribe(c => { if (c) this.counts.set(c); });
   }
 
   /** Server-side sort from the table (`manualSort`): the backend orders every page, so re-fetch from page 0. */
@@ -819,6 +819,18 @@ export class RequestListComponent implements OnInit {
   /** Accepted: a closed request leaves the page (activeRows), a first approval changes status. */
   onDecided(updated: EmployeeRequest): void {
     this.allRows.update((rs) => rs.map((r) => (r.id === updated.id ? updated : r)));
+    this.loadCounts();
+  }
+
+  /**
+   * The request's SLA level, same rule as the server (EmployeeRequestService.urgencyIs) so a
+   * badge, the KPI cards and the Urgence filter agree: overdue = critical, 24 h or less left =
+   * warning (« Bientôt »), more than 24 h left = ok. The shared pipe calls everything under
+   * 72 h « warning », and the deadline being submission + 72 h, it never said « ok ».
+   */
+  private requestSla(row: EmployeeRequest): SlaResult | null {
+    const sla = this.slaPipe.transform(this.slaDeadline(row));
+    return sla.level === 'warning' && (sla.hours ?? 0) > 24 ? { ...sla, level: 'ok' } : sla;
   }
 
   /** Computes a pseudo SLA deadline from submission + defaultSlaDays (we use 3 days as default). */

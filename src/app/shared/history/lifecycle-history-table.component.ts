@@ -1,5 +1,5 @@
 import {
-  ChangeDetectionStrategy, Component, OnInit, computed, inject, input, output, signal, untracked, viewChild,
+  ChangeDetectionStrategy, Component, OnInit, computed, effect, inject, input, output, signal, untracked, viewChild,
 } from '@angular/core';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { Observable } from 'rxjs';
@@ -20,17 +20,23 @@ import { NotificationService } from '../../core/notification.service';
 const PAGE_SIZE = 20;
 const PAGE_SIZE_OPTIONS = [10, 20, 50, 100];
 
-/** The panel's selects, by field name ('' = all). */
+/** Valeurs cochées des listes du panneau (multi-sélection), par champ ; vide = tous. */
 interface ColumnFilters {
-  subject: string;
-  subtitle: string;
-  action: string;
-  category: string;
-  actor: string;
-  status: string;
+  subject: string[];
+  subtitle: string[];
+  action: string[];
+  category: string[];
+  actor: string[];
+  status: string[];
 }
 
-const NO_FILTERS: ColumnFilters = { subject: '', subtitle: '', action: '', category: '', actor: '', status: '' };
+const NO_FILTERS: ColumnFilters = { subject: [], subtitle: [], action: [], category: [], actor: [], status: [] };
+
+/** Un multiselect de `daf-filter` rend un tableau (parfois une chaîne seule) : toujours `string[]`. */
+function many(v: unknown): string[] {
+  if (Array.isArray(v)) return v.filter((x): x is string => typeof x === 'string' && x !== '');
+  return typeof v === 'string' && v ? [v] : [];
+}
 const FILTER_KEYS = Object.keys(NO_FILTERS) as (keyof ColumnFilters)[];
 
 /** Select value of « Système » in the « Par » filter — never a real user id. */
@@ -72,6 +78,9 @@ const ISO_INSTANT = /^\d{4}-\d{2}-\d{2}T/;
  * window is a day wider each side (it ignores the user's time zone), the exact local days are
  * applied here.
  */
+/** Lines a history endpoint returns at most (server: HistorySupport.MAX_ROWS = 3000). */
+const HISTORY_MAX_ROWS = 3000;
+
 @Component({
   selector: 'rh-lifecycle-history-table',
   standalone: true,
@@ -107,6 +116,15 @@ const ISO_INSTANT = /^\d{4}-\d{2}-\d{2}T/;
 
     @if (!range()) {
       <p class="m-0 text-xs text-outline">{{ 'HISTORY.DEFAULT_WINDOW' | translate }}</p>
+    }
+
+    <!-- The server stops at HISTORY_MAX_ROWS lines (HistorySupport.MAX_ROWS): say so, rather than
+         let a search miss the older lines without a word. -->
+    @if (truncated()) {
+      <div class="flex items-center gap-2 rounded-xl bg-warning/10 px-4 py-3 text-sm text-on-surface">
+        <span class="material-symbols-outlined text-[18px] text-warning">info</span>
+        <span>{{ 'HISTORY.TRUNCATED' | translate:{ n: maxRows } }}</span>
+      </div>
     }
 
     @if (error()) {
@@ -250,6 +268,30 @@ export class LifecycleHistoryTableComponent implements OnInit {
   readonly pageSize = signal(PAGE_SIZE);
   readonly pageSizeOptions = PAGE_SIZE_OPTIONS;
 
+  /** The server's cap on a history (HistorySupport.MAX_ROWS / CandidateHistoryService.GLOBAL_MAX_ROWS). */
+  readonly maxRows = HISTORY_MAX_ROWS;
+  /** The answer hit the cap: older lines of the period were left out by the server. */
+  readonly truncated = computed(() => this.items().length >= HISTORY_MAX_ROWS);
+
+  /** The source the lines on screen came from (null before ngOnInit's first load). */
+  private loadedSource: unknown = null;
+  private loadSeq = 0;
+
+  /**
+   * A new `source` (the host rebuilds it when the navbar flags change) reloads the lines:
+   * the history then shows the same countries as the list beside it. The first run is the
+   * initial load of ngOnInit.
+   */
+  private readonly followSource = effect(() => {
+    const source = this.source();
+    untracked(() => {
+      // Same source as the lines shown (the effect's first run, right after ngOnInit): nothing to do.
+      if (this.loadedSource === null || source === this.loadedSource) return;
+      this.page.set(0);
+      this.load();
+    });
+  });
+
   ngOnInit(): void {
     if (this.cardView()) this.viewMode.set('grid');
     this.load();
@@ -257,11 +299,14 @@ export class LifecycleHistoryTableComponent implements OnInit {
 
   load(): void {
     const r = this.range();
+    this.loadedSource = this.source();
+    const seq = ++this.loadSeq;
     this.loading.set(true);
     this.error.set(null);
     this.source()(r?.[0] ? toIsoDay(r[0]) : null, r?.[0] ? toIsoDay(r[1] ?? r[0]) : null).subscribe({
-      next: list => { this.items.set(list ?? []); this.loading.set(false); },
+      next: list => { if (seq !== this.loadSeq) return; this.items.set(list ?? []); this.loading.set(false); },
       error: err => {
+        if (seq !== this.loadSeq) return;
         this.loading.set(false);
         this.error.set(err?.error?.detail ?? err?.error?.message ?? this.translate.instant('HISTORY.ERR_LOAD'));
       },
@@ -343,12 +388,12 @@ export class LifecycleHistoryTableComponent implements OnInit {
     const l = this.labels();
     const q = this.search().trim().toLowerCase();
     const f = this.filters();
-    const active = FILTER_KEYS.filter(k => f[k]);
+    const active = FILTER_KEYS.filter(k => f[k].length);
     const range = this.range();
     const from = range?.[0] ? toIsoDay(range[0]) : null;
     const to   = range?.[0] ? toIsoDay(range[1] ?? range[0]) : null;
     return this.items().filter(e => {
-      if (active.some(k => this.filterValue(e, k) !== f[k])) return false;
+      if (active.some(k => !f[k].includes(this.filterValue(e, k)))) return false;
       if (from && to) {
         const d = toIsoDay(new Date(e.timestamp));
         if (d < from || d > to) return false;
@@ -376,10 +421,9 @@ export class LifecycleHistoryTableComponent implements OnInit {
     const range = Array.isArray(raw) && raw.length ? raw as Date[] : null;
     const key = (r: Date[] | null) => r?.map(toIsoDay).join('|') ?? '';
     const periodChanged = key(this.range()) !== key(range);
-    const next = { ...NO_FILTERS };
+    const next = { ...NO_FILTERS } as ColumnFilters;
     for (const k of FILTER_KEYS) {
-      const v = result[k];
-      next[k] = typeof v === 'string' ? v : '';
+      next[k] = many(result[k]);
     }
     this.filters.set(next);
     this.range.set(range);
@@ -417,21 +461,21 @@ export class LifecycleHistoryTableComponent implements OnInit {
 
     const fields: FilterField[] = [
       { name: 'date', label: t('HISTORY.FILTER_DATE'), type: 'daterange' },
-      { name: 'subject', label: l.subject(), type: 'select', searchable: true, placeholder: all,
+      { name: 'subject', label: l.subject(), type: 'multiselect', searchable: true, placeholder: all,
         options: optionsOf('subject', e => e.subjectName || '—', true) },
     ];
     if (l.subtitle) {
-      fields.push({ name: 'subtitle', label: l.subtitle(), type: 'select', searchable: true, placeholder: all,
+      fields.push({ name: 'subtitle', label: l.subtitle(), type: 'multiselect', searchable: true, placeholder: all,
         options: optionsOf('subtitle', e => this.subtitleOf(e), true) });
     }
     fields.push(
-      { name: 'action', label: t('HISTORY.COL_ACTION'), type: 'select', searchable: true, placeholder: all,
+      { name: 'action', label: t('HISTORY.COL_ACTION'), type: 'multiselect', searchable: true, placeholder: all,
         options: optionsOf('action', e => l.action(e), true) },
-      { name: 'category', label: t('HISTORY.COL_CATEGORY'), type: 'select', placeholder: all,
+      { name: 'category', label: t('HISTORY.COL_CATEGORY'), type: 'multiselect', placeholder: all,
         options: optionsOf('category', e => l.category(e.category ?? ''), false) },
-      { name: 'actor', label: t('HISTORY.COL_ACTOR'), type: 'select', searchable: true, placeholder: all,
+      { name: 'actor', label: t('HISTORY.COL_ACTOR'), type: 'multiselect', searchable: true, placeholder: all,
         options: optionsOf('actor', e => e.actorName || system, true) },
-      { name: 'status', label: t('HISTORY.COL_STATUS'), type: 'select', placeholder: t('HISTORY.ALL_STATUSES'),
+      { name: 'status', label: t('HISTORY.COL_STATUS'), type: 'multiselect', placeholder: t('HISTORY.ALL_STATUSES'),
         options: optionsOf('status', e => l.status(e.status ?? ''), false) },
     );
     return fields;
@@ -449,7 +493,7 @@ export class LifecycleHistoryTableComponent implements OnInit {
       triggerLabel: t('HISTORY.FILTERS.TRIGGER'),
       align:        'right',
       initialValues: {
-        ...Object.fromEntries(FILTER_KEYS.map(k => [k, f[k] ? [f[k]] : []])),
+        ...Object.fromEntries(FILTER_KEYS.map(k => [k, f[k]])),
         date: this.range(),
       },
     };

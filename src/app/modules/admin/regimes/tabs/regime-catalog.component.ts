@@ -4,7 +4,7 @@ import { catchError } from 'rxjs/operators';
 import {
   ButtonComponent, FormFieldComponent, ToggleComponent, StatusBadgeComponent,
   ModalService, SelectComponent, SelectOption,
-  DataTableComponent, DafCellDirective, TableColumn, TableConfig, TableRow,
+  DataTableComponent, DafCellDirective, TableAction, TableColumn, TableConfig, TableRow,
   PermissionService, SearchToolbarComponent, FilterField, FilterResult, SearchToolbarFilterConfig,
   TimePickerComponent, TimePickerValue, formatTimePickerValue, parseTimePickerValue,
   MultiDatePickerComponent,
@@ -18,9 +18,10 @@ import { PaysTimezone, TimezoneOption } from '../../../../core/ref/ref-data.mode
 import { NotificationService } from '../../../../core/notification.service';
 import { ModalComponent } from '../../../../shared/modal.component';
 import { searchRows } from '../../../../shared/table-sort.utils';
+import { RowActionsMenuComponent, rowMenuColumn } from '../../../../shared/row-actions-menu.component';
 import { adminLabel } from '../../../../shared/utils/admin-label.utils';
 import { rememberAdminState } from '../../admin-section-state';
-import { adminFilterConfig, filterValue, seedSelect } from '../../admin-filters';
+import { adminFilterConfig, filterValues } from '../../admin-filters';
 import { dateToIso, isoToDate } from '../regime-dates';
 
 /** What the create / edit modal holds. Numbers stay `number | string | null`: a cleared input gives ''. */
@@ -71,7 +72,7 @@ const EMPTY_FORM: RegimeForm = {
   imports: [
     ButtonComponent, FormFieldComponent, ToggleComponent, StatusBadgeComponent, SelectComponent,
     DataTableComponent, DafCellDirective, SearchToolbarComponent, ModalComponent, TranslatePipe,
-    TimePickerComponent, MultiDatePickerComponent,
+    TimePickerComponent, MultiDatePickerComponent, RowActionsMenuComponent,
   ],
   templateUrl: './regime-catalog.component.html',
   styleUrl: './regime-catalog.component.scss',
@@ -94,9 +95,9 @@ export class RegimeCatalogComponent implements OnChanges {
   readonly usage    = signal<Record<number, RegimeDetail>>({});
   readonly loading  = signal(true);
   readonly searchQuery = signal('');
-  /** « Filtrer » panel: one of the Statut badges ('' = all) and a timezone ('' = all). */
-  readonly statusFilter   = signal('');
-  readonly timezoneFilter = signal('');
+  /** Panneau « Filtrer » : badges de Statut et fuseaux cochés (vide = tous). */
+  readonly statusFilter   = signal<string[]>([]);
+  readonly timezoneFilter = signal<string[]>([]);
 
   private readonly memory = rememberAdminState('regimes.catalog', {
     searchQuery: this.searchQuery, statusFilter: this.statusFilter, timezoneFilter: this.timezoneFilter,
@@ -128,6 +129,9 @@ export class RegimeCatalogComponent implements OnChanges {
   }
 
   constructor() {
+    // L'état mémorisé peut dater d'un filtre à valeur unique : on le ramène à une liste.
+    this.statusFilter.set(filterValues(this.statusFilter()));
+    this.timezoneFilter.set(filterValues(this.timezoneFilter()));
     this.refData.getTimezones().subscribe(tzs => this.timezones.set(tzs));
   }
 
@@ -194,9 +198,9 @@ export class RegimeCatalogComponent implements OnChanges {
       tzOptions.unshift({ value: RegimeCatalogComponent.TZ_INHERITED, label: t('ADMIN.regimes.catalog.tzInherited') });
     }
     return [
-      { name: 'status', label: t('ADMIN.regimes.catalog.colStatus'), type: 'select',
+      { name: 'status', label: t('ADMIN.regimes.catalog.colStatus'), type: 'multiselect',
         placeholder: t('ADMIN.filters.all'), options: statuses },
-      { name: 'timezone', label: t('ADMIN.regimes.catalog.colTimezone'), type: 'select', searchable: true,
+      { name: 'timezone', label: t('ADMIN.regimes.catalog.colTimezone'), type: 'multiselect', searchable: true,
         placeholder: t('ADMIN.filters.all'), options: tzOptions },
     ];
   });
@@ -204,13 +208,13 @@ export class RegimeCatalogComponent implements OnChanges {
   readonly filterConfig = computed<SearchToolbarFilterConfig>(() => {
     this.translate.currentLang();
     return adminFilterConfig(this.translate, {
-      status: seedSelect(this.statusFilter()), timezone: seedSelect(this.timezoneFilter()),
+      status: this.statusFilter(), timezone: this.timezoneFilter(),
     });
   });
 
   applyFilters(r: FilterResult): void {
-    this.statusFilter.set(filterValue(r['status']));
-    this.timezoneFilter.set(filterValue(r['timezone']));
+    this.statusFilter.set(filterValues(r['status']));
+    this.timezoneFilter.set(filterValues(r['timezone']));
   }
 
   private matchesStatus(r: WorkingTimeRegime, status: string): boolean {
@@ -224,15 +228,17 @@ export class RegimeCatalogComponent implements OnChanges {
   }
 
   private matchesTimezone(r: WorkingTimeRegime, tz: string): boolean {
-    if (!tz) return true;
     return tz === RegimeCatalogComponent.TZ_INHERITED ? !r.timezone : r.timezone === tz;
   }
 
   readonly filteredRegimes = computed(() => {
     this.translate.currentLang();
-    const status = this.statusFilter();
-    const tz = this.timezoneFilter();
-    const list = this.regimes().filter(r => this.matchesStatus(r, status) && this.matchesTimezone(r, tz));
+    const statuses = this.statusFilter();
+    const zones = this.timezoneFilter();
+    // Plusieurs cases cochées dans un même filtre : il suffit qu'une seule corresponde.
+    const list = this.regimes().filter(r =>
+      (!statuses.length || statuses.some(s => this.matchesStatus(r, s)))
+      && (!zones.length || zones.some(z => this.matchesTimezone(r, z))));
     return searchRows(list, this.searchQuery(), r => [
       this.regimeName(r), r.code, this.timesLabel(r),
       r.isDefault ? this.translate.instant('ADMIN.regimes.catalog.badgeDefault') : null,
@@ -254,6 +260,7 @@ export class RegimeCatalogComponent implements OnChanges {
       { key: 'timezone', label: t('colTimezone') },
       { key: 'usage',    label: t('colUsage') },
       { key: 'status',   label: t('colStatus') },
+      rowMenuColumn(),
     ];
   });
 
@@ -283,7 +290,15 @@ export class RegimeCatalogComponent implements OnChanges {
       resetLabel: t('REQUESTS.TABLE.RESET'),
       sortLabel: t('REQUESTS.TABLE.SORT_BY'),
       emptyMessage: t('ADMIN.regimes.catalog.emptyList'),
-      actions: [
+    };
+  });
+
+  /** Actions de ligne, regroupées dans le menu ⋮ de la colonne `_actions`. */
+  readonly rowActions = computed<TableAction[]>(() => {
+    this.translate.currentLang();
+    const t = (k: string) => this.translate.instant(k);
+    const src = (row: TableRow) => row['_source'] as WorkingTimeRegime;
+    return [
         // RH-050: the editor reads /regimes/{id}/detail (ADMIN_REGIMES) — aligned on canManage().
         { id: 'edit', icon: 'edit', tooltip: t('ADMIN.regimes.common.edit'),
           hidden: () => !this.canManage(),
@@ -296,8 +311,7 @@ export class RegimeCatalogComponent implements OnChanges {
         { id: 'delete', icon: 'delete', variant: 'danger', tooltip: t('ADMIN.regimes.common.delete'),
           hidden: (row: TableRow) => !this.canManage() || src(row).isDefault,
           onClick: (row: TableRow) => this.confirmDelete(src(row)) },
-      ],
-    };
+    ];
   });
 
   onSearch(value: string): void {

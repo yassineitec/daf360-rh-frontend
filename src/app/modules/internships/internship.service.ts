@@ -93,9 +93,9 @@ export class InternshipService {
   // ── Documents ──────────────────────────────────────────────────────────────
   documents(f: DocumentFilter = {}): Observable<InternDocument[]> {
     let p = paysParams(f.paysId);
-    if (f.typeId) p = p.set('typeId', String(f.typeId));
-    if (f.internId) p = p.set('internId', String(f.internId));
-    if (f.internshipId) p = p.set('internshipId', String(f.internshipId));
+    for (const id of f.typeIds ?? []) p = p.append('typeId', String(id));
+    for (const id of f.internIds ?? []) p = p.append('internId', String(id));
+    for (const id of f.internshipIds ?? []) p = p.append('internshipId', String(id));
     if (f.q?.trim()) p = p.set('q', f.q.trim());
     return this.http.get<InternDocument[]>(`${this.base}/documents`, { params: p });
   }
@@ -260,14 +260,15 @@ function paysParams(pays: string | undefined): HttpParams {
 
 /**
  * Empty values are dropped; `paysId` (`179,64`) and `status` are repeated params (Spring
- * binds them to a `List`); `archived` is sent only when true.
+ * binds them to a `List`); `archived` is sent only when true. Type, département, encadrant :
+ * paramètres répétés aussi (`typeId=3&typeId=7`), lus un par un par le contrôleur.
  */
 export function toParams(f: InternFilter): HttpParams {
   let p = paysParams(f.paysId);
   if (f.q?.trim()) p = p.set('q', f.q.trim());
-  if (f.typeId) p = p.set('typeId', String(f.typeId));
-  if (f.departmentId) p = p.set('departmentId', String(f.departmentId));
-  if (f.supervisorId) p = p.set('supervisorId', String(f.supervisorId));
+  for (const id of f.typeIds ?? []) p = p.append('typeId', String(id));
+  for (const id of f.departmentIds ?? []) p = p.append('departmentId', String(id));
+  for (const id of f.supervisorIds ?? []) p = p.append('supervisorId', String(id));
   for (const s of f.status ?? []) p = p.append('status', s);
   if (f.from) p = p.set('from', f.from);
   if (f.to) p = p.set('to', f.to);

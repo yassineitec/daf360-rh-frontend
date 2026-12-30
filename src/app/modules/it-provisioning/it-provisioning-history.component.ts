@@ -63,6 +63,12 @@ function sortHistory(items: ProvisioningListItem[], sort: ProvisioningSort | nul
   });
 }
 
+/** Valeurs cochées d'un multiselect (`daf-filter` renvoie parfois une chaîne seule). */
+function many(v: unknown): string[] {
+  if (Array.isArray(v)) return v.filter((x): x is string => typeof x === 'string' && x !== '');
+  return typeof v === 'string' && v !== '' ? [v] : [];
+}
+
 /** Local calendar day as `yyyy-MM-dd` — `toISOString()` would shift it to UTC. */
 function toIsoDay(d: Date): string {
   const pad = (n: number) => String(n).padStart(2, '0');
@@ -154,8 +160,8 @@ export class ItProvisioningHistoryComponent implements OnInit {
   readonly profileFilter  = signal<string[]>([]);
   /** Applied positions (`NO_POSITION` = none); empty = no constraint. */
   readonly positionFilter = signal<string[]>([]);
-  /** `Users.id` of whoever completed the file, as a string ('' = anyone). */
-  readonly completedByFilter = signal('');
+  /** `Users.id` de qui a clôturé le dossier, en chaînes ; vide = n'importe qui. */
+  readonly completedByFilter = signal<string[]>([]);
   readonly currentPage    = signal(0);
   readonly pageSize       = signal(PAGE_SIZE);
   readonly pageSizeOptions = PAGE_SIZE_OPTIONS;
@@ -197,7 +203,7 @@ export class ItProvisioningHistoryComponent implements OnInit {
     this.startRange.set(s.startRange);
     this.profileFilter.set(s.profileFilter);
     this.positionFilter.set(s.positionFilter);
-    this.completedByFilter.set(s.completedByFilter);
+    this.completedByFilter.set(many(s.completedByFilter)); // ancien état : une seule chaîne
     this.sort.set(s.sort);
     this.currentPage.set(s.page);
     this.pageSize.set(s.pageSize);
@@ -276,7 +282,7 @@ export class ItProvisioningHistoryComponent implements OnInit {
         && startIn(r.expectedStartDate)
         && matchesProfile(r, profiles)
         && matchesPosition(r, positions)
-        && (!completedBy || String(r.completedBy) === completedBy);
+        && (!completedBy.length || completedBy.includes(String(r.completedBy)));
     });
   });
 
@@ -295,7 +301,7 @@ export class ItProvisioningHistoryComponent implements OnInit {
   readonly emptyMessage = computed(() => {
     this.translate.currentLang();
     const filtered = !!this.search().trim() || !!this.completedRange() || !!this.startRange()
-      || !!this.profileFilter().length || !!this.positionFilter().length || !!this.completedByFilter();
+      || !!this.profileFilter().length || !!this.positionFilter().length || !!this.completedByFilter().length;
     return this.translate.instant(filtered
       ? 'IT_PROVISIONING.HISTORY.EMPTY_FILTERED'
       : 'IT_PROVISIONING.HISTORY.EMPTY');
@@ -328,7 +334,7 @@ export class ItProvisioningHistoryComponent implements OnInit {
       {
         name: 'completedBy',
         label: t('IT_PROVISIONING.HISTORY.FILTER_COMPLETED_BY'),
-        type: 'select',
+        type: 'multiselect',
         searchable: true,
         placeholder: t('IT_PROVISIONING.HISTORY.FILTER_COMPLETED_BY_ANY'),
         options: completedByOptions(this.items()),
@@ -359,7 +365,7 @@ export class ItProvisioningHistoryComponent implements OnInit {
       initialValues: {
         profile:     this.profileFilter(),
         position:    this.positionFilter(),
-        completedBy: this.completedByFilter() ? [this.completedByFilter()] : [],
+        completedBy: this.completedByFilter(),
         completed:   this.completedRange(),
         startDate:   this.startRange(),
       },
@@ -389,7 +395,7 @@ export class ItProvisioningHistoryComponent implements OnInit {
     const list = (key: string) => Array.isArray(result[key]) ? result[key] as string[] : [];
     this.profileFilter.set(list('profile'));
     this.positionFilter.set(list('position'));
-    this.completedByFilter.set(typeof result['completedBy'] === 'string' ? result['completedBy'] : '');
+    this.completedByFilter.set(many(result['completedBy']));
     this.completedRange.set(dates('completed'));
     this.startRange.set(dates('startDate'));
     this.currentPage.set(0);

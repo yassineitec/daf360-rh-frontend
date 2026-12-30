@@ -75,20 +75,21 @@ export class CandidateService {
   }
 
   getCandidates(filter: CandidateListQuery): Observable<PageResponse<CandidateListItem>> {
-    const params: Record<string, string | number | boolean> = {};
-    if (filter.paysId)          params['paysId']  = filter.paysId;
-    if (filter.status)          params['status']  = filter.status;
-    if (filter.stage)           params['stage']   = filter.stage;
-    if (filter.search)          params['search']  = filter.search;
-    if (filter.departmentId)    params['departmentId'] = filter.departmentId;
-    if (filter.demandId)        params['demandId']     = filter.demandId;
-    if (filter.spontaneous)     params['spontaneous']  = true;
-    if (filter.createdFrom)     params['createdFrom']  = filter.createdFrom;
-    if (filter.createdTo)       params['createdTo']    = filter.createdTo;
-    if (filter.sort)            params['sort']    = filter.sort;
-    if (filter.page != null)    params['page']    = filter.page;
-    if (filter.size != null)    params['size']    = filter.size;
-    return this.http.get<PageResponse<CandidateListItem>>(this.base, { params });
+    let p = new HttpParams();
+    if (filter.paysId)          p = p.set('paysId',  filter.paysId);
+    if (filter.stage)           p = p.set('stage',   filter.stage);
+    if (filter.search)          p = p.set('search',  filter.search);
+    // Multi-sélection : un paramètre répété par valeur, jamais joint par des virgules.
+    for (const v of [filter.status, ...(filter.statuses ?? [])]) if (v) p = p.append('status', v);
+    for (const v of [filter.departmentId, ...(filter.departmentIds ?? [])]) if (v) p = p.append('departmentId', v);
+    for (const v of [filter.demandId, ...(filter.demandIds ?? [])]) if (v) p = p.append('demandId', v);
+    if (filter.spontaneous)     p = p.set('spontaneous', true);
+    if (filter.createdFrom)     p = p.set('createdFrom', filter.createdFrom);
+    if (filter.createdTo)       p = p.set('createdTo',   filter.createdTo);
+    if (filter.sort)            p = p.set('sort',    filter.sort);
+    if (filter.page != null)    p = p.set('page',    filter.page);
+    if (filter.size != null)    p = p.set('size',    filter.size);
+    return this.http.get<PageResponse<CandidateListItem>>(this.base, { params: p });
   }
 
   /**
@@ -142,8 +143,9 @@ export class CandidateService {
    * [from, to] (yyyy-MM-dd, both included; none = the last 12 months). Errors kept: the tab
    * says when the history could not be loaded.
    */
-  getGlobalHistory(from?: string | null, to?: string | null): Observable<CandidateHistoryItem[]> {
+  getGlobalHistory(from?: string | null, to?: string | null, pays?: string): Observable<CandidateHistoryItem[]> {
     let params = new HttpParams();
+    if (pays) params = params.set('paysId', pays);   // drapeaux de la navbar (`179,64`)
     if (from) params = params.set('from', from);
     if (to)   params = params.set('to', to);
     return this.http.get<CandidateHistoryItem[]>(this.base + '/history', { params });

@@ -12,10 +12,14 @@ export interface EmployeeListParams {
   pays?:         string;
   /** employee_profiles.payroll_matricule, recherche partielle. */
   matricule?:    string;
-  department?:   string;
-  grade?:        string;
-  status?:       string;
-  contract?:     string;
+  /**
+   * Multi-sélection : envoyées en paramètres répétés (`department=a&department=b`), jamais
+   * jointes par des virgules — certains libellés en contiennent une.
+   */
+  department?:   string[];
+  grade?:        string[];
+  status?:       string[];
+  contract?:     string[];
   /** ISO `yyyy-MM-dd`; the backend parses with @DateTimeFormat(ISO.DATE). */
   hireDateFrom?: string;
   hireDateTo?:   string;
@@ -53,7 +57,7 @@ export interface FilterOptions {
 }
 
 /**
- * `GET /profiles/employees/stats` — counted over the list's default perimeter, pays filter only.
+ * `GET /profiles/employees/stats` — counted with the list's criteria (pays, search, filters).
  */
 export interface EmployeeStats {
   total:   number;
@@ -89,10 +93,13 @@ export class ProfileListService {
       `${this.base}/profiles/employees`, { params: p });
   }
 
-  /** The KPI row — follows the pays filter only (`pays` is the numeric pays_id, as for the list). */
-  getStats(pays?: string): Observable<EmployeeStats> {
-    const params = pays ? new HttpParams().set('pays', pays) : undefined;
-    return this.http.get<EmployeeStats>(`${this.base}/profiles/employees/stats`, { params });
+  /**
+   * The KPI row — the list's own criteria (pays, search, panel filters), without paging or
+   * sort: the cards count the whole filtered result, every page included.
+   */
+  getStats(params: Omit<EmployeeListParams, 'page' | 'size' | 'sort'>): Observable<EmployeeStats> {
+    return this.http.get<EmployeeStats>(`${this.base}/profiles/employees/stats`,
+      { params: this.filterParams({ ...params, page: 0, size: 0 }) });
   }
 
   /** Everything but paging and sort. */
@@ -101,10 +108,10 @@ export class ProfileListService {
     if (params.search)       p = p.set('search',       params.search);
     if (params.pays)         p = p.set('pays',         params.pays);
     if (params.matricule)    p = p.set('matricule',    params.matricule);
-    if (params.department)   p = p.set('department',   params.department);
-    if (params.grade)        p = p.set('grade',        params.grade);
-    if (params.status)       p = p.set('status',       params.status);
-    if (params.contract)     p = p.set('contract',     params.contract);
+    for (const v of params.department ?? []) p = p.append('department', v);
+    for (const v of params.grade      ?? []) p = p.append('grade',      v);
+    for (const v of params.status     ?? []) p = p.append('status',     v);
+    for (const v of params.contract   ?? []) p = p.append('contract',   v);
     if (params.hireDateFrom) p = p.set('hireDateFrom', params.hireDateFrom);
     if (params.hireDateTo)   p = p.set('hireDateTo',   params.hireDateTo);
     if (params.includeInactive) p = p.set('includeInactive', true);

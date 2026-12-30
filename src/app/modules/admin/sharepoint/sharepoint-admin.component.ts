@@ -6,14 +6,15 @@ import { inHeaderPays, injectHeaderPays } from '../../../core/header-pays';
 import {
   ButtonComponent, DataTableComponent, DafCellDirective, FormFieldComponent,
   ModalRef, ModalService, PaginationComponent, PaginationConfig, SelectComponent,
-  SearchToolbarComponent, SortDirection, StatusBadgeComponent, TableColumn, TableConfig, TableRow,
+  SearchToolbarComponent, SortDirection, StatusBadgeComponent, TableAction, TableColumn, TableConfig, TableRow,
   TabItem, TabsComponent, ToggleComponent, FilterField, FilterResult, SearchToolbarFilterConfig,
 } from '@khalilrebhiitec/daf360';
-import { adminFilterConfig, filterValue, seedSelect } from '../admin-filters';
+import { adminFilterConfig, filterValues } from '../admin-filters';
 import type { BadgeVariant, SelectOption } from '@khalilrebhiitec/daf360';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { FolderPickerComponent } from './folder-picker.component';
 import { BodyPortalDirective } from '../../../shared/body-portal.directive';
+import { RowActionsMenuComponent, rowMenuColumn } from '../../../shared/row-actions-menu.component';
 import { ActivityFeedComponent } from '../../../shared/history/activity-feed.component';
 import { DrawerComponent, type DrawerConfig } from '@khalilrebhiitec/daf360';
 import { rememberAdminState } from '../admin-section-state';
@@ -86,7 +87,7 @@ const STATUS_VARIANTS: Record<SharePointStatus, BadgeVariant> = {
     ButtonComponent, FormFieldComponent, SelectComponent, StatusBadgeComponent,
     DataTableComponent, DafCellDirective, FolderPickerComponent, TabsComponent,
     PaginationComponent, SearchToolbarComponent, ToggleComponent, TranslatePipe, PageGuideComponent,
-    DrawerComponent, ActivityFeedComponent, BodyPortalDirective,
+    DrawerComponent, ActivityFeedComponent, BodyPortalDirective, RowActionsMenuComponent,
   ],
   template: `
     <rh-page-guide storageKey="admin-sharepoint" [steps]="guideSteps" (tabChange)="onGuideTab($event)" />
@@ -175,6 +176,9 @@ const STATUS_VARIANTS: Record<SharePointStatus, BadgeVariant> = {
                   }
                 </div>
               }
+            </ng-template>
+            <ng-template dafCell="_actions" let-row>
+              <rh-row-actions [actions]="pathRowActions()" [row]="row" />
             </ng-template>
           </daf-data-table>
         </div>
@@ -426,6 +430,9 @@ const STATUS_VARIANTS: Record<SharePointStatus, BadgeVariant> = {
               } @else {
                 <span class="spa-detail">—</span>
               }
+            </ng-template>
+            <ng-template dafCell="_actions" let-row>
+              <rh-row-actions [actions]="employeeRowActions()" [row]="row" />
             </ng-template>
           </daf-data-table>
         </div>
@@ -848,8 +855,8 @@ export class SharePointAdminComponent implements OnInit {
   readonly employeesSort = signal<TableSort | null>(null);
   /** Employees toolbar search — filters the whole list, before sort and paging. */
   readonly employeesSearch = signal('');
-  /** Employees « Filtrer » panel: one status ('NEVER' = never looked up, '' = all). */
-  readonly employeesStatusFilter = signal('');
+  /** Panneau « Filtrer » des employés : statuts cochés ('NEVER' = jamais recherché, vide = tous). */
+  readonly employeesStatusFilter = signal<string[]>([]);
 
   // ── Mémoire de la section ──────────────────────────────────────────────────
   /**
@@ -1257,10 +1264,26 @@ export class SharePointAdminComponent implements OnInit {
     { key: 'isoCode',      label: this.i18n.instant('ADMIN.sharepoint.paths.country'), width: '150px', sortable: true, type: 'custom' },
     { key: 'docKind',      label: this.i18n.instant('ADMIN.sharepoint.kindLabel'),     width: '190px', sortable: true },
     { key: 'pathTemplate', label: this.i18n.instant('ADMIN.sharepoint.paths.template'), sortable: true },
+    rowMenuColumn(),
   ]);
 
-  /** Native `TableConfig.actions`, not a hand-placed `_actions` column — same convention
-   * as the other admin catalog tables (see document-templates-admin.component.ts). */
+  /** Actions de ligne des chemins, regroupées dans le menu ⋮ de la colonne `_actions`. */
+  readonly pathRowActions = computed<TableAction[]>(() => {
+    this.i18n.currentLang();
+    return [
+      {
+        id: 'edit', icon: 'edit',
+        tooltip: this.i18n.instant('ADMIN.sharepoint.paths.edit'),
+        onClick: (row: TableRow) => this.openPathForm(row['_source'] as SharePointLocation),
+      },
+      {
+        id: 'delete', icon: 'delete', variant: 'danger',
+        tooltip: this.i18n.instant('ADMIN.sharepoint.paths.delete'),
+        onClick: (row: TableRow) => this.deletePath(row['_source'] as SharePointLocation),
+      },
+    ];
+  });
+
   readonly pathTableConfig = computed<TableConfig>(() => {
     const t = (k: string) => this.i18n.instant(k);
     // A seed read once by the table — tracking it would rebuild the config on every header click.
@@ -1282,18 +1305,6 @@ export class SharePointAdminComponent implements OnInit {
     // Rows are one client-side page; this component sorts the whole list (sortByColumn).
     manualSort:        true,
     ...(sort ? { defaultSort: sort } : {}),
-    actions: [
-      {
-        id: 'edit', icon: 'edit',
-        tooltip: this.i18n.instant('ADMIN.sharepoint.paths.edit'),
-        onClick: (row: TableRow) => this.openPathForm(row['_source'] as SharePointLocation),
-      },
-      {
-        id: 'delete', icon: 'delete', variant: 'danger',
-        tooltip: this.i18n.instant('ADMIN.sharepoint.paths.delete'),
-        onClick: (row: TableRow) => this.deletePath(row['_source'] as SharePointLocation),
-      },
-    ],
     };
   });
 
@@ -1454,10 +1465,31 @@ export class SharePointAdminComponent implements OnInit {
       : []),
     { key: 'status',        label: this.i18n.instant('ADMIN.sharepoint.employees.status'), width: '150px', sortable: true },
     { key: 'folderSegment', label: this.i18n.instant('ADMIN.sharepoint.employees.folder'), sortable: true },
+    rowMenuColumn(),
   ]);
 
-  /** Native `TableConfig.actions`, not a hand-placed `_actions` column — same convention
-   * as the paths table above and the other admin catalog tables. */
+  /** Actions de ligne des employés, regroupées dans le menu ⋮ de la colonne `_actions`. */
+  readonly employeeRowActions = computed<TableAction[]>(() => {
+    this.i18n.currentLang();
+    return [
+      {
+        id: 'diagnose', icon: 'troubleshoot',
+        tooltip: this.i18n.instant('ADMIN.sharepoint.employees.diagnose'),
+        onClick: (row: TableRow) => this.diagnoseFrom(row['_source'] as EmployeeFolderRow),
+      },
+      {
+        id: 'pin', icon: 'edit_note',
+        tooltip: this.i18n.instant('ADMIN.sharepoint.employees.pin'),
+        onClick: (row: TableRow) => this.openPinForm(row['_source'] as EmployeeFolderRow),
+      },
+      {
+        id: 'reset', icon: 'restart_alt',
+        tooltip: this.i18n.instant('ADMIN.sharepoint.employees.reset'),
+        onClick: (row: TableRow) => this.resetEmployee(row['_source'] as EmployeeFolderRow),
+      },
+    ];
+  });
+
   readonly employeeTableConfig = computed<TableConfig>(() => {
     const t = (k: string) => this.i18n.instant(k);
     // A seed read once by the table — tracking it would rebuild the config on every header click.
@@ -1479,23 +1511,6 @@ export class SharePointAdminComponent implements OnInit {
     // Rows are one client-side page; this component sorts the whole list (sortByColumn).
     manualSort:        true,
     ...(sort ? { defaultSort: sort } : {}),
-    actions: [
-      {
-        id: 'diagnose', icon: 'troubleshoot',
-        tooltip: this.i18n.instant('ADMIN.sharepoint.employees.diagnose'),
-        onClick: (row: TableRow) => this.diagnoseFrom(row['_source'] as EmployeeFolderRow),
-      },
-      {
-        id: 'pin', icon: 'edit_note',
-        tooltip: this.i18n.instant('ADMIN.sharepoint.employees.pin'),
-        onClick: (row: TableRow) => this.openPinForm(row['_source'] as EmployeeFolderRow),
-      },
-      {
-        id: 'reset', icon: 'restart_alt',
-        tooltip: this.i18n.instant('ADMIN.sharepoint.employees.reset'),
-        onClick: (row: TableRow) => this.resetEmployee(row['_source'] as EmployeeFolderRow),
-      },
-    ],
     };
   });
 
@@ -1517,7 +1532,7 @@ export class SharePointAdminComponent implements OnInit {
     this.i18n.currentLang();
     const t = (k: string) => this.i18n.instant(k);
     return [
-      { name: 'status', label: t('ADMIN.sharepoint.employees.status'), type: 'select',
+      { name: 'status', label: t('ADMIN.sharepoint.employees.status'), type: 'multiselect',
         placeholder: t('ADMIN.filters.all'),
         options: this.tally().map(s => ({ value: s.status, label: t('ADMIN.sharepoint.status.' + s.status) })) },
     ];
@@ -1525,11 +1540,11 @@ export class SharePointAdminComponent implements OnInit {
 
   readonly employeesFilterConfig = computed<SearchToolbarFilterConfig>(() => {
     this.i18n.currentLang();
-    return adminFilterConfig(this.i18n, { status: seedSelect(this.employeesStatusFilter()) });
+    return adminFilterConfig(this.i18n, { status: filterValues(this.employeesStatusFilter()) });
   });
 
   applyEmployeesFilters(r: FilterResult): void {
-    this.employeesStatusFilter.set(filterValue(r['status']));
+    this.employeesStatusFilter.set(filterValues(r['status']));
     this.employeesCurrentPage.set(0);
   }
 
@@ -1556,10 +1571,11 @@ export class SharePointAdminComponent implements OnInit {
   readonly filteredEmployees = computed(() => {
     this.i18n.currentLang();
     const t = (k: string) => this.i18n.instant(k);
-    const status = this.employeesStatusFilter();
+    // filterValues : l'état mémorisé peut encore être une valeur unique.
+    const statuses = filterValues(this.employeesStatusFilter());
     const multi = this.multiPays();
     const all = this.visibleEmployees();
-    const list = status ? all.filter(e => (e.status ?? 'NEVER') === status) : all;
+    const list = statuses.length ? all.filter(e => statuses.includes(e.status ?? 'NEVER')) : all;
     return searchRows(list, this.employeesSearch(), e => [
       e.fullName,
       multi ? this.paysName(this.paysOfEmployee(e), e.paysIso) : null,

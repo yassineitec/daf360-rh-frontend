@@ -188,8 +188,8 @@
             "A": "Par défaut, la liste ne montre que l'effectif présent (actifs, en congé, en mission). Ouvrez « Filtres avancés » et cochez « Inclure les profils sortis » pour voir aussi le pré-onboarding, l'offboarding, les sortis et les archivés. Vous pouvez aussi choisir directement un statut."
           },
           "COUNTERS": {
-            "Q": "Pourquoi les compteurs des Profils ne changent-ils pas quand je filtre ?",
-            "A": "Les quatre compteurs du haut ne suivent que le filtre Pays. La recherche et les autres filtres (département, grade, statut, contrat, date d'embauche) ne modifient que la liste."
+            "Q": "Sur quoi portent les compteurs des Profils ?",
+            "A": "Les quatre compteurs du haut suivent le pays, la recherche et tous les filtres (département, grade, statut, contrat, date d'embauche…). Ils comptent tout le résultat filtré, toutes pages comprises, pas seulement la page affichée."
           },
           "EDIT": {
             "Q": "Pourquoi je ne vois pas l'icône crayon « Modifier » ?",
@@ -691,15 +691,15 @@
           },
           "BALANCE": {
             "Q": "Où voir le solde de congés du collaborateur ?",
-            "A": "Ouvrez la demande dans « À traiter » : le détail affiche « Soldes du collaborateur » (congés, maladie, télétravail), avec le solde utilisé par ce type mis en avant."
+            "A": "Ouvrez la demande dans « En attente de validation » : le détail affiche « Soldes du collaborateur » (congés, maladie, télétravail), avec le solde utilisé par ce type mis en avant."
           },
           "MISSING": {
             "Q": "Pourquoi je ne vois pas une demande de congé ?",
-            "A": "« À traiter » ne montre que les demandes dont vous êtes le responsable ou le suppléant, et s'ouvre sur l'état « En attente » : choisissez « Tous » dans « Filtrer » pour voir aussi les demandes déjà traitées."
+            "A": "« En attente de validation » ne montre que les demandes dont vous êtes le responsable ou le suppléant, et s'ouvre sur l'état « En attente » : choisissez « Tous » dans « Filtrer » pour voir aussi les demandes déjà traitées."
           },
           "UNDO": {
             "Q": "Peut-on annuler une validation de congé ?",
-            "A": "Pas depuis « À traiter » : valider et refuser sont définitifs. Sur « Tous les congés », « Archiver » une demande validée la retire des listes et recrédite ses jours (selon vos droits)."
+            "A": "Pas depuis « En attente de validation » : valider et refuser sont définitifs. Sur « Historique », « Archiver » une demande validée la retire des listes et recrédite ses jours (selon vos droits)."
           },
           "DAYS": {
             "Q": "Comment sont comptés les jours de congé (fériés, demi-journées) ?",
@@ -739,7 +739,7 @@
         "CONGES_TEAM": {
           "WHO": {
             "Q": "Qui apparaît dans « Mon équipe » ?",
-            "A": "Tous les collaborateurs placés sous vous dans la hiérarchie des rôles. La page sert à consulter leur historique : pour valider ou refuser, passez par « À traiter »."
+            "A": "Tous les collaborateurs placés sous vous dans la hiérarchie des rôles. La page sert à consulter leur historique : pour valider ou refuser, passez par « En attente de validation »."
           },
           "STATES": {
             "Q": "Que signifient les états d'une demande de congé ?",
@@ -752,12 +752,12 @@
         },
         "CONGES_GLOBAL": {
           "WHO": {
-            "Q": "Que montre « Tous les congés » ?",
+            "Q": "Que montre « Historique » ?",
             "A": "Toutes les demandes des pays que couvre votre rôle, quel que soit le responsable. C'est la seule page où l'on peut archiver une demande."
           },
           "ARCHIVE": {
             "Q": "Comment archiver une demande de congé ?",
-            "A": "Sur « Tous les congés », « Archiver » sur la demande, puis confirmez. Elle sort des listes actives ; si elle était validée, ses jours sont recrédités au collaborateur. Un archivage ne s'annule pas."
+            "A": "Sur « Historique », « Archiver » sur la demande, puis confirmez. Elle sort des listes actives ; si elle était validée, ses jours sont recrédités au collaborateur. Un archivage ne s'annule pas."
           },
           "TYPES": {
             "Q": "Où configurer les types de congé ?",
@@ -3936,7 +3936,7 @@
     "TEAM": {
       "WELCOME": {
         "TITLE": "Les congés de mon équipe",
-        "TEXT": "L'historique des demandes de vos collaborateurs, c'est-à-dire de tous ceux placés sous vous dans la hiérarchie. Cette page sert à consulter : les décisions se prennent dans « À traiter »."
+        "TEXT": "L'historique des demandes de vos collaborateurs, c'est-à-dire de tous ceux placés sous vous dans la hiérarchie. Cette page sert à consulter : les décisions se prennent dans « En attente de validation »."
       },
       "KPIS": {
         "TITLE": "Les compteurs",
@@ -3957,7 +3957,7 @@
     },
     "GLOBAL": {
       "WELCOME": {
-        "TITLE": "Tous les congés",
+        "TITLE": "Historique des congés",
         "TEXT": "L'historique de toutes les demandes des pays que couvre votre rôle. C'est aussi ici qu'on archive une demande."
       },
       "KPIS": {
@@ -4852,7 +4852,7 @@
       },
       "KPIS": {
         "TITLE": "Les compteurs",
-        "TEXT": "Total des collaborateurs, arrivées des 3 derniers mois, répartition par statut (actifs, en congé, en mission) et par contrat (CDI, CDD, autres). Ils ne suivent que le filtre Pays : la recherche et les autres filtres ne les modifient pas."
+        "TEXT": "Total des collaborateurs, arrivées des 3 derniers mois, répartition par statut (actifs, en congé, en mission) et par contrat (CDI, CDD, autres). Ils suivent le pays, la recherche et les filtres, et comptent tout le résultat, toutes pages comprises."
       },
       "SEARCH": {
         "TITLE": "Recherche, filtres et affichage",
@@ -5129,7 +5129,7 @@
     },
     "KPI": {
       "TOTAL": "Total collaborateurs",
-      "TOTAL_HELP": "Collaborateurs en service (actifs, en congé, en mission) et comptes sans fiche RH, sur votre périmètre. Suit uniquement le filtre Pays de la liste.",
+      "TOTAL_HELP": "Collaborateurs en service (actifs, en congé, en mission) et comptes sans fiche RH, sur votre périmètre. Suit le pays, la recherche et les filtres de la liste, toutes pages comprises.",
       "RECENT_HIRES": "Arrivées récentes",
       "RECENT_HIRES_HELP": "Collaborateurs embauchés au cours des 3 derniers mois, aujourd'hui compris.",
       "CDI": "CDI",
@@ -6561,6 +6561,50 @@
     }
   },
   "ADMIN": {
+    "soldeConge": {
+      "applyMonth": "Appliquer le mois",
+      "applyTitle": "Ajouter l'acquisition du mois",
+      "applyMessage": "Les jours de congé et de maladie configurés ici seront ajoutés au solde de chaque collaborateur actif pour {{month}}. Ceux qui les ont déjà reçus pour ce mois ne seront pas crédités une seconde fois.",
+      "applyConfirm": "Ajouter aux soldes",
+      "applied": "{{month}} : congé ajouté à {{conge}} collaborateur(s), maladie à {{maladie}}.",
+      "appliedNothing": "{{month}} : déjà appliqué, aucun solde modifié.",
+      "applyError": "Impossible d'appliquer l'acquisition du mois.",
+      "addCountry": "Ajouter un pays",
+      "addTitle": "Ajouter un pays",
+      "fieldCountry": "Pays",
+      "pickCountry": "Choisir un pays",
+      "loadingCountries": "Chargement des pays…",
+      "noCountryLeft": "Tous les pays de votre périmètre sont déjà listés.",
+      "errLoadCountries": "Impossible de charger la liste des pays.",
+      "TAB": "Solde congé",
+      "intro": "Ce qu'un collaborateur acquiert chaque mois dans son entité : jours de congé, jours de maladie et heures d'autorisation. Un champ vide signifie « non configuré ».",
+      "colCountry": "Entité",
+      "colEmployees": "Collaborateurs",
+      "colConge": "Congé / mois",
+      "colMaladie": "Maladie / mois",
+      "colAutorisation": "Autorisation / mois",
+      "notSet": "Non configuré",
+      "days": "{{n}} j",
+      "perYear": "soit {{n}} j / an",
+      "edit": "Modifier",
+      "modalTitle": "Solde congé mensuel",
+      "modalIntro": "Saisissez ce qui est acquis par mois. Les jours acceptent jusqu'à 2 décimales (ex. 2,5 j → 30 j / an).",
+      "employees": "{{n}} collaborateur(s) actif(s)",
+      "fieldConge": "Congé payé (jours / mois)",
+      "fieldMaladie": "Maladie (jours / mois)",
+      "fieldAutorisation": "Autorisation (heures / mois)",
+      "hintAutorisation": "Durée d'autorisation acquise chaque mois. × pour la retirer.",
+      "emptyMeansNotSet": "Vide = non configuré",
+      "errRange": "Entre 0 et 31 jours, 2 décimales au plus.",
+      "clear": "Non configuré",
+      "ok": "OK",
+      "cancel": "Annuler",
+      "save": "Enregistrer",
+      "saved": "Solde congé enregistré.",
+      "errLoad": "Impossible de charger les soldes de congé.",
+      "errSave": "Impossible d'enregistrer le solde de congé.",
+      "empty": "Aucune entité dans votre périmètre."
+    },
     "CANDIDATE_EMAILS": {
       "TITLE": "Modèles d'emails candidats",
       "INTRO": "Texte des emails envoyés aux candidats, pour cette entité. Au moment de l'envoi, RH voit l'email préparé à partir de ce modèle et peut le modifier pour cet envoi. Les jetons entre accolades sont remplacés par les valeurs du candidat et de l'offre.",
@@ -9592,7 +9636,6 @@
     "MY_INTERVIEWS": "Mes entretiens",
     "ABSENCES": "Absences",
     "ABSENCES_REPORTING": "Suivi",
-    "ABSENCES_STATS": "Statistiques",
     "SECTION_LABEL": "NAVIGATION RH",
     "ACCUEIL": "Accueil",
     "PROFILES": "Profils",
@@ -9614,22 +9657,23 @@
     "CDI_CONVERSIONS": "Passages en CDI",
     "REQUESTS_HISTORY": "Historique demande",
     "CONGES": "Congés",
-    "CONGES_INBOX": "À traiter",
+    "CONGES_INBOX": "En attente de validation",
+    "REGULARISATIONS": "Régularisation",
     "CONGES_SETTLE": "Régularisations",
     "CONGES_TEAM": "Mon équipe",
-    "CONGES_GLOBAL": "Tous les congés",
+    "CONGES_GLOBAL": "Historique",
     "CONGES_MODIF_MANAGER": "Modifications à valider",
     "CONGES_MODIF_HR": "Modifications — RH",
     "AUTORISATIONS": "Autorisations",
-    "AUTORISATIONS_QUEUE": "À traiter",
+    "AUTORISATIONS_QUEUE": "En attente de validation",
     "AUTORISATIONS_MINE": "Mes autorisations",
     "AUTORISATIONS_TEAM": "Mon équipe",
-    "AUTORISATIONS_GLOBAL": "Toutes",
+    "AUTORISATIONS_GLOBAL": "Historique",
     "TELETRAVAIL": "Télétravail",
-    "TELETRAVAIL_QUEUE": "À traiter",
+    "TELETRAVAIL_QUEUE": "En attente de validation",
     "TELETRAVAIL_MINE": "Mes demandes",
     "TELETRAVAIL_TEAM": "Mon équipe",
-    "TELETRAVAIL_GLOBAL": "Toutes",
+    "TELETRAVAIL_GLOBAL": "Historique",
     "MISSIONS_MANAGE": "Gestion des missions",
     "MISSIONS_EXPENSES": "Frais des missions",
     "INTERNSHIPS_GROUP": "Stages",
@@ -10290,6 +10334,7 @@
       "REJECT": "Refuser",
       "CONFIRM": "Confirmer",
       "REJECT_INTRO": "Le motif sera visible par le collaborateur.",
+      "TYPES": { "MODIFICATION": "Modification", "ANNULATION": "Annulation" },
       "CONFIRM_FORWARD": "La demande de {{employee}} sera transmise aux RH. Le congé n'est pas encore modifié.",
       "CONFIRM_APPLY": "Le congé de {{employee}} sera déplacé et son solde ajusté de {{days}} jour(s).",
       "CONFIRM_APPLY_CANCEL": "Le congé de {{employee}} sera annulé et {{days}} jour(s) lui seront restitués.",
@@ -10464,6 +10509,7 @@
     "ERR_ACTION": "L'opération n'a pas pu être effectuée."
   },
   "COMMON": {
+    "rowActions": "Actions de la ligne",
     "exportExcel": "Exporter (Excel)",
     "exportError": "L'export a échoué.",
     "close": "Fermer",
@@ -10542,6 +10588,7 @@
     "EMPTY": "Aucune action enregistrée sur cette période.",
     "EMPTY_FILTERED": "Aucune action ne correspond à la recherche ou aux filtres.",
     "DEFAULT_WINDOW": "Sans période choisie : les 12 derniers mois.",
+    "TRUNCATED": "Seules les {{n}} actions les plus récentes de la période sont affichées. Choisissez une période plus courte dans Filtres pour voir les plus anciennes.",
     "FILTERS": {
       "TITLE": "Filtres",
       "APPLY": "Appliquer",

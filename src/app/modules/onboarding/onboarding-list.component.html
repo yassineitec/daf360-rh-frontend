@@ -49,7 +49,7 @@
   @if (activeTab() === 'history') {
     <div role="tabpanel" [id]="tabsRef.panelId('history')" [attr.aria-labelledby]="tabsRef.tabId('history')">
       <rh-lifecycle-history-table
-        [source]="historySource"
+        [source]="historySource()"
         [labels]="historyLabels"
         [avatar]="historyAvatar"
         (open)="openHistory($event)" />

@@ -1,5 +1,5 @@
 import { Component, computed, effect, inject, OnInit, signal, untracked, viewChild } from '@angular/core';
-import { catchError, of, Subscription } from 'rxjs';
+import { catchError, forkJoin, map, of, Subscription } from 'rxjs';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
   ButtonComponent, FilterField, FilterResult, MetricCardComponent, PageComponent, PageHeaderComponent,
@@ -18,7 +18,7 @@ import { NoticeComponent } from '../../../shared/notice.component';
 import { InternshipService } from '../internship.service';
 import { InternDocument, InternListRow, Internship } from '../internship.model';
 import { INTERN_PERMS } from '../internship-access';
-import { errorMessage, fullName } from '../internship-display';
+import { errorMessage, fullName, many, manyIds } from '../internship-display';
 import { InternDocumentsPanelComponent } from '../dossier/intern-documents-panel.component';
 import { DocumentUploadModalComponent } from './document-upload-modal.component';
 
@@ -89,7 +89,10 @@ const GUIDE_STEPS: GuideStep[] = [
 
       <div data-guide="items">
         <rh-intern-documents-panel
-          [documents]="paged()"
+          [documents]="documents()"
+          [page]="currentPage()"
+          [pageSize]="pageSize()"
+          (sortChanged)="currentPage.set(0)"
           [loading]="loading()"
           [showIntern]="true"
           [skeletonRows]="pageSize()"
@@ -134,9 +137,10 @@ export class InternDocumentsPageComponent implements OnInit {
   readonly uploading = signal(false);
 
   readonly search = signal('');
-  readonly typeFilter = signal('');
-  readonly internFilter = signal('');
-  readonly internshipFilter = signal<number | null>(null);
+  /** Multi-sélection (2026-12-29) : ids cochés, vide = tous. */
+  readonly typeFilter = signal<string[]>([]);
+  readonly internFilter = signal<string[]>([]);
+  readonly internshipFilter = signal<number[]>([]);
   readonly currentPage = signal(0);
   readonly pageSize = signal(20);
   readonly pageSizeOptions = PAGE_SIZE_OPTIONS;
@@ -159,11 +163,17 @@ export class InternDocumentsPageComponent implements OnInit {
   });
 
   ngOnInit(): void {
+    // Un état mémorisé avant la multi-sélection porte une valeur seule (chaîne, nombre ou null).
+    this.typeFilter.set(many(this.typeFilter()));
+    this.internFilter.set(many(this.internFilter()));
+    const saved: unknown = this.internshipFilter();
+    this.internshipFilter.set(Array.isArray(saved) ? manyIds(saved.map(String))
+      : typeof saved === 'number' && saved > 0 ? [saved] : []);
     this.load();
     this.loadInterns();
     this.lists.getListValues('INTERN_DOCUMENT_TYPE').pipe(catchError(() => of([] as ListValue[])))
       .subscribe(v => this.types.set(v));
-    if (this.internFilter()) this.loadInternInternships(Number(this.internFilter()));
+    if (this.internFilter().length) this.loadInternInternships(this.internFilter());
   }
 
   /** Every intern of the scope, archived included (filter + read-only marking). */
@@ -179,9 +189,9 @@ export class InternDocumentsPageComponent implements OnInit {
     this.sub?.unsubscribe();
     this.sub = this.svc.documents({
       q: this.search(),
-      typeId: this.typeFilter() ? Number(this.typeFilter()) : null,
-      internId: this.internFilter() ? Number(this.internFilter()) : null,
-      internshipId: this.internshipFilter(),
+      typeIds: manyIds(this.typeFilter()),
+      internIds: manyIds(this.internFilter()),
+      internshipIds: this.internshipFilter(),
       paysId: this.headerPays(),
     }).subscribe({
       next: list => {
@@ -199,21 +209,21 @@ export class InternDocumentsPageComponent implements OnInit {
   }
 
   private internshipsSub?: Subscription;
-  private loadInternInternships(id: number): void {
+  /** Les stages des stagiaires cochés (un dossier par stagiaire ; un dossier illisible n'apporte rien). */
+  private loadInternInternships(ids: string[]): void {
     this.internshipsSub?.unsubscribe();
-    this.internshipsSub = this.svc.get(id).subscribe({ next: d => this.internInternships.set(d.internships), error: () => this.internInternships.set([]) });
+    this.internshipsSub = forkJoin(manyIds(ids).map(id => this.svc.get(id).pipe(
+      map(d => d.internships), catchError(() => of([] as Internship[])))))
+      .subscribe(lists => this.internInternships.set(lists.flat()));
   }
 
   readonly archivedIds = computed<ReadonlySet<number>>(() =>
     new Set(this.interns().filter(r => r.archived).map(r => r.internId)));
 
   readonly filtered = computed(() =>
-    !!this.search().trim() || !!this.typeFilter() || !!this.internFilter() || !!this.internshipFilter());
+    !!this.search().trim() || this.typeFilter().length > 0 || this.internFilter().length > 0
+    || this.internshipFilter().length > 0);
   readonly totalPages = computed(() => Math.ceil(this.documents().length / this.pageSize()));
-  readonly paged = computed(() => {
-    const start = this.currentPage() * this.pageSize();
-    return this.documents().slice(start, start + this.pageSize());
-  });
 
   /** Indicators over the documents listed (they follow the search and the filters). */
   readonly stats = computed(() => {
@@ -233,16 +243,16 @@ export class InternDocumentsPageComponent implements OnInit {
     this.translate.currentLang();
     const t = (k: string) => this.translate.instant(k);
     const en = this.translate.currentLang() === 'en';
-    const internships = this.internFilter() ? this.internInternships() : [];
+    const internships = this.internFilter().length ? this.internInternships() : [];
     return [
-      { name: 'type', label: t('INTERNSHIPS.DOCUMENTS.FILTER_TYPE'), type: 'select', placeholder: t('INTERNSHIPS.DOCUMENTS.ALL_TYPES'),
+      { name: 'type', label: t('INTERNSHIPS.DOCUMENTS.FILTER_TYPE'), type: 'multiselect', placeholder: t('INTERNSHIPS.DOCUMENTS.ALL_TYPES'),
         options: this.types().map(v => ({ value: String(v.id), label: en ? (v.labelEn || v.labelFr) : (v.labelFr || v.labelEn) })) },
-      { name: 'intern', label: t('INTERNSHIPS.DOCUMENTS.FILTER_INTERN'), type: 'select', searchable: true,
+      { name: 'intern', label: t('INTERNSHIPS.DOCUMENTS.FILTER_INTERN'), type: 'multiselect', searchable: true,
         placeholder: t('INTERNSHIPS.DOCUMENTS.ALL_INTERNS'),
         options: this.interns().map(r => ({ value: String(r.internId), label: `${r.matricule} — ${fullName(r.firstName, r.lastName)}` })) },
-      { name: 'internship', label: t('INTERNSHIPS.DOCUMENTS.FILTER_INTERNSHIP'), type: 'select',
+      { name: 'internship', label: t('INTERNSHIPS.DOCUMENTS.FILTER_INTERNSHIP'), type: 'multiselect',
         placeholder: t('INTERNSHIPS.DOCUMENTS.ALL_INTERNSHIPS'),
-        hint: this.internFilter() ? undefined : t('INTERNSHIPS.DOCUMENTS.FILTER_INTERNSHIP_HINT'),
+        hint: this.internFilter().length ? undefined : t('INTERNSHIPS.DOCUMENTS.FILTER_INTERNSHIP_HINT'),
         options: internships.map(s => ({ value: String(s.id), label: `${s.reference} — ${s.subject}` })) },
     ];
   });
@@ -255,9 +265,9 @@ export class InternDocumentsPageComponent implements OnInit {
       cancelLabel: t('INTERNSHIPS.LIST.FILTERS.CANCEL'), resetLabel: t('INTERNSHIPS.LIST.FILTERS.RESET'),
       triggerLabel: t('INTERNSHIPS.LIST.FILTERS.TRIGGER'), align: 'right',
       initialValues: {
-        type: this.typeFilter() ? [this.typeFilter()] : [],
-        intern: this.internFilter() ? [this.internFilter()] : [],
-        internship: this.internshipFilter() ? [String(this.internshipFilter())] : [],
+        type: [...this.typeFilter()],
+        intern: [...this.internFilter()],
+        internship: this.internshipFilter().map(String),
       },
     };
   });
@@ -270,26 +280,22 @@ export class InternDocumentsPageComponent implements OnInit {
   }
 
   /**
-   * The internship filter belongs to the chosen intern: a new intern (or none) clears it and
-   * loads that intern's internships, offered the next time the panel opens.
+   * The internship filter belongs to the chosen interns: another set of interns (or none) clears it
+   * and loads their internships, offered the next time the panel opens.
    */
   applyFilters(result: FilterResult): void {
-    const str = (key: string) => {
-      const v = result[key];
-      return typeof v === 'string' ? v : Array.isArray(v) && typeof v[0] === 'string' ? v[0] as string : '';
-    };
-    const intern = str('intern');
-    if (intern !== this.internFilter()) {
-      this.internshipFilter.set(null);
+    const interns = many(result['intern']);
+    const same = (a: string[], b: string[]) => a.length === b.length && a.every(x => b.includes(x));
+    if (!same(interns, this.internFilter())) {
+      this.internshipFilter.set([]);
       this.internInternships.set([]);
       this.internshipsSub?.unsubscribe();
-      if (intern) this.loadInternInternships(Number(intern));
+      if (interns.length) this.loadInternInternships(interns);
     } else {
-      const internship = str('internship');
-      this.internshipFilter.set(intern && internship ? Number(internship) : null);
+      this.internshipFilter.set(interns.length ? manyIds(result['internship']) : []);
     }
-    this.typeFilter.set(str('type'));
-    this.internFilter.set(intern);
+    this.typeFilter.set(many(result['type']));
+    this.internFilter.set(interns);
     this.currentPage.set(0);
     this.load();
   }

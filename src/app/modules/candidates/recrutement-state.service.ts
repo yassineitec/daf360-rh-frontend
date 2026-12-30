@@ -5,9 +5,9 @@ import { clearOnModuleExit } from '../../core/module-zone';
 export interface RecrutementState {
   viewMode:          'kanban' | 'list';
   search:            string;
-  statusFilter:      string;
-  departmentFilter:  string;
-  demandFilter:      string;
+  statusFilter:      string[];
+  departmentFilter:  string[];
+  demandFilter:      string[];
   createdRange:      Date[] | null;
   sort:              string | null;
   page:              number;

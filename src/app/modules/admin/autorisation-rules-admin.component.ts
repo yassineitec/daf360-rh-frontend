@@ -3,14 +3,14 @@ import { HttpClient } from '@angular/common/http';
 import { inHeaderPays, injectHeaderPays } from '../../core/header-pays';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
-  ButtonComponent, DafCellDirective, DataTableComponent, FormFieldComponent,
+  ActionMenuItem, ButtonComponent, DafCellDirective, DataTableComponent, FormFieldComponent,
   StatusBadgeComponent, TableColumn, TableConfig, TableRow, TimePickerComponent, ToggleComponent,
   type TimePickerValue,
 } from '@khalilrebhiitec/daf360';
 
 import { environment } from '../../../environments/environment';
 import { ModalComponent } from '../../shared/modal.component';
-import { TableActionComponent } from '../../shared/table-action.component';
+import { RowActionsMenuComponent, rowMenuColumn } from '../../shared/row-actions-menu.component';
 import { NotificationService } from '../../core/notification.service';
 import { formatMinutes } from '../autorisations/autorisation-display';
 
@@ -53,7 +53,7 @@ interface RulesRow {
   standalone: true,
   imports: [
     DataTableComponent, DafCellDirective, StatusBadgeComponent, ButtonComponent,
-    ModalComponent, FormFieldComponent, ToggleComponent, TableActionComponent, TranslatePipe,
+    ModalComponent, FormFieldComponent, ToggleComponent, RowActionsMenuComponent, TranslatePipe,
     TimePickerComponent,
   ],
   template: `
@@ -108,11 +108,7 @@ interface RulesRow {
         </ng-template>
 
         <ng-template dafCell="_actions" let-row>
-          <div class="flex items-center justify-end gap-2">
-            <rh-table-action id="edit" icon="edit"
-                             [tooltip]="'ADMIN.autorisationRules.edit' | translate"
-                             (action)="open(row['_s'])" />
-          </div>
+          <rh-row-actions [items]="rowMenu()" (itemClick)="open(row['_s'])" />
         </ng-template>
       </daf-data-table>
     </div>
@@ -281,9 +277,15 @@ export class AutorisationRulesAdminComponent implements OnInit {
       { key: 'perDay', label: t('colPerDay'), width: '120px' },
       { key: 'notice', label: t('colNotice'), width: '110px' },
       { key: 'justif', label: t('colJustif'), width: '120px' },
-      { key: '_actions', label: '', width: '80px' },
+      rowMenuColumn(),
     ];
   }
+
+  /** Entrées du menu ⋮ d'une ligne — la même pour toutes : « Modifier ». */
+  readonly rowMenu = computed<ActionMenuItem[]>(() => {
+    this.translate.currentLang();
+    return [{ id: 'edit', icon: 'edit', label: this.translate.instant('ADMIN.autorisationRules.edit') }];
+  });
 
   tableRows(): TableRow[] {
     return this.rows().filter(r => inHeaderPays(this.pays(), r.paysId)).map(r => ({

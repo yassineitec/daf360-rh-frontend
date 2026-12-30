@@ -13,12 +13,14 @@ import {
 } from './models/admin.model';
 import {
   ButtonComponent, StatusBadgeComponent, SelectComponent,
-  DataTableComponent, DafCellDirective, TableColumn, TableConfig, TableRow,
+  DataTableComponent, DafCellDirective, TableAction, TableColumn, TableConfig, TableRow,
   ModalService, ModalRef,
   SearchToolbarComponent, SearchToolbarFilterConfig, FilterField, FilterResult, ToolbarAction,
 } from '@khalilrebhiitec/daf360';
 import { searchRows } from '../../shared/table-sort.utils';
+import { RowActionsMenuComponent, rowMenuColumn } from '../../shared/row-actions-menu.component';
 import { rememberAdminState } from './admin-section-state';
+import { filterValues } from './admin-filters';
 import { PageGuideComponent } from '../../shared/guide/page-guide.component';
 import { GuideStep } from '../../shared/guide/page-guide.types';
 
@@ -73,7 +75,7 @@ const DEFAULT_HTML = `<!DOCTYPE html>
 @Component({
   selector: 'app-document-templates-admin',
   standalone: true,
-  imports: [FormsModule, ButtonComponent, StatusBadgeComponent, SelectComponent, DataTableComponent, DafCellDirective, SearchToolbarComponent, TranslatePipe, PageGuideComponent],
+  imports: [FormsModule, ButtonComponent, StatusBadgeComponent, SelectComponent, DataTableComponent, DafCellDirective, SearchToolbarComponent, TranslatePipe, PageGuideComponent, RowActionsMenuComponent],
   template: `
     <rh-page-guide storageKey="admin-document-templates" [steps]="guideSteps" />
 
@@ -149,6 +151,10 @@ const DEFAULT_HTML = `<!DOCTYPE html>
         <ng-template dafCell="isActive" let-row>
           <daf-badge [label]="(row['_source'].isActive ? 'ADMIN.docs.templates.active' : 'ADMIN.docs.templates.inactive') | translate"
             [options]="{ variant: row['_source'].isActive ? 'success' : 'neutral', size: 'sm' }" />
+        </ng-template>
+
+        <ng-template dafCell="_actions" let-row>
+          <rh-row-actions [actions]="rowActions()" [row]="row" />
         </ng-template>
       </daf-data-table>
       </div>
@@ -383,11 +389,20 @@ export class DocumentTemplatesAdminComponent implements OnInit {
   protected readonly TEMPLATE_CATEGORIES = TEMPLATE_CATEGORIES;
 
   // ── State ──────────────────────────────────────────────────────────────────
-  /** Server-side filters (they reload the list) — set from the toolbar's Filtres panel. */
-  filterCategory = signal('');
+  /**
+   * Server-side filters (they reload the list) — set from the toolbar's Filtres panel.
+   * Catégories cochées : une seule part au serveur (comme avant), plusieurs se filtrent ici.
+   */
+  filterCategory = signal<string[]>([]);
   showInactive   = signal(false);
   /** Toolbar search text — narrows the loaded list on what each row shows. */
   searchQuery    = signal('');
+
+  /** La catégorie cochée quand il n'y en a qu'une ('' sinon) : filtre serveur et catégorie proposée à la création. */
+  private singleCategory(): string {
+    const cats = this.filterCategory();
+    return cats.length === 1 ? cats[0] : '';
+  }
 
   // ── Mémoire de la section ──────────────────────────────────────────────────
   /** Recherche et filtres gardés tant qu'on reste dans /rh/admin (voir `rememberAdminState`). */
@@ -437,6 +452,7 @@ export class DocumentTemplatesAdminComponent implements OnInit {
         sortAccessor: (row) => tpl(row).variables?.length ?? 0 },
       { key: 'isActive',  label: this.translate.instant('ADMIN.docs.templates.colStatus'), sortable: true,
         sortAccessor: (row) => (tpl(row).isActive ? 1 : 0) },
+      rowMenuColumn(),
     ];
   });
 
@@ -463,7 +479,7 @@ export class DocumentTemplatesAdminComponent implements OnInit {
       {
         name: 'category',
         label: this.translate.instant('ADMIN.docs.templates.colCategory'),
-        type: 'select',
+        type: 'multiselect',
         placeholder: this.translate.instant('ADMIN.docs.templates.allCategories'),
         options: TEMPLATE_CATEGORIES.map(c => ({ value: c, label: this.categoryLabel(c) })),
       },
@@ -477,7 +493,7 @@ export class DocumentTemplatesAdminComponent implements OnInit {
 
   readonly filterConfig = computed<SearchToolbarFilterConfig>(() => ({
     initialValues: {
-      category: this.filterCategory() || null,
+      category: this.filterCategory(),
       showInactive: this.showInactive(),
     },
   }));
@@ -488,9 +504,9 @@ export class DocumentTemplatesAdminComponent implements OnInit {
 
   /** Apply (or the panel's Reset, which applies the cleared result): reload only on a change. */
   onFilterApply(result: FilterResult): void {
-    const category = typeof result['category'] === 'string' ? result['category'] : '';
+    const category = filterValues(result['category']);
     const showInactive = result['showInactive'] === true;
-    if (category === this.filterCategory() && showInactive === this.showInactive()) return;
+    if (category.join('|') === this.filterCategory().join('|') && showInactive === this.showInactive()) return;
     this.filterCategory.set(category);
     this.showInactive.set(showInactive);
     this.load();
@@ -502,7 +518,9 @@ export class DocumentTemplatesAdminComponent implements OnInit {
     const varWord = (n: number) => this.translate.instant(
       n > 1 ? 'ADMIN.docs.templates.variablePlural' : 'ADMIN.docs.templates.variableSingular');
     const multi = this.multiPays();
-    const visible = searchRows(this.rows(), this.searchQuery(), t => [
+    const cats = this.filterCategory();
+    const rows = cats.length > 1 ? this.rows().filter(t => cats.includes(t.category)) : this.rows();
+    const visible = searchRows(rows, this.searchQuery(), t => [
       multi ? this.paysLabel(t.paysId) : null,
       t.name, t.description, t.sharepointLocation, this.categoryLabel(t.category),
       t.variables?.length ? `${t.variables.length} ${varWord(t.variables.length)}` : null,
@@ -533,26 +551,31 @@ export class DocumentTemplatesAdminComponent implements OnInit {
       showReset:         true,
       resetLabel:        t('REQUESTS.TABLE.RESET'),
       sortLabel:         t('REQUESTS.TABLE.SORT_BY'),
-      actions: [
-        {
-          id: 'edit', icon: 'edit',
-          tooltip: this.translate.instant('ADMIN.docs.templates.edit'),
-          onClick: (row: TableRow) => this.openEdit(row['_source'] as DocumentTemplate),
-        },
-        {
-          id: 'deactivate', icon: 'toggle_on',
-          tooltip: this.translate.instant('ADMIN.docs.templates.deactivate'),
-          hidden: (row: TableRow) => !(row['_source'] as DocumentTemplate).isActive,
-          onClick: (row: TableRow) => this.toggleActive(row['_source'] as DocumentTemplate),
-        },
-        {
-          id: 'activate', icon: 'toggle_off',
-          tooltip: this.translate.instant('ADMIN.docs.templates.activate'),
-          hidden: (row: TableRow) => (row['_source'] as DocumentTemplate).isActive,
-          onClick: (row: TableRow) => this.toggleActive(row['_source'] as DocumentTemplate),
-        },
-      ],
     };
+  });
+
+  /** Actions de ligne, regroupées dans le menu ⋮ de la colonne `_actions`. */
+  readonly rowActions = computed<TableAction[]>(() => {
+    this.translate.currentLang();
+    return [
+      {
+        id: 'edit', icon: 'edit',
+        tooltip: this.translate.instant('ADMIN.docs.templates.edit'),
+        onClick: (row: TableRow) => this.openEdit(row['_source'] as DocumentTemplate),
+      },
+      {
+        id: 'deactivate', icon: 'toggle_on',
+        tooltip: this.translate.instant('ADMIN.docs.templates.deactivate'),
+        hidden: (row: TableRow) => !(row['_source'] as DocumentTemplate).isActive,
+        onClick: (row: TableRow) => this.toggleActive(row['_source'] as DocumentTemplate),
+      },
+      {
+        id: 'activate', icon: 'toggle_off',
+        tooltip: this.translate.instant('ADMIN.docs.templates.activate'),
+        hidden: (row: TableRow) => (row['_source'] as DocumentTemplate).isActive,
+        onClick: (row: TableRow) => this.toggleActive(row['_source'] as DocumentTemplate),
+      },
+    ];
   });
 
   /**
@@ -604,7 +627,7 @@ export class DocumentTemplatesAdminComponent implements OnInit {
     const seq = ++this.loadSeq;
     const failed: number[] = [];
     this.loading.set(true);
-    loadPerPays(ids, p => this.svc.listTemplates(p, this.filterCategory() || undefined, this.showInactive()).pipe(
+    loadPerPays(ids, p => this.svc.listTemplates(p, this.singleCategory() || undefined, this.showInactive()).pipe(
       tap({ error: () => failed.push(p) }),
     )).subscribe(({ items }) => {
       if (seq !== this.loadSeq) return;
@@ -627,7 +650,7 @@ export class DocumentTemplatesAdminComponent implements OnInit {
     this.editingId.set(null);
     this.form = {
       paysId:             this.view.main() ?? 0,
-      category:           this.filterCategory(),
+      category:           this.singleCategory(),
       name:               '',
       description:        '',
       htmlContent:        '',

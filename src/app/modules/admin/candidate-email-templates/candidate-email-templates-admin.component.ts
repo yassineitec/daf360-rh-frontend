@@ -4,9 +4,10 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { injectAdminViewPays, loadPerPays } from '../admin-view-pays';
 import {
   ButtonComponent, DafCellDirective, DataTableComponent, FormFieldComponent, FormFieldOptions,
-  ModalRef, ModalService, SelectComponent, StatusBadgeComponent, TableColumn, TableConfig, TableRow,
+  ModalRef, ModalService, SelectComponent, StatusBadgeComponent, TableAction, TableColumn, TableConfig, TableRow,
   ToggleComponent, type SelectOption,
 } from '@khalilrebhiitec/daf360';
+import { RowActionsMenuComponent, rowMenuColumn } from '../../../shared/row-actions-menu.component';
 import {
   CandidateEmailCode, CandidateEmailDefault, CandidateEmailTemplate, CandidateEmailTemplateService,
 } from './candidate-email-template.service';
@@ -26,7 +27,7 @@ const CODES: CandidateEmailCode[] = ['OFFER', 'OFFER_REVISED'];
   standalone: true,
   imports: [
     TranslatePipe, ButtonComponent, DataTableComponent, DafCellDirective, FormFieldComponent,
-    SelectComponent, ToggleComponent, StatusBadgeComponent,
+    SelectComponent, ToggleComponent, StatusBadgeComponent, RowActionsMenuComponent,
   ],
   template: `
     <div class="cet">
@@ -60,6 +61,9 @@ const CODES: CandidateEmailCode[] = ['OFFER', 'OFFER_REVISED'];
           <daf-badge
             [label]="(row['active'] ? 'ADMIN.CANDIDATE_EMAILS.ACTIVE' : 'ADMIN.CANDIDATE_EMAILS.INACTIVE') | translate"
             [options]="{ variant: row['active'] ? 'success' : 'neutral', size: 'sm' }" />
+        </ng-template>
+        <ng-template dafCell="_actions" let-row>
+          <rh-row-actions [actions]="rowActions()" [row]="row" />
         </ng-template>
       </daf-data-table>
 
@@ -270,6 +274,7 @@ export class CandidateEmailTemplatesAdminComponent {
       { key: 'codeLabel', label: t('ADMIN.CANDIDATE_EMAILS.COL_CODE') },
       { key: 'subject',   label: t('ADMIN.CANDIDATE_EMAILS.COL_SUBJECT') },
       { key: 'state',     label: t('ADMIN.CANDIDATE_EMAILS.COL_STATE'), align: 'center', width: '120px' },
+      rowMenuColumn(),
     ];
   });
 
@@ -293,13 +298,19 @@ export class CandidateEmailTemplatesAdminComponent {
       loading: this.loading(),
       emptyMessage: t('ADMIN.CANDIDATE_EMAILS.EMPTY'),
       rowId: (row: TableRow) => (row['_source'] as CandidateEmailTemplate).id,
-      actions: [
-        { id: 'edit', icon: 'edit', tooltip: t('ADMIN.CANDIDATE_EMAILS.EDIT'),
-          onClick: (row: TableRow) => this.openEdit(row['_source'] as CandidateEmailTemplate) },
-        { id: 'delete', icon: 'delete', variant: 'danger', tooltip: t('ADMIN.CANDIDATE_EMAILS.DELETE'),
-          onClick: (row: TableRow) => this.remove(row['_source'] as CandidateEmailTemplate) },
-      ],
     };
+  });
+
+  /** Actions de ligne, regroupées dans le menu ⋮ de la colonne `_actions`. */
+  readonly rowActions = computed<TableAction[]>(() => {
+    this.translate.currentLang();
+    const t = (k: string) => this.translate.instant(k);
+    return [
+      { id: 'edit', icon: 'edit', tooltip: t('ADMIN.CANDIDATE_EMAILS.EDIT'),
+        onClick: (row: TableRow) => this.openEdit(row['_source'] as CandidateEmailTemplate) },
+      { id: 'delete', icon: 'delete', variant: 'danger', tooltip: t('ADMIN.CANDIDATE_EMAILS.DELETE'),
+        onClick: (row: TableRow) => this.remove(row['_source'] as CandidateEmailTemplate) },
+    ];
   });
 
   /** Jeton du dernier chargement : une réponse d'une ancienne sélection de pays est ignorée. */

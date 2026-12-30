@@ -25,6 +25,7 @@ import { ADMIN_ACCESS } from '../modules/admin/admin-access';
 import { HOME_ACCESS } from '../modules/home/home-access';
 import { MISSIONS_EXPENSES_PAGE, MISSIONS_PAGE } from '../modules/missions/mission-access';
 import { INTERNS_PAGE } from '../modules/internships/internship-access';
+import { ABSENCE_FAMILIES, absenceFamilyPermissions } from '../shared/absence-tabs/absence-tabs';
 export interface AppNavDef {
   id: string;
   /** i18n key under NAV.*, resolved in `navItems` — never a literal label. */
@@ -182,14 +183,10 @@ export const APP_NAV_DEFS: AppNavDef[] = [
       { id: 'internships-documents', labelKey: 'NAV.INTERNSHIPS_DOCUMENTS', icon: 'folder_open', route: 'stages/documents', permissions: [...INTERNS_PAGE] },
     ],
   },
-  // Absences — ONE group for the three kinds of leave and their statistics, split by
-  // headings (NavItem.heading, lib 5.8): congés, autorisations, télétravail and the HR
-  // statistics answer the same question — who is away, and how much — and were three
-  // sibling groups plus a page left behind in the timesheet. The rail draws one level of
-  // children only; the headings are what keep the families apart inside it.
-  //
-  // Headings carry no permission: the lib hides one that ends up with no entry under it, so
-  // a manager who only has the queues sees three short blocks and nothing empty.
+  // Absences — ONE group for the three kinds of leave and their statistics: congés,
+  // autorisations, télétravail and the HR statistics answer the same question — who is away,
+  // and how much. Since 2026-12-28 each kind is ONE entry whose screens are tabs of its page
+  // (they were 15 entries under headings); an entry shows as soon as one of its tabs may.
   //
   // Two screens DELIBERATELY have no door here: the employee's own congé request, a card of
   // the shell's self-service, and the type catalogue, a tab of Administration.
@@ -198,130 +195,46 @@ export const APP_NAV_DEFS: AppNavDef[] = [
     labelKey: 'NAV.ABSENCES',
     icon: 'event_busy',
     permissions: ['GET_LEAVES', 'ADD_LEAVE', 'RESPONSE_LEAVE', 'GET_EMPLOYEES_LEAVES', 'GET_GLOBAL_LEAVES',
-                  'SETTLE_LEAVES', 'RESPOND_MODIFICATION_MANAGER', 'RESPOND_MODIFICATION_HR', 'GET_HR_STATS'],
+                  'SETTLE_LEAVES', 'RESPOND_MODIFICATION_MANAGER', 'RESPOND_MODIFICATION_HR'],
     children: [
-      // Congés — three questions (what I must handle / what my team took / what the country
-      // took), each behind its own permission.
-      { id: 'absences-h-conges', labelKey: 'NAV.CONGES', icon: '', heading: true, permissions: [] },
+      // Congés, autorisations, télétravail — ONE entry per family. Each family's screens
+      // (À traiter, Mon équipe, Tous…) are TABS of its page (shared/absence-tabs): the rail
+      // had 15 entries under headings here. Each entry's codes are the union of its tabs',
+      // and its route is the family root, which lands on the first tab the user may open.
       {
-        id: 'conges-inbox',
-        labelKey: 'NAV.CONGES_INBOX',
-        icon: 'inbox',
-        route: 'conges/inbox',
-        permissions: ['GET_LEAVES', 'RESPONSE_LEAVE'],
+        id: 'conges',
+        labelKey: ABSENCE_FAMILIES.conges.titleKey,
+        icon: ABSENCE_FAMILIES.conges.icon,
+        route: 'conges',
+        permissions: absenceFamilyPermissions('conges'),
       },
+      // Régularisation — right under Congés: saisies RH pour autrui and the two stages of
+      // congé modifications, tabs of their own page since 2026-12-30.
       {
-        // Régularisations: filing a congé for someone else. Sits next to the queue because
-        // it is the other half of the same desk — what to do when nobody asked in time.
-        id: 'conges-settle',
-        labelKey: 'NAV.CONGES_SETTLE',
-        icon: 'sync',
-        route: 'conges/settle',
-        permissions: ['SETTLE_LEAVES'],
-      },
-      {
-        // Stage 1 of a change request: the manager who granted the congé agrees to the new
-        // dates. Right after the queue, because it is the same desk — the second thing that
-        // can land on a manager about a congé they already decided.
-        id: 'conges-modif-manager',
-        labelKey: 'NAV.CONGES_MODIF_MANAGER',
-        icon: 'edit_calendar',
-        route: 'conges/modifications/manager',
-        permissions: ['RESPOND_MODIFICATION_MANAGER'],
-      },
-      {
-        // Stage 2, and the only one that writes. Next to Régularisations rather than to the
-        // manager stage above: both are HR applying a change to a settled congé.
-        id: 'conges-modif-hr',
-        labelKey: 'NAV.CONGES_MODIF_HR',
-        icon: 'published_with_changes',
-        route: 'conges/modifications/hr',
-        permissions: ['RESPOND_MODIFICATION_HR'],
-      },
-      {
-        id: 'conges-team',
-        labelKey: 'NAV.CONGES_TEAM',
-        icon: 'groups',
-        route: 'conges/team',
-        permissions: ['GET_EMPLOYEES_LEAVES'],
-      },
-      {
-        id: 'conges-global',
-        labelKey: 'NAV.CONGES_GLOBAL',
-        icon: 'public',
-        route: 'conges/global',
-        permissions: ['GET_GLOBAL_LEAVES'],
+        id: 'regularisations',
+        labelKey: ABSENCE_FAMILIES.regularisations.titleKey,
+        icon: ABSENCE_FAMILIES.regularisations.icon,
+        route: 'regularisations',
+        permissions: absenceFamilyPermissions('regularisations'),
       },
       // Autorisations — short paid absences in minutes. A workflow shared with congés, no
-      // model shared: its own block rather than a kind of congé.
-      { id: 'absences-h-autorisations', labelKey: 'NAV.AUTORISATIONS', icon: '', heading: true, permissions: [] },
+      // model shared: its own page rather than a kind of congé.
       {
-        id: 'autorisations-queue',
-        labelKey: 'NAV.AUTORISATIONS_QUEUE',
-        icon: 'inbox',
-        route: 'autorisations/queue',
-        permissions: ['GET_LEAVES', 'RESPONSE_LEAVE'],
-      },
-      {
-        id: 'autorisations-mine',
-        labelKey: 'NAV.AUTORISATIONS_MINE',
-        icon: 'person',
-        route: 'autorisations/mine',
-        permissions: ['ADD_LEAVE', 'GET_LEAVES'],
-      },
-      {
-        id: 'autorisations-team',
-        labelKey: 'NAV.AUTORISATIONS_TEAM',
-        icon: 'groups',
-        route: 'autorisations/team',
-        permissions: ['GET_EMPLOYEES_LEAVES'],
-      },
-      {
-        id: 'autorisations-global',
-        labelKey: 'NAV.AUTORISATIONS_GLOBAL',
-        icon: 'public',
-        route: 'autorisations/global',
-        permissions: ['GET_GLOBAL_LEAVES'],
+        id: 'autorisations',
+        labelKey: ABSENCE_FAMILIES.autorisations.titleKey,
+        icon: ABSENCE_FAMILIES.autorisations.icon,
+        route: 'autorisations',
+        permissions: absenceFamilyPermissions('autorisations'),
       },
       // Télétravail — a day or half a day of remote work.
-      { id: 'absences-h-teletravail', labelKey: 'NAV.TELETRAVAIL', icon: '', heading: true, permissions: [] },
       {
-        id: 'teletravail-queue',
-        labelKey: 'NAV.TELETRAVAIL_QUEUE',
-        icon: 'inbox',
-        route: 'teletravail/queue',
-        permissions: ['RESPONSE_LEAVE'],   // review RH-043: same code as the route and GET /queue
+        id: 'teletravail',
+        labelKey: ABSENCE_FAMILIES.teletravail.titleKey,
+        icon: ABSENCE_FAMILIES.teletravail.icon,
+        route: 'teletravail',
+        permissions: absenceFamilyPermissions('teletravail'),
       },
-      {
-        id: 'teletravail-mine',
-        labelKey: 'NAV.TELETRAVAIL_MINE',
-        icon: 'person',
-        route: 'teletravail/mine',
-        permissions: ['ADD_LEAVE', 'GET_LEAVES'],
-      },
-      {
-        id: 'teletravail-team',
-        labelKey: 'NAV.TELETRAVAIL_TEAM',
-        icon: 'groups',
-        route: 'teletravail/team',
-        permissions: ['GET_EMPLOYEES_LEAVES'],
-      },
-      {
-        id: 'teletravail-global',
-        labelKey: 'NAV.TELETRAVAIL_GLOBAL',
-        icon: 'public',
-        route: 'teletravail/global',
-        permissions: ['GET_GLOBAL_LEAVES'],
-      },
-      // Approved congé and maladie days per employee and month (moved from the timesheet).
-      { id: 'absences-h-suivi', labelKey: 'NAV.ABSENCES_REPORTING', icon: '', heading: true, permissions: [] },
-      {
-        id: 'absences-stats',
-        labelKey: 'NAV.ABSENCES_STATS',
-        icon: 'bar_chart',
-        route: 'absences/statistiques',
-        permissions: ['GET_HR_STATS'],
-      },
+      // The « Statistiques » entry (/rh/absences/statistiques) was removed on 2026-12-30.
     ],
   },
   {
@@ -350,7 +263,7 @@ export const APP_NAV_DEFS: AppNavDef[] = [
   {
     id: 'admin',
     labelKey: 'NAV.ADMIN',
-    icon: 'admin_panel_settings',
+    icon: 'settings',
     route: 'admin',
     // Same codes as the route guard: the OR of every card's codes (review RH-050).
     permissions: [...ADMIN_ACCESS],

@@ -6,7 +6,7 @@ import { injectAdminViewPays, loadPerPays } from './admin-view-pays';
 import {
   ButtonComponent, FormFieldComponent, SelectComponent, SelectOption, CardComponent,
   StatusBadgeComponent, BadgeOptions, DataTableComponent, DafCellDirective,
-  TableColumn, TableConfig, TableRow, ModalService,
+  TableAction, TableColumn, TableConfig, TableRow, ModalService,
   FilterField, FilterResult, PermissionService,
   SearchToolbarComponent, SearchToolbarFilterConfig,
 } from '@khalilrebhiitec/daf360';
@@ -20,6 +20,7 @@ import {
 import { WorkingTimeRegime } from './regimes/regime.model';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { rankIn, searchRows } from '../../shared/table-sort.utils';
+import { RowActionsMenuComponent, rowMenuColumn } from '../../shared/row-actions-menu.component';
 import { adminLabel } from '../../shared/utils/admin-label.utils';
 import { rememberAdminState } from './admin-section-state';
 import { PageGuideComponent } from '../../shared/guide/page-guide.component';
@@ -48,6 +49,7 @@ const GUIDE_STEPS: GuideStep[] = [
     ButtonComponent, FormFieldComponent, SelectComponent, SearchToolbarComponent,
     LegalRulesAdminComponent, StatusBadgeComponent,
     DataTableComponent, DafCellDirective, TranslatePipe, PageGuideComponent,
+    RowActionsMenuComponent,
   ],
   template: `
 <rh-page-guide storageKey="admin-breaks" [steps]="guideSteps" (tabChange)="onGuideTab($event)" />
@@ -208,6 +210,9 @@ const GUIDE_STEPS: GuideStep[] = [
             </ng-template>
             <ng-template dafCell="durationMin" let-row>
               <daf-badge [label]="row['durationMin'] + ' ' + ('ADMIN.regimes.common.minUnit' | translate)" [options]="{ variant: 'teal' }" />
+            </ng-template>
+            <ng-template dafCell="_actions" let-row>
+              <rh-row-actions [actions]="rowActions()" [row]="row" />
             </ng-template>
           </daf-data-table>
           </div>
@@ -446,6 +451,7 @@ export class BreaksAdminComponent {
         sortAccessor: (row) => b(row).minWorkHoursTrigger ?? null },
       { key: 'statusCode', label: this.translate.instant('ADMIN.regimes.breaks.columns.statusCode'), sortable: true,
         sortAccessor: (row) => (b(row).statusCode ? this.statusLabel(b(row).statusCode) : null) },
+      rowMenuColumn(),
     ];
   });
 
@@ -464,13 +470,18 @@ export class BreaksAdminComponent {
       showReset:         true,
       resetLabel:        t('REQUESTS.TABLE.RESET'),
       sortLabel:         t('REQUESTS.TABLE.SORT_BY'),
-      actions: [{
-        id: 'delete', icon: 'delete', variant: 'danger',
-        tooltip: this.translate.instant('ADMIN.regimes.common.delete'),
-        hidden: () => !this.perms.has('ADMIN_BREAKS'),
-        onClick: (row: TableRow) => this.removeTemplate((row['_source'] as BreakTemplateDto).id),
-      }],
     };
+  });
+
+  /** Actions de ligne, regroupées dans le menu ⋮ de la colonne `_actions`. */
+  readonly rowActions = computed<TableAction[]>(() => {
+    this.translate.currentLang();
+    return [{
+      id: 'delete', icon: 'delete', variant: 'danger',
+      tooltip: this.translate.instant('ADMIN.regimes.common.delete'),
+      hidden: () => !this.perms.has('ADMIN_BREAKS'),
+      onClick: (row: TableRow) => this.removeTemplate((row['_source'] as BreakTemplateDto).id),
+    }];
   });
 
   rowsFor(templates: BreakTemplateDto[]): TableRow[] {

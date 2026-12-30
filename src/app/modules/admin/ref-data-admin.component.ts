@@ -5,12 +5,13 @@ import { map, tap } from 'rxjs';
 import { injectAdminViewPays, loadPerPays } from './admin-view-pays';
 import {
   ButtonComponent, FormFieldComponent, SelectComponent,
-  DataTableComponent, DafCellDirective, SortDirection, TableColumn, TableConfig, TableRow,
+  DataTableComponent, DafCellDirective, SortDirection, TableAction, TableColumn, TableConfig, TableRow,
   PaginationComponent, PaginationConfig, ModalService, ModalRef,
   SearchToolbarComponent, FilterField, FilterResult, SearchToolbarFilterConfig,
 } from '@khalilrebhiitec/daf360';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { TableSort, searchRows, sortByColumn, toTableSort } from '../../shared/table-sort.utils';
+import { RowActionsMenuComponent, rowMenuColumn } from '../../shared/row-actions-menu.component';
 import { adminLabel } from '../../shared/utils/admin-label.utils';
 import { rememberAdminState } from './admin-section-state';
 import { activeOptions, adminFilterConfig, filterValue, matchesBool, seedSelect } from './admin-filters';
@@ -82,7 +83,7 @@ const TABS: TabConfig[] = [
 @Component({
   selector: 'app-ref-data-admin',
   standalone: true,
-  imports: [ButtonComponent, FormFieldComponent, SelectComponent, DataTableComponent, DafCellDirective, PaginationComponent, SearchToolbarComponent, TranslatePipe, PageGuideComponent, MissionExpenseTypeFormComponent],
+  imports: [ButtonComponent, FormFieldComponent, SelectComponent, DataTableComponent, DafCellDirective, PaginationComponent, SearchToolbarComponent, TranslatePipe, PageGuideComponent, MissionExpenseTypeFormComponent, RowActionsMenuComponent],
   template: `
 <rh-page-guide storageKey="admin-ref-data" [steps]="guideSteps" (tabChange)="onGuideTab($event)" />
 
@@ -174,6 +175,9 @@ const TABS: TabConfig[] = [
             </span>
           }
         </ng-template>
+        <ng-template dafCell="_actions" let-row>
+          <rh-row-actions [actions]="itemRowActions()" [row]="row" />
+        </ng-template>
       </daf-data-table>
       </div>
 
@@ -205,6 +209,9 @@ const TABS: TabConfig[] = [
           } @else {
             <span class="rda-badge rda-badge-no">{{ 'ADMIN.data.refData.NO' | translate }}</span>
           }
+        </ng-template>
+        <ng-template dafCell="_actions" let-row>
+          <rh-row-actions [actions]="tcRowActions()" [row]="row" />
         </ng-template>
       </daf-data-table>
       </div>
@@ -509,6 +516,7 @@ export class RefDataAdminComponent {
     }
     cols.push(
       { key: 'isActive',  label: this.translate.instant('ADMIN.data.refData.COL_ACTIVE'), sortable: true },
+      rowMenuColumn(),
     );
     return cols;
   });
@@ -642,6 +650,7 @@ export class RefDataAdminComponent {
       { key: 'labelFr',  label: this.translate.instant('ADMIN.data.refData.COL_LABEL_FR'), sortable: true },
       { key: 'labelEn',  label: this.translate.instant('ADMIN.data.refData.COL_LABEL_EN'), sortable: true },
       { key: 'isActive', label: this.translate.instant('ADMIN.data.refData.COL_ACTIVE'), sortable: true },
+      rowMenuColumn(),
     ];
   });
 
@@ -680,21 +689,28 @@ export class RefDataAdminComponent {
       manualSort:        true,
       ...(sort ? { defaultSort: sort } : {}),
     };
-    if (this.isTypeContratTab()) {
-      return {
-        ...tools,
-        hoverable: true,
-        actions: [{
-          id: 'delete', icon: 'delete', variant: 'danger',
-          tooltip: this.translate.instant('ADMIN.data.refData.DELETE'),
-          onClick: (row: TableRow) => this.deleteTypeContrat(row['_source'] as TypeContratDto),
-        }],
-      };
-    }
+    // Lu pour garder le recalcul au changement d'onglet (la graine `sort` est relue).
+    this.isTypeContratTab();
     return {
       ...tools,
       hoverable: true,
-      actions: [
+    };
+  });
+
+  /** Actions de ligne du tableau « Types de contrat », dans le menu ⋮ de la colonne `_actions`. */
+  readonly tcRowActions = computed<TableAction[]>(() => {
+    this.translate.currentLang();
+    return [{
+          id: 'delete', icon: 'delete', variant: 'danger',
+          tooltip: this.translate.instant('ADMIN.data.refData.DELETE'),
+          onClick: (row: TableRow) => this.deleteTypeContrat(row['_source'] as TypeContratDto),
+        }];
+  });
+
+  /** Actions de ligne des autres onglets, dans le menu ⋮ de la colonne `_actions`. */
+  readonly itemRowActions = computed<TableAction[]>(() => {
+    this.translate.currentLang();
+    return [
         {
           id: 'edit-mission-type', icon: 'edit',
           tooltip: this.translate.instant('ADMIN.data.refData.missionTypes.EDIT'),
@@ -712,8 +728,7 @@ export class RefDataAdminComponent {
           tooltip: this.translate.instant('ADMIN.data.refData.DELETE'),
           onClick: (row: TableRow) => this.deleteItem(row['_source'] as RefDataItem),
         },
-      ],
-    };
+    ];
   });
 
   selectTab(tab: TabConfig): void {

@@ -21,16 +21,33 @@ import {
 const PAGE_SIZE = 30;
 const PAGE_SIZE_OPTIONS = [10, 20, 30, 50, 100];
 
-/** The panel's selects, by field name ('' = all). */
+/** The panel's selects, by field name. Source reste à choix unique ('' = toutes : deux options,
+ *  cocher les deux revient à tout) ; les autres sont des multi-sélections ([] = tous). */
 interface AuditFilters {
   source: '' | 'EVENT_LOG' | 'GENERIC';
-  domain: string;
-  entityType: string;
-  action: string;
-  actor: string;
+  domain: string[];
+  entityType: string[];
+  action: string[];
+  actor: string[];
 }
-const NO_FILTERS: AuditFilters = { source: '', domain: '', entityType: '', action: '', actor: '' };
-const FILTER_KEYS = Object.keys(NO_FILTERS) as (keyof AuditFilters)[];
+const NO_FILTERS: AuditFilters = { source: '', domain: [], entityType: [], action: [], actor: [] };
+const MULTI_KEYS = ['domain', 'entityType', 'action', 'actor'] as const;
+
+/** Un multiselect de `daf-filter` rend un tableau (parfois une chaîne seule) : toujours `string[]`. */
+function many(v: unknown): string[] {
+  if (Array.isArray(v)) return v.filter((x): x is string => typeof x === 'string' && x !== '');
+  return typeof v === 'string' && v ? [v] : [];
+}
+
+/** Ancien état mémorisé (une chaîne par liste) ou valeur du panneau : ramené à la forme actuelle. */
+function normalizeFilters(raw: unknown): AuditFilters {
+  const r = (raw ?? {}) as Record<string, unknown>;
+  const source = r['source'] === 'EVENT_LOG' || r['source'] === 'GENERIC' ? r['source'] : '';
+  return {
+    source,
+    domain: many(r['domain']), entityType: many(r['entityType']), action: many(r['action']), actor: many(r['actor']),
+  };
+}
 
 /** Sent when a domain covers no logged table: matches nothing, instead of « no filter ». */
 const NO_TABLE = '__none__';
@@ -408,7 +425,10 @@ export class AuditLogComponent implements OnInit {
     }
   }
 
-  constructor(private auditService: AuditService) {}
+  constructor(private auditService: AuditService) {
+    // L'état restauré peut dater d'avant la multi-sélection (une chaîne par liste).
+    this.filters.set(normalizeFilters(this.filters()));
+  }
 
   ngOnInit(): void {
     this.load(0);
@@ -468,30 +488,28 @@ export class AuditLogComponent implements OnInit {
   applyFilters(result: FilterResult): void {
     const raw = result['date'];
     this.range.set(Array.isArray(raw) && raw.length ? raw as Date[] : null);
-    const next = { ...NO_FILTERS } as Record<keyof AuditFilters, string>;
-    for (const k of FILTER_KEYS) {
-      const v = result[k];
-      next[k] = typeof v === 'string' ? v : '';
-    }
-    this.filters.set(next as AuditFilters);
+    // source est un select simple (chaîne), les autres des multiselects (tableaux).
+    const source = Array.isArray(result['source']) ? result['source'][0] : result['source'];
+    this.filters.set(normalizeFilters({ ...result, source }));
     this.load(0);
   }
 
   private hasCriteria(): boolean {
     const f = this.filters();
-    return !!this.search().trim() || !!this.range() || FILTER_KEYS.some(k => !!f[k]);
+    return !!this.search().trim() || !!this.range() || !!f.source || MULTI_KEYS.some(k => f[k].length > 0);
   }
 
-  /** The toolbar's state as the server's query. A domain is the set of logged tables it covers
-   *  (field changes only); with an element too, the two intersect. */
+  /** The toolbar's state as the server's query. Domains are the set of logged tables they cover
+   *  (field changes only); with elements too, the two intersect. */
   private query(): AuditLogQuery {
     const f = this.filters();
     const r = this.range();
-    let entityTypes: string[] = f.entityType ? [f.entityType] : [];
+    let entityTypes: string[] = [...f.entityType];
     let source = f.source;
-    if (f.domain) {
-      const ofDomain = tablesOfDomain(f.domain as FunctionalDomain, this.facets().entityTypes);
-      entityTypes = f.entityType ? entityTypes.filter(t => ofDomain.includes(t)) : ofDomain;
+    if (f.domain.length) {
+      const known = this.facets().entityTypes;
+      const ofDomains = new Set(f.domain.flatMap(d => tablesOfDomain(d as FunctionalDomain, known)));
+      entityTypes = f.entityType.length ? entityTypes.filter(t => ofDomains.has(t)) : [...ofDomains];
       if (entityTypes.length === 0) entityTypes = [NO_TABLE];
       source = 'GENERIC';
     }
@@ -500,9 +518,9 @@ export class AuditLogComponent implements OnInit {
       from: r?.[0] ? toIsoDay(r[0]) : null,
       to: r?.[0] ? toIsoDay(r[1] ?? r[0]) : null,
       source,
-      actions: f.action ? [f.action] : [],
+      actions: f.action,
       entityTypes,
-      actor: f.actor,
+      actors: f.actor,
       paysId: this.paysId(),
     };
   }
@@ -536,10 +554,10 @@ export class AuditLogComponent implements OnInit {
         { value: 'GENERIC', label: t('AUDIT.SOURCE_FIELD_CHANGE') },
         { value: 'EVENT_LOG', label: t('AUDIT.SOURCE_EVENT') },
       ] },
-      { name: 'domain', label: t('AUDIT.COL_DOMAIN'), type: 'select', searchable: true, placeholder: all, options: domains },
-      { name: 'entityType', label: t('AUDIT.COL_ENTITY'), type: 'select', searchable: true, placeholder: all, options: entities },
-      { name: 'action', label: t('AUDIT.COL_ACTION'), type: 'select', searchable: true, placeholder: all, options: actions },
-      { name: 'actor', label: t('AUDIT.COL_ACTOR'), type: 'select', searchable: true, placeholder: all, options: actors },
+      { name: 'domain', label: t('AUDIT.COL_DOMAIN'), type: 'multiselect', searchable: true, placeholder: all, options: domains },
+      { name: 'entityType', label: t('AUDIT.COL_ENTITY'), type: 'multiselect', searchable: true, placeholder: all, options: entities },
+      { name: 'action', label: t('AUDIT.COL_ACTION'), type: 'multiselect', searchable: true, placeholder: all, options: actions },
+      { name: 'actor', label: t('AUDIT.COL_ACTOR'), type: 'multiselect', searchable: true, placeholder: all, options: actors },
     ];
   });
 
@@ -555,7 +573,8 @@ export class AuditLogComponent implements OnInit {
       triggerLabel: t('HISTORY.FILTERS.TRIGGER'),
       align:        'right',
       initialValues: {
-        ...Object.fromEntries(FILTER_KEYS.map(k => [k, f[k] ? [f[k]] : []])),
+        source: f.source ? [f.source] : [],
+        ...Object.fromEntries(MULTI_KEYS.map(k => [k, f[k]])),
         date: this.range(),
       },
     };

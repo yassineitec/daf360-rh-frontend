@@ -134,6 +134,8 @@ export interface RequestFilter {
   profileId?: number;
   status?:    RequestStatus;
   typeId?:    number;
+  /** Plusieurs types (panneau Filtres) : envoyés en `typeId` répété, avec `typeId` s'il est donné. */
+  typeIds?:   number[];
   /** Un `pays_id`, ou les drapeaux de la navbar (`179,64`) ; absent = tout le périmètre du rôle. */
   paysId?:    number | string;
   /** Spring `sort` param, e.g. `submissionDate,desc` — entity fields only. */
@@ -142,7 +144,23 @@ export interface RequestFilter {
   size?:      number;
   /** Undecided requests only. */
   open?:      boolean;
+  /** Décidées seulement (APPROVED / REJECTED / CANCELLED) — l'historique. */
+  decided?:   boolean;
+  /** Plusieurs statuts (panneau Filtres). */
+  statuses?:  RequestStatus[];
+  /** Nom du collaborateur — appliqué par le serveur sur toutes les demandes. */
+  search?:    string | null;
+  /** Urgence SLA des demandes en cours. */
+  urgency?:   'critical' | 'warning' | 'ok' | null;
+  /** Bornes en instants ISO (minuit local) : début inclus, fin exclue. */
+  submittedFrom?:   string | null;
+  submittedBefore?: string | null;
+  decidedFrom?:     string | null;
+  decidedBefore?:   string | null;
 }
+
+/** Compteurs des cartes KPI : total, par statut, et critical / warning / ok. */
+export type RequestCounts = Record<string, number>;
 
 export interface PageResponse<T> {
   content:       T[];

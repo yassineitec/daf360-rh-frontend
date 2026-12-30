@@ -73,8 +73,8 @@ import {
                 type="button"
                 class="p-1.5 text-outline rounded hover:text-[#3a6567]
                    hover:bg-surface-container transition-colors"
-                [title]="'PROFILES.COMMON.EDIT' | translate"
-                [attr.aria-label]="'PROFILES.COMMON.EDIT' | translate"
+                [title]="'PROFILES.TABLE.EDIT' | translate"
+                [attr.aria-label]="'PROFILES.TABLE.EDIT' | translate"
                 (click)="$event.stopPropagation(); onEdit.emit(employee())"
               >
                 <span class="material-symbols-outlined text-[18px]">edit</span>

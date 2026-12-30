@@ -1,8 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, untracked, viewChild } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
 import {
-  BadgeCell, DafCellDirective, DataTableComponent, SortDirection, TableColumn, TableConfig, TableRow,
+  BadgeCell, DafCellDirective, DataTableComponent, SortDirection, TableAction, TableColumn,
+  TableConfig, TableRow,
 } from '@khalilrebhiitec/daf360';
+
+import { RowActionsMenuComponent, rowMenuColumn } from '../../../shared/row-actions-menu.component';
 
 /** Tri d'en-tête du tableau (colonne + sens), tel que la page le mémorise. */
 export interface PipelineTableSort {
@@ -10,7 +13,7 @@ export interface PipelineTableSort {
   dir: 'asc' | 'desc';
 }
 
-import { BoardColumn, canSendOffer, isOfferPending, stepDetail } from '../board.model';
+import { BoardColumn, archiveDaysLeft, canSendOffer, isOfferPending, stepDetail } from '../board.model';
 import { statusBadge } from '../../../shared/status-badge.utils';
 import { KanbanCandidate } from '../services/pipeline.service';
 import { candidateAvatar, candidateInitials, stageVariant } from '../pipeline-display';
@@ -40,16 +43,14 @@ export interface PipelineOfferAction {
  * no pagination every candidate is already a row, so the library's own client-side sort
  * orders the whole set — `manualSort` only exists to sort beyond the rows handed in.
  *
- * The row action is `config.actions`, not a projected `_actions` column: under
- * `resizableColumns` (fixed layout) the lib sizes its own actions column, whereas a
- * `width: '1%'` cell collapses to a few pixels and would be listed, unnamed, in the
- * column picker.
+ * Les actions de ligne sont dans un menu ⋮ (`rh-row-actions`), projeté dans la colonne
+ * `rowMenuColumn()` de largeur fixe.
  */
 @Component({
   selector: 'rh-pipeline-table-section',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DataTableComponent],
+  imports: [DataTableComponent, DafCellDirective, RowActionsMenuComponent],
   host: { class: 'hidden sm:block' },
   template: `
     <daf-data-table
@@ -58,7 +59,11 @@ export interface PipelineOfferAction {
       [config]="tableConfig()"
       (rowClick)="open.emit($any($event)['_source'].id)"
       (sortChange)="onSortChange($event.key, $event.dir)"
-      (resetClick)="sortChange.emit(null)" />
+      (resetClick)="sortChange.emit(null)">
+      <ng-template dafCell="_actions" let-row>
+        <rh-row-actions [actions]="rowActions()" [row]="row" />
+      </ng-template>
+    </daf-data-table>
   `,
 })
 export class PipelineTableSectionComponent {
@@ -121,6 +126,7 @@ export class PipelineTableSectionComponent {
       { key: 'offer',         label: t('PIPELINE.COL_OFFER') },
       // Salaries = RH_HIRE_CANDIDATE (review RH-004); the server sends them to nobody else.
       ...(this.canHire() ? [{ key: 'salary', label: t('PIPELINE.COL_SALARY') }] : []),
+      rowMenuColumn(),
     ];
   });
 
@@ -176,9 +182,6 @@ export class PipelineTableSectionComponent {
 
   protected readonly tableConfig = computed<TableConfig>(() => {
     this.translate.currentLang();
-    // Suivi pour regriser / dégriser accepter-refuser quand l'appel démarre ou se termine.
-    this.actioningId();
-    this.canHire();
     const t = (k: string) => this.translate.instant(k);
     const src = (row: TableRow) => row['_source'] as KanbanCandidate;
     return {
@@ -199,33 +202,43 @@ export class PipelineTableSectionComponent {
       // Lu une seule fois (`untracked`) : le suivre reconstruirait la config à chaque clic
       // d'en-tête, et la lib n'applique de toute façon `defaultSort` qu'au premier rendu.
       ...(untracked(this.sort) ? { defaultSort: untracked(this.sort)! } : {}),
-      actions: [
-        // Actions d'offre de la carte du kanban, mêmes conditions d'affichage.
-        // Offer actions = RH_HIRE_CANDIDATE, exactly the server (review RH-004).
-        { id: 'sendOffer', icon: 'send', tooltip: t('PIPELINE.CARD.SEND_OFFER_TITLE'),
-          hidden: (row) => !this.canHire() || !row['_offerStage'] || !canSendOffer(src(row)),
-          onClick: (row) => this.sendOffer.emit(this.offerAction(row)) },
-        { id: 'acceptOffer', icon: 'check_circle', tooltip: t('PIPELINE.CARD.ACCEPT_OFFER_TITLE'),
-          hidden: (row) => this.hideOfferDecision(row),
-          disabled: (row) => this.actioningId() === src(row).id,
-          onClick: (row) => this.acceptOffer.emit(this.offerAction(row)) },
-        { id: 'renegotiate', icon: 'sync', tooltip: t('PIPELINE.CARD.RENEGOTIATE_TITLE'),
-          hidden: (row) => this.hideOfferDecision(row),
-          onClick: (row) => this.renegotiate.emit(this.offerAction(row)) },
-        { id: 'refuse', icon: 'cancel', tooltip: t('PIPELINE.CARD.REFUSE_OFFER_TITLE'),
-          hidden: (row) => this.hideOfferDecision(row),
-          disabled: (row) => this.actioningId() === src(row).id,
-          onClick: (row) => this.refuse.emit(this.offerAction(row)) },
-        { id: 'view', icon: 'visibility', tooltip: t('PIPELINE.VIEW'),
-          onClick: (row) => this.open.emit(src(row).id) },
-      ],
     };
+  });
+
+  /** Actions de ligne, dans le menu ⋮ de la colonne `_actions`. */
+  protected readonly rowActions = computed<TableAction[]>(() => {
+    this.translate.currentLang();
+    // Suivi pour regriser / dégriser accepter-refuser quand l'appel démarre ou se termine.
+    this.actioningId();
+    this.canHire();
+    const t = (k: string) => this.translate.instant(k);
+    const src = (row: TableRow) => row['_source'] as KanbanCandidate;
+    return [
+      // Actions d'offre de la carte du kanban, mêmes conditions d'affichage.
+      // Offer actions = RH_HIRE_CANDIDATE, exactly the server (review RH-004).
+      { id: 'sendOffer', icon: 'send', tooltip: t('PIPELINE.CARD.SEND_OFFER_TITLE'),
+        hidden: (row) => !this.canHire() || !row['_offerStage'] || !canSendOffer(src(row)) || archiveDaysLeft(src(row)) !== null,
+        onClick: (row) => this.sendOffer.emit(this.offerAction(row)) },
+      { id: 'acceptOffer', icon: 'check_circle', tooltip: t('PIPELINE.CARD.ACCEPT_OFFER_TITLE'),
+        hidden: (row) => this.hideOfferDecision(row),
+        disabled: (row) => this.actioningId() === src(row).id,
+        onClick: (row) => this.acceptOffer.emit(this.offerAction(row)) },
+      { id: 'renegotiate', icon: 'sync', tooltip: t('PIPELINE.CARD.RENEGOTIATE_TITLE'),
+        hidden: (row) => this.hideOfferDecision(row),
+        onClick: (row) => this.renegotiate.emit(this.offerAction(row)) },
+      { id: 'refuse', icon: 'cancel', tooltip: t('PIPELINE.CARD.REFUSE_OFFER_TITLE'),
+        hidden: (row) => this.hideOfferDecision(row),
+        disabled: (row) => this.actioningId() === src(row).id,
+        onClick: (row) => this.refuse.emit(this.offerAction(row)) },
+      { id: 'view', icon: 'visibility', tooltip: t('PIPELINE.VIEW'),
+        onClick: (row) => this.open.emit(src(row).id) },
+    ];
   });
 
   /** Accepter / renégocier / refuser : offre en attente et pas d'envoi possible (cf. la carte). */
   private hideOfferDecision(row: TableRow): boolean {
     const c = row['_source'] as KanbanCandidate;
-    return !this.canHire() || !row['_offerStage'] || canSendOffer(c) || !isOfferPending(c);
+    return !this.canHire() || !row['_offerStage'] || canSendOffer(c) || !isOfferPending(c) || archiveDaysLeft(c) !== null;
   }
 
   /** Les gestionnaires de la page appellent `event.stopPropagation()` : un clic d'action

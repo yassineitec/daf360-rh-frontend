@@ -72,11 +72,11 @@ export const GUIDE_PAGES: GuidePageDef[] = [
   { guideKey: 'offboarding-file', labelKey: 'GUIDE.PAGES.OFFBOARDING_FILE', icon: 'contact_page', route: 'offboarding',
     permissions: [...OFFBOARDING_ACCESS.PAGE],
     helpTab: 'offboarding', pattern: /(^|\/)offboarding\/\d+$/ },
-  { guideKey: 'conges-settle', labelKey: 'NAV.CONGES_SETTLE', icon: 'edit_calendar', route: 'conges/settle', permissions: ['SETTLE_LEAVES'],
+  { guideKey: 'conges-settle', labelKey: 'NAV.CONGES_SETTLE', icon: 'edit_calendar', route: 'regularisations', query: { tab: 'settle' }, permissions: ['SETTLE_LEAVES'],
     helpTab: 'conges-inbox' },
-  { guideKey: 'conges-team', labelKey: 'NAV.CONGES_TEAM', icon: 'groups', route: 'conges/team', permissions: ['GET_EMPLOYEES_LEAVES'],
+  { guideKey: 'conges-team', labelKey: 'NAV.CONGES_TEAM', icon: 'groups', route: 'conges', query: { tab: 'team' }, permissions: ['GET_EMPLOYEES_LEAVES'],
     helpTab: 'conges-inbox' },
-  { guideKey: 'conges-global', labelKey: 'NAV.CONGES_GLOBAL', icon: 'public', route: 'conges/global', permissions: ['GET_GLOBAL_LEAVES'],
+  { guideKey: 'conges-global', labelKey: 'NAV.CONGES_GLOBAL', icon: 'history', route: 'conges', query: { tab: 'global' }, permissions: ['GET_GLOBAL_LEAVES'],
     helpTab: 'conges-inbox' },
   { guideKey: 'request-detail', labelKey: 'GUIDE.PAGES.REQUEST_DETAIL', icon: 'description', route: 'requests', permissions: [...REQUESTS_ACCESS.HR_REQUESTS],
     helpTab: 'requests', pattern: /(^|\/)requests\/\d+$/ },
@@ -154,7 +154,9 @@ export const GUIDE_PAGES: GuidePageDef[] = [
   // « Stages » — the group is the tab (`stages` redirects to the list: the dashboard is no longer
   // routed, V1.1); its sub-pages sit above (helpTab 'internships').
   { guideKey: 'internships', labelKey: 'NAV.INTERNSHIPS_GROUP', icon: 'school', route: 'stages', permissions: [...INTERNS_PAGE] },
-  { guideKey: 'conges-inbox', labelKey: 'NAV.CONGES', icon: 'beach_access', route: 'conges/inbox', permissions: ['GET_LEAVES', 'RESPONSE_LEAVE'] },
+  // Congés is ONE page with `?tab=` (shared/absence-tabs): the tabbed entries above match first,
+  // this one takes the page itself (no tab = the first tab) and its other tabs.
+  { guideKey: 'conges-inbox', labelKey: 'NAV.CONGES', icon: 'beach_access', route: 'conges', permissions: ['GET_LEAVES', 'RESPONSE_LEAVE'] },
   { guideKey: 'requests', labelKey: 'NAV.REQUESTS', icon: 'inbox', route: 'requests', permissions: [...REQUESTS_ACCESS.PAGE] },
   // Same list as the /rh/admin route (app.routes.ts), « Journal d'audit » codes included (RH-031).
   { guideKey: 'admin', labelKey: 'NAV.ADMIN', icon: 'admin_panel_settings', route: 'admin',

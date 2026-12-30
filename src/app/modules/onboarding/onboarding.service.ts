@@ -23,8 +23,9 @@ export class OnboardingService {
   }
 
   /** « Historique » tab — onboarding actions over [from, to] (yyyy-MM-dd; none = 12 months). */
-  getHistory(from: string | null, to: string | null): Observable<HistoryEntry[]> {
+  getHistory(from: string | null, to: string | null, pays?: string): Observable<HistoryEntry[]> {
     let params = new HttpParams();
+    if (pays) params = params.set('paysId', pays);   // drapeaux de la navbar (`179,64`)
     if (from) params = params.set('from', from);
     if (to)   params = params.set('to', to);
     return this.http.get<HistoryEntry[]>(`${this.base}/history`, { params });

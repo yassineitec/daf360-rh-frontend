@@ -62,7 +62,11 @@
       [columns]="columns()"
       [rows]="rows()"
       [config]="config()"
-      (rowClick)="onRowClick($any($event))" />
+      (rowClick)="onRowClick($any($event))">
+      <ng-template dafCell="_actions" let-row>
+        <rh-row-actions [actions]="rowActions()" [row]="row" />
+      </ng-template>
+    </daf-data-table>
   }
 
   @if (totalPages() > 0) {

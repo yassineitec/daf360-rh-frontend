@@ -20,7 +20,7 @@ import { InternshipService } from '../internship.service';
 import { InternshipStatus, INTERNSHIP_STATUSES, PlanningItem, PlanningMeeting, SupervisorOption } from '../internship.model';
 import { NoticeComponent } from '../../../shared/notice.component';
 import { CalendarOpen, PlanningCalendarComponent } from './planning-calendar.component';
-import { departmentFilterOptions, dossierLink, errorMessage, localeOf, statusKey } from '../internship-display';
+import { departmentFilterOptions, dossierLink, errorMessage, localeOf, many, manyIds, statusKey } from '../internship-display';
 import { PlanningColumnsComponent } from './planning-columns.component';
 import { monthBounds } from './planning-timeline';
 
@@ -116,9 +116,10 @@ export class InternshipsPlanningComponent implements OnInit {
 
   readonly view = signal<PlanningView>('calendar');
   readonly search = signal('');
-  readonly typeFilter = signal('');
-  readonly departmentFilter = signal('');
-  readonly supervisorFilter = signal('');
+  /** Multi-sélection (2026-12-29) : ids cochés, vide = tous. */
+  readonly typeFilter = signal<string[]>([]);
+  readonly departmentFilter = signal<string[]>([]);
+  readonly supervisorFilter = signal<string[]>([]);
   readonly statusFilter = signal<InternshipStatus[]>([]);
   readonly showArchived = signal(false);
   /** First day of the month of the timeline, as ISO (survives the page-state storage). */
@@ -146,6 +147,10 @@ export class InternshipsPlanningComponent implements OnInit {
 
   ngOnInit(): void {
     if (!Array.isArray(this.statusFilter())) this.statusFilter.set([]);
+    // Un état mémorisé avant la multi-sélection porte une chaîne seule.
+    this.typeFilter.set(many(this.typeFilter()));
+    this.departmentFilter.set(many(this.departmentFilter()));
+    this.supervisorFilter.set(many(this.supervisorFilter()));
     if (!VIEWS.includes(this.view())) this.view.set('calendar');
     // « Voir dans le calendrier » (dossier, meetings tab): ?month=YYYY-MM opens the calendar on that month.
     const month = this.route.snapshot.queryParamMap.get('month');
@@ -162,10 +167,10 @@ export class InternshipsPlanningComponent implements OnInit {
     if (!this.firstLoad()) this.loading.set(true);
     this.error.set(null);
     this.sub?.unsubscribe();
-    const num = (s: string) => (s ? Number(s) : null);
     const window = this.view() !== 'columns' ? monthBounds(this.monthDate()) : null;
     const filter = {
-      typeId: num(this.typeFilter()), departmentId: num(this.departmentFilter()), supervisorId: num(this.supervisorFilter()),
+      typeIds: manyIds(this.typeFilter()), departmentIds: manyIds(this.departmentFilter()),
+      supervisorIds: manyIds(this.supervisorFilter()),
       status: this.statusFilter(), archived: this.showArchived(), paysId: this.headerPays(),
       from: window ? dateToIso(window.from) : null, to: window ? dateToIso(window.to) : null,
     };
@@ -224,13 +229,13 @@ export class InternshipsPlanningComponent implements OnInit {
     this.translate.currentLang();
     const t = (k: string) => this.translate.instant(k);
     return [
-      { name: 'type', label: t('INTERNSHIPS.LIST.COL_TYPE'), type: 'select', placeholder: t('INTERNSHIPS.LIST.FILTERS.ALL_TYPES'),
+      { name: 'type', label: t('INTERNSHIPS.LIST.COL_TYPE'), type: 'multiselect', placeholder: t('INTERNSHIPS.LIST.FILTERS.ALL_TYPES'),
         options: this.types().map(v => ({ value: String(v.id), label: this.label(v) })) },
-      { name: 'department', label: t('INTERNSHIPS.LIST.COL_DEPARTMENT'), type: 'select', searchable: true,
+      { name: 'department', label: t('INTERNSHIPS.LIST.COL_DEPARTMENT'), type: 'multiselect', searchable: true,
         placeholder: t('INTERNSHIPS.LIST.FILTERS.ALL_DEPARTMENTS'),
         options: departmentFilterOptions(this.departments(), this.headerPays(), d => this.label(d),
           id => this.paysNames().get(id) || null) },
-      { name: 'supervisor', label: t('INTERNSHIPS.LIST.COL_SUPERVISOR'), type: 'select', searchable: true,
+      { name: 'supervisor', label: t('INTERNSHIPS.LIST.COL_SUPERVISOR'), type: 'multiselect', searchable: true,
         placeholder: t('INTERNSHIPS.LIST.FILTERS.ALL_SUPERVISORS'),
         options: this.supervisors().map(s => ({ value: String(s.id), label: s.fullName })) },
       { name: 'status', label: t('INTERNSHIPS.LIST.COL_STATUS'), type: 'multiselect', placeholder: t('INTERNSHIPS.LIST.FILTERS.ALL_STATUSES'),
@@ -247,9 +252,9 @@ export class InternshipsPlanningComponent implements OnInit {
       cancelLabel: t('INTERNSHIPS.LIST.FILTERS.CANCEL'), resetLabel: t('INTERNSHIPS.LIST.FILTERS.RESET'),
       triggerLabel: t('INTERNSHIPS.LIST.FILTERS.TRIGGER'), align: 'right',
       initialValues: {
-        type: this.typeFilter() ? [this.typeFilter()] : [],
-        department: this.departmentFilter() ? [this.departmentFilter()] : [],
-        supervisor: this.supervisorFilter() ? [this.supervisorFilter()] : [],
+        type: [...this.typeFilter()],
+        department: [...this.departmentFilter()],
+        supervisor: [...this.supervisorFilter()],
         status: [...this.statusFilter()],
         archived: this.showArchived(),
       },
@@ -265,16 +270,12 @@ export class InternshipsPlanningComponent implements OnInit {
   });
 
   applyFilters(result: FilterResult): void {
-    const str = (key: string) => {
-      const v = result[key];
-      return typeof v === 'string' ? v : Array.isArray(v) && typeof v[0] === 'string' ? v[0] as string : '';
-    };
     const rawStatus = result['status'];
     this.statusFilter.set((Array.isArray(rawStatus) ? rawStatus : rawStatus ? [rawStatus] : [])
       .filter((s): s is InternshipStatus => typeof s === 'string' && (INTERNSHIP_STATUSES as string[]).includes(s)));
-    this.typeFilter.set(str('type'));
-    this.departmentFilter.set(str('department'));
-    this.supervisorFilter.set(str('supervisor'));
+    this.typeFilter.set(many(result['type']));
+    this.departmentFilter.set(many(result['department']));
+    this.supervisorFilter.set(many(result['supervisor']));
     this.showArchived.set(result['archived'] === true);
     this.load();
   }

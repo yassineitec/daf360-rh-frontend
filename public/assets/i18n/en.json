@@ -188,8 +188,8 @@
             "A": "By default the list only shows the current workforce (active, on leave, on mission). Open « Advanced filters » and tick « Include departed profiles » to also see pre-onboarding, offboarding, departed and archived profiles. You can also pick a status directly."
           },
           "COUNTERS": {
-            "Q": "Why don't the Profiles counters change when I filter?",
-            "A": "The four counters at the top only follow the Country filter. The search and the other filters (department, grade, status, contract, hire date) only change the list."
+            "Q": "What do the Profiles counters count?",
+            "A": "The four counters at the top follow the country, the search and every filter (department, grade, status, contract, hire date…). They count the whole filtered result, every page included, not just the page shown."
           },
           "EDIT": {
             "Q": "Why can't I see the « Edit » pencil icon?",
@@ -691,15 +691,15 @@
           },
           "BALANCE": {
             "Q": "Where do I see the employee's leave balance?",
-            "A": "Open the request in « To handle »: the detail shows « Employee's balances » (leave, sick, remote work), with the balance this type uses highlighted."
+            "A": "Open the request in « Pending approval »: the detail shows « Employee's balances » (leave, sick, remote work), with the balance this type uses highlighted."
           },
           "MISSING": {
             "Q": "Why don't I see a leave request?",
-            "A": "« To handle » only shows the requests you are the manager or deputy for, and opens on the « Pending » status: pick « All » in « Filter » to also see requests already handled."
+            "A": "« Pending approval » only shows the requests you are the manager or deputy for, and opens on the « Pending » status: pick « All » in « Filter » to also see requests already handled."
           },
           "UNDO": {
             "Q": "Can a leave approval be undone?",
-            "A": "Not from « To handle »: approving and rejecting are final. On « All leave », « Archive » on an approved request removes it from the lists and credits its days back (depending on your rights)."
+            "A": "Not from « Pending approval »: approving and rejecting are final. On « History », « Archive » on an approved request removes it from the lists and credits its days back (depending on your rights)."
           },
           "DAYS": {
             "Q": "How are leave days counted (holidays, half days)?",
@@ -739,7 +739,7 @@
         "CONGES_TEAM": {
           "WHO": {
             "Q": "Who shows in « My team »?",
-            "A": "Every employee below you in the role hierarchy. The page is for viewing their history: to approve or reject, go through « To handle »."
+            "A": "Every employee below you in the role hierarchy. The page is for viewing their history: to approve or reject, go through « Pending approval »."
           },
           "STATES": {
             "Q": "What do the statuses of a leave request mean?",
@@ -752,12 +752,12 @@
         },
         "CONGES_GLOBAL": {
           "WHO": {
-            "Q": "What does « All leave » show?",
+            "Q": "What does « History » show?",
             "A": "Every request in the countries your role covers, whoever the manager. It is the only page where a request can be archived."
           },
           "ARCHIVE": {
             "Q": "How do I archive a leave request?",
-            "A": "On « All leave », « Archive » on the request, then confirm. It leaves the active lists; if it was approved, its days are credited back to the employee. Archiving can't be undone."
+            "A": "On « History », « Archive » on the request, then confirm. It leaves the active lists; if it was approved, its days are credited back to the employee. Archiving can't be undone."
           },
           "TYPES": {
             "Q": "Where are leave types configured?",
@@ -3936,7 +3936,7 @@
     "TEAM": {
       "WELCOME": {
         "TITLE": "My team's leave",
-        "TEXT": "The history of your team's requests, that is everyone below you in the hierarchy. This page is for viewing: decisions are made in « To handle »."
+        "TEXT": "The history of your team's requests, that is everyone below you in the hierarchy. This page is for viewing: decisions are made in « Pending approval »."
       },
       "KPIS": {
         "TITLE": "The counters",
@@ -3957,7 +3957,7 @@
     },
     "GLOBAL": {
       "WELCOME": {
-        "TITLE": "All leave",
+        "TITLE": "Leave history",
         "TEXT": "The history of every request in the countries your role covers. This is also where a request is archived."
       },
       "KPIS": {
@@ -4852,7 +4852,7 @@
       },
       "KPIS": {
         "TITLE": "The counters",
-        "TEXT": "Total employees, hires over the last 3 months, breakdown by status (active, on leave, on mission) and by contract (CDI, CDD, others). They only follow the Country filter: the search and the other filters leave them unchanged."
+        "TEXT": "Total employees, hires over the last 3 months, breakdown by status (active, on leave, on mission) and by contract (CDI, CDD, others). They follow the country, the search and the filters, and count the whole result, every page included."
       },
       "SEARCH": {
         "TITLE": "Search, filters and display",
@@ -5129,7 +5129,7 @@
     },
     "KPI": {
       "TOTAL": "Total employees",
-      "TOTAL_HELP": "Employees in service (active, on leave, on mission) and accounts with no HR file, within your scope. Follows the list's Country filter only.",
+      "TOTAL_HELP": "Employees in service (active, on leave, on mission) and accounts with no HR file, within your scope. Follows the list's country, search and filters, every page included.",
       "RECENT_HIRES": "Recent hires",
       "RECENT_HIRES_HELP": "Employees hired over the last 3 months, today included.",
       "CDI": "Permanent",
@@ -6561,6 +6561,50 @@
     }
   },
   "ADMIN": {
+    "soldeConge": {
+      "applyMonth": "Apply this month",
+      "applyTitle": "Add this month's accrual",
+      "applyMessage": "The leave and sick days configured here will be added to every active employee's balance for {{month}}. Those who already received them for this month will not be credited twice.",
+      "applyConfirm": "Add to balances",
+      "applied": "{{month}}: leave added for {{conge}} employee(s), sick leave for {{maladie}}.",
+      "appliedNothing": "{{month}}: already applied, no balance changed.",
+      "applyError": "Could not apply this month's accrual.",
+      "addCountry": "Add a country",
+      "addTitle": "Add a country",
+      "fieldCountry": "Country",
+      "pickCountry": "Choose a country",
+      "loadingCountries": "Loading countries…",
+      "noCountryLeft": "Every country in your scope is already listed.",
+      "errLoadCountries": "Could not load the list of countries.",
+      "TAB": "Leave balance",
+      "intro": "What an employee earns each month in their entity: leave days, sick days and authorised-absence hours. An empty field means « not configured ».",
+      "colCountry": "Entity",
+      "colEmployees": "Employees",
+      "colConge": "Leave / month",
+      "colMaladie": "Sick leave / month",
+      "colAutorisation": "Authorisation / month",
+      "notSet": "Not configured",
+      "days": "{{n}} d",
+      "perYear": "i.e. {{n}} d / year",
+      "edit": "Edit",
+      "modalTitle": "Monthly leave balance",
+      "modalIntro": "Enter what is earned per month. Days accept up to 2 decimals (e.g. 2.5 d → 30 d / year).",
+      "employees": "{{n}} active employee(s)",
+      "fieldConge": "Paid leave (days / month)",
+      "fieldMaladie": "Sick leave (days / month)",
+      "fieldAutorisation": "Authorisation (hours / month)",
+      "hintAutorisation": "Authorised-absence time earned each month. × to remove it.",
+      "emptyMeansNotSet": "Empty = not configured",
+      "errRange": "Between 0 and 31 days, at most 2 decimals.",
+      "clear": "Not configured",
+      "ok": "OK",
+      "cancel": "Cancel",
+      "save": "Save",
+      "saved": "Leave balance saved.",
+      "errLoad": "Could not load the leave balances.",
+      "errSave": "Could not save the leave balance.",
+      "empty": "No entity in your scope."
+    },
     "CANDIDATE_EMAILS": {
       "TITLE": "Candidate email templates",
       "INTRO": "Text of the emails sent to candidates, for this entity. When sending, HR sees the email prepared from this template and can edit it for that send. Tokens in braces are replaced with the candidate's and the offer's values.",
@@ -9592,7 +9636,6 @@
     "MY_INTERVIEWS": "My interviews",
     "ABSENCES": "Absences",
     "ABSENCES_REPORTING": "Reporting",
-    "ABSENCES_STATS": "Statistics",
     "SECTION_LABEL": "HR NAVIGATION",
     "ACCUEIL": "Home",
     "PROFILES": "Profiles",
@@ -9614,22 +9657,23 @@
     "CDI_CONVERSIONS": "Permanent contract requests",
     "REQUESTS_HISTORY": "Request history",
     "CONGES": "Leave",
-    "CONGES_INBOX": "To handle",
+    "CONGES_INBOX": "Pending approval",
+    "REGULARISATIONS": "Adjustments",
     "CONGES_SETTLE": "Back-dated entries",
     "CONGES_TEAM": "My team",
-    "CONGES_GLOBAL": "All leave",
+    "CONGES_GLOBAL": "History",
     "CONGES_MODIF_MANAGER": "Changes to approve",
     "CONGES_MODIF_HR": "Changes — HR",
     "AUTORISATIONS": "Permissions",
-    "AUTORISATIONS_QUEUE": "To review",
+    "AUTORISATIONS_QUEUE": "Pending approval",
     "AUTORISATIONS_MINE": "Mine",
     "AUTORISATIONS_TEAM": "My team",
-    "AUTORISATIONS_GLOBAL": "All",
+    "AUTORISATIONS_GLOBAL": "History",
     "TELETRAVAIL": "Remote work",
-    "TELETRAVAIL_QUEUE": "To handle",
+    "TELETRAVAIL_QUEUE": "Pending approval",
     "TELETRAVAIL_MINE": "My requests",
     "TELETRAVAIL_TEAM": "My team",
-    "TELETRAVAIL_GLOBAL": "All",
+    "TELETRAVAIL_GLOBAL": "History",
     "MISSIONS_MANAGE": "Mission management",
     "MISSIONS_EXPENSES": "Mission expenses",
     "INTERNSHIPS_GROUP": "Internships",
@@ -10290,6 +10334,7 @@
       "REJECT": "Refuse",
       "CONFIRM": "Confirm",
       "REJECT_INTRO": "The reason will be shown to the employee.",
+      "TYPES": { "MODIFICATION": "Change", "ANNULATION": "Cancellation" },
       "CONFIRM_FORWARD": "{{employee}}'s request will be passed to HR. The leave is not changed yet.",
       "CONFIRM_APPLY": "{{employee}}'s leave will be moved and their balance adjusted by {{days}} day(s).",
       "CONFIRM_APPLY_CANCEL": "{{employee}}'s leave will be cancelled and {{days}} day(s) returned to them.",
@@ -10464,6 +10509,7 @@
     "ERR_ACTION": "The action could not be completed."
   },
   "COMMON": {
+    "rowActions": "Row actions",
     "exportExcel": "Export (Excel)",
     "exportError": "Export failed.",
     "close": "Close",
@@ -10542,6 +10588,7 @@
     "EMPTY": "No action recorded over this period.",
     "EMPTY_FILTERED": "No action matches the search or the filters.",
     "DEFAULT_WINDOW": "No period chosen: the last 12 months.",
+    "TRUNCATED": "Only the {{n}} most recent actions of the period are shown. Pick a shorter period in Filters to see older ones.",
     "FILTERS": {
       "TITLE": "Filters",
       "APPLY": "Apply",

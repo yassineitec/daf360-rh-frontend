@@ -19,8 +19,8 @@ export interface AuditLogQuery {
   source?: 'EVENT_LOG' | 'GENERIC' | '';
   actions?: string[];
   entityTypes?: string[];
-  /** A logged actor, or AUDIT_SYSTEM_ACTOR for « no user ». */
-  actor?: string;
+  /** Logged actors (multi-sélection, `actor` répété), AUDIT_SYSTEM_ACTOR = « no user ». */
+  actors?: string[];
   /** One entity (its rows + the company-wide ones). The server clamps it to the caller's scope. */
   paysId?: number | null;
 }
@@ -46,10 +46,10 @@ export class AuditService {
     if (query.from)               params = params.set('from', query.from);
     if (query.to)                 params = params.set('to', query.to);
     if (query.source)             params = params.set('source', query.source);
-    if (query.actor)              params = params.set('actor', query.actor);
     if (query.paysId != null)     params = params.set('paysId', query.paysId);
     for (const a of query.actions ?? [])     params = params.append('actions', a);
     for (const t of query.entityTypes ?? []) params = params.append('entityTypes', t);
+    for (const a of query.actors ?? [])      params = params.append('actor', a);
     return this.http.get<Page<AuditLog>>(`${this.base}/logs`, { params });
   }
 

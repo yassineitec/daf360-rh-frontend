@@ -6,9 +6,10 @@ import { DecimalPipe } from '@angular/common';
 import {
   ButtonComponent, FormFieldComponent, SelectComponent, SelectOption, CardComponent,
   StatusBadgeComponent, BadgeOptions, DataTableComponent, DafCellDirective,
-  TableColumn, TableConfig, TableRow, ModalService, ModalRef,
+  TableAction, TableColumn, TableConfig, TableRow, ModalService, ModalRef,
   SearchToolbarComponent,
 } from '@khalilrebhiitec/daf360';
+import { RowActionsMenuComponent, rowMenuColumn } from '../../../shared/row-actions-menu.component';
 import { flagDataUri } from '../flag-svgs';
 import { OvertimeService } from './overtime.service';
 import { rankIn, searchRows } from '../../../shared/table-sort.utils';
@@ -39,7 +40,7 @@ const GUIDE_STEPS: GuideStep[] = [
   imports: [
     DecimalPipe, ButtonComponent, FormFieldComponent, SelectComponent, CardComponent,
     StatusBadgeComponent, DataTableComponent, DafCellDirective, SearchToolbarComponent, TranslatePipe,
-    PageGuideComponent,
+    PageGuideComponent, RowActionsMenuComponent,
   ],
   template: `
 <rh-page-guide storageKey="admin-overtime" [steps]="guideSteps" />
@@ -145,6 +146,9 @@ const GUIDE_STEPS: GuideStep[] = [
       </ng-template>
       <ng-template dafCell="actif" let-row>
         <daf-badge [label]="(row['_source'].actif ? 'ADMIN.regimes.overtime.active' : 'ADMIN.regimes.overtime.inactive') | translate" [options]="{ variant: row['_source'].actif ? 'success' : 'neutral' }" />
+      </ng-template>
+      <ng-template dafCell="_actions" let-row>
+        <rh-row-actions [actions]="rowActions()" [row]="row" />
       </ng-template>
     </daf-data-table>
     </div>
@@ -348,6 +352,7 @@ export class OvertimeAdminComponent {
         sortAccessor: (row) => (r(row).jourDebutSemaine ? rankIn(DAYS, r(row).jourDebutSemaine) : null) },
       { key: 'actif', label: this.translate.instant('ADMIN.regimes.overtime.columns.status'), sortable: true,
         sortAccessor: (row) => (r(row).actif ? 1 : 0) },
+      rowMenuColumn(),
     ];
   });
 
@@ -366,7 +371,13 @@ export class OvertimeAdminComponent {
       showReset:         true,
       resetLabel:        t('REQUESTS.TABLE.RESET'),
       sortLabel:         t('REQUESTS.TABLE.SORT_BY'),
-      actions: [
+    };
+  });
+
+  /** Actions de ligne, regroupées dans le menu ⋮ de la colonne `_actions`. */
+  readonly rowActions = computed<TableAction[]>(() => {
+    this.translate.currentLang();
+    return [
         {
           id: 'edit', icon: 'edit',
           tooltip: this.translate.instant('ADMIN.regimes.common.edit'),
@@ -379,8 +390,7 @@ export class OvertimeAdminComponent {
           hidden: (row: TableRow) => !this.canEdit() || !(row['_source'] as ParametrageHSDto).actif,
           onClick: (row: TableRow) => this.deactivate((row['_source'] as ParametrageHSDto).idParametrage),
         },
-      ],
-    };
+    ];
   });
 
   /** Toolbar search text — narrows the rules on what each row shows. */

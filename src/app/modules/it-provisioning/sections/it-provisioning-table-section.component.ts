@@ -2,10 +2,11 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, output, un
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
   BadgeCell, DafCellDirective, DataTableComponent, ProgressBarComponent,
-  TableColumn, TableConfig, TableRow,
+  TableAction, TableColumn, TableConfig, TableRow,
 } from '@khalilrebhiitec/daf360';
 
 import { statusBadge } from '../../../shared/status-badge.utils';
+import { RowActionsMenuComponent, rowMenuColumn } from '../../../shared/row-actions-menu.component';
 import { ProvisioningListItem } from '../it-provisioning.model';
 import {
   HARDWARE_SLOTS, LICENCE_SLOTS, hardwareComplete, initialsOf, isOverdue,
@@ -20,7 +21,7 @@ export interface ProvisioningSort {
 
 /**
  * List view of `/rh/it-provisioning`, on the §6b table house style: no wrapper,
- * `showHeader: false`, `emptyMessage`, icon-only row actions from `config.actions`.
+ * `showHeader: false`, `emptyMessage`, row actions in the ⋮ menu of `rowMenuColumn()`.
  *
  * The hardware/licence `daf-progress-bar`s live here rather than on the cards
  * because a table can project a cell and `daf-entity-card` has no content slot.
@@ -37,7 +38,7 @@ export interface ProvisioningSort {
   selector: 'rh-it-provisioning-table-section',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DataTableComponent, DafCellDirective, ProgressBarComponent, TranslatePipe],
+  imports: [DataTableComponent, DafCellDirective, ProgressBarComponent, TranslatePipe, RowActionsMenuComponent],
   host: { class: 'block' },
   template: `
     <daf-data-table
@@ -86,6 +87,10 @@ export interface ProvisioningSort {
         </div>
       </ng-template>
 
+      <ng-template dafCell="_actions" let-row>
+        <rh-row-actions [actions]="rowActions()" [row]="row" />
+      </ng-template>
+
     </daf-data-table>
   `,
 })
@@ -121,6 +126,7 @@ export class ItProvisioningTableSectionComponent {
       { key: 'expectedStartDate', label: t('IT_PROVISIONING.LIST.COL_START'), sortable: true },
       { key: 'hwLabel',           label: t('IT_PROVISIONING.LIST.COL_HARDWARE'), sortable: true },
       { key: 'licLabel',          label: t('IT_PROVISIONING.LIST.COL_LICENSES'), sortable: true },
+      rowMenuColumn(),
     ];
   });
 
@@ -151,8 +157,6 @@ export class ItProvisioningTableSectionComponent {
   protected readonly config = computed<TableConfig>(() => {
     this.translate.currentLang();
     const t = (k: string) => this.translate.instant(k);
-    const done = (row: TableRow) => row['isCompleted'] === true;
-    const openRow = (row: TableRow) => this.open.emit((row['_source'] as ProvisioningListItem).id);
     // A seed read once by the table — tracking it would rebuild the config on every header click.
     const sort = untracked(this.sort);
     return {
@@ -172,14 +176,22 @@ export class ItProvisioningTableSectionComponent {
       sortLabel:         t('REQUESTS.TABLE.SORT_BY'),
       manualSort:        true,
       ...(sort ? { defaultSort: sort } : {}),
-      // Exactly one per row: view a completed file, complete an open one.
-      actions: [
-        { id: 'view',     icon: 'visibility', tooltip: t('IT_PROVISIONING.LIST.VIEW'),
-          hidden: (row) => !done(row), onClick: openRow },
-        { id: 'complete', icon: 'edit_note',  tooltip: t('IT_PROVISIONING.LIST.COMPLETE'),
-          hidden: done, onClick: openRow },
-      ],
     };
+  });
+
+  /** Actions de ligne, dans le menu ⋮ de la colonne `_actions`. */
+  protected readonly rowActions = computed<TableAction[]>(() => {
+    this.translate.currentLang();
+    const t = (k: string) => this.translate.instant(k);
+    const done = (row: TableRow) => row['isCompleted'] === true;
+    const openRow = (row: TableRow) => this.open.emit((row['_source'] as ProvisioningListItem).id);
+    // Exactly one per row: view a completed file, complete an open one.
+    return [
+      { id: 'view',     icon: 'visibility', tooltip: t('IT_PROVISIONING.LIST.VIEW'),
+        hidden: (row) => !done(row), onClick: openRow },
+      { id: 'complete', icon: 'edit_note',  tooltip: t('IT_PROVISIONING.LIST.COMPLETE'),
+        hidden: done, onClick: openRow },
+    ];
   });
 
   /** Status badges carry a dot everywhere in the app (§6b). */

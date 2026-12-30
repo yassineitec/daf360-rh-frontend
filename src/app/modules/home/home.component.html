@@ -149,6 +149,9 @@
             }
           </div>
         </ng-template>
+        <ng-template dafCell="_actions" let-row>
+          <rh-row-actions [actions]="missingDocsActions()" [row]="row" />
+        </ng-template>
       </daf-data-table>
 
       @if (missingDocsTotalPages() > 0) {

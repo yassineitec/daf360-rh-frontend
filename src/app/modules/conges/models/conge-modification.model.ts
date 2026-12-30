@@ -94,6 +94,13 @@ export interface CongeModificationCreate {
 }
 
 export interface CongeModificationFilter {
+  /** Nom du collaborateur ou motif. */
+  search?: string | null;
+  /** MODIFICATION | ANNULATION. */
+  type?: string[] | null;   // multi-sélection : paramètre répété, vide = tous
+  /** Date de la demande, bornes incluses (yyyy-MM-dd). */
+  from?: string | null;
+  to?: string | null;
   /** Drapeaux de la navbar (`179,64`) — file RH seulement ; absent = tout le périmètre. */
   paysId?: string;
   page?: number;

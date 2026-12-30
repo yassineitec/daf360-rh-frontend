@@ -1,4 +1,5 @@
-import { Component, inject } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
+import { injectHeaderPays } from '../../core/header-pays';
 import { Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
 import { Observable, map } from 'rxjs';
@@ -53,7 +54,7 @@ function toEntry(h: CandidateHistoryItem): HistoryEntry {
   host: { style: 'display: contents' },
   template: `
     <rh-lifecycle-history-table
-      [source]="source"
+      [source]="source()"
       [labels]="labels"
       [avatar]="avatar"
       (open)="open($event)" />
@@ -64,8 +65,15 @@ export class CandidatesHistoryComponent {
   private readonly translate   = inject(TranslateService);
   private readonly router      = inject(Router);
 
-  readonly source = (from: string | null, to: string | null): Observable<HistoryEntry[]> =>
-    this.svc.getGlobalHistory(from, to).pipe(map(list => (list ?? []).map(toEntry)));
+  /** Les drapeaux de la navbar : l'historique suit les pays du reste de la page. */
+  private readonly pays = injectHeaderPays();
+
+  /** Rebuilt when the flags change: the history table then reloads those countries. */
+  readonly source = computed(() => {
+    const pays = this.pays();
+    return (from: string | null, to: string | null): Observable<HistoryEntry[]> =>
+      this.svc.getGlobalHistory(from, to, pays).pipe(map(list => (list ?? []).map(toEntry)));
+  });
 
   readonly avatar = (e: HistoryEntry) => candidateAvatar(e.subjectGender);
 

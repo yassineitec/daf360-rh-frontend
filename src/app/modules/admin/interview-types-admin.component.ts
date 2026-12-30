@@ -3,7 +3,7 @@ import { forkJoin, of, catchError } from 'rxjs';
 import { injectAdminViewPays } from './admin-view-pays';
 import {
   ButtonComponent, FormFieldComponent, StatusBadgeComponent, PaginationComponent,
-  DataTableComponent, DafCellDirective, SortDirection, TableColumn, TableConfig, TableRow,
+  DataTableComponent, DafCellDirective, SortDirection, TableAction, TableColumn, TableConfig, TableRow,
   ModalService, ModalRef, SearchToolbarComponent, SelectComponent,
   FilterField, FilterResult, SearchToolbarFilterConfig,
 } from '@khalilrebhiitec/daf360';
@@ -13,6 +13,7 @@ import { InterviewService } from '../candidates/interview.service';
 import { InterviewType, interviewTypeLabel } from '../candidates/interview.model';
 import { InterviewQuestionsAdminComponent } from './interview-questions-admin.component';
 import { TableSort, searchRows, sortByColumn, toTableSort } from '../../shared/table-sort.utils';
+import { RowActionsMenuComponent, rowMenuColumn } from '../../shared/row-actions-menu.component';
 import { rememberAdminState } from './admin-section-state';
 import { PageGuideComponent } from '../../shared/guide/page-guide.component';
 import { GuideStep } from '../../shared/guide/page-guide.types';
@@ -45,7 +46,7 @@ const INTERVIEW_TYPE_SORT: Record<string, (t: InterviewType) => string | number 
     ButtonComponent, FormFieldComponent,
     StatusBadgeComponent, PaginationComponent, DataTableComponent, DafCellDirective,
     SearchToolbarComponent, SelectComponent, TranslatePipe, PageGuideComponent,
-    InterviewQuestionsAdminComponent,
+    InterviewQuestionsAdminComponent, RowActionsMenuComponent,
   ],
   template: `
     <rh-page-guide storageKey="admin-interview-types" [steps]="guideSteps" />
@@ -172,6 +173,9 @@ const INTERVIEW_TYPE_SORT: Record<string, (t: InterviewType) => string | number 
             <daf-badge
               [label]="(row['isActive'] ? 'ADMIN.docs.interviews.active' : 'ADMIN.docs.interviews.inactive') | translate"
               [options]="{ variant: row['isActive'] ? 'success' : 'neutral', size: 'sm' }" />
+          </ng-template>
+          <ng-template dafCell="_actions" let-row>
+            <rh-row-actions [actions]="rowActions()" [row]="row" />
           </ng-template>
         </daf-data-table>
         </div>
@@ -365,6 +369,7 @@ export class InterviewTypesAdminComponent {
       { key: 'nameEn', label: this.translate.instant('ADMIN.docs.interviews.colNameEn'), sortable: true },
       { key: 'questionCount', label: this.translate.instant('ADMIN.docs.interviews.colQuestions'), align: 'center', width: '110px' },
       { key: 'isActive', label: this.translate.instant('ADMIN.docs.interviews.colStatus'), align: 'center', width: '110px', sortable: true },
+      rowMenuColumn(),
     ];
   });
 
@@ -390,7 +395,13 @@ export class InterviewTypesAdminComponent {
     // Rows are one client-side page; this component sorts the whole list (sortByColumn).
     manualSort:        true,
     ...(sort ? { defaultSort: sort } : {}),
-    actions: [
+    };
+  });
+
+  /** Actions de ligne, regroupées dans le menu ⋮ de la colonne `_actions`. */
+  readonly rowActions = computed<TableAction[]>(() => {
+    this.translate.currentLang();
+    return [
       {
         id: 'edit', icon: 'edit',
         tooltip: this.translate.instant('ADMIN.docs.interviews.edit'),
@@ -413,8 +424,7 @@ export class InterviewTypesAdminComponent {
         hidden: (row: TableRow) => (row['_source'] as InterviewType).isActive,
         onClick: (row: TableRow) => this.toggleActive(row['_source'] as InterviewType),
       },
-    ],
-    };
+    ];
   });
 
   readonly rows = computed<TableRow[]>(() =>

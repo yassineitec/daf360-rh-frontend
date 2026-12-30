@@ -1,9 +1,10 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import { Router } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
-  ActionMenuComponent, ActionMenuItem, DafCellDirective, DataTableComponent, TableColumn, TableConfig, TableRow,
+  ActionMenuComponent, ActionMenuItem, DafCellDirective, DataTableComponent, SortDirection, TableColumn, TableConfig, TableRow,
 } from '@khalilrebhiitec/daf360';
+import { SortValueFn, TableSort, sortByColumn, toTableSort } from '../../../shared/table-sort.utils';
 
 import { UserStore } from '../../../core/user.store';
 import { NotificationService } from '../../../core/notification.service';
@@ -23,6 +24,11 @@ import {
  * and never on an archived dossier, after the lib modal’s confirmation (ConfirmService).
  * Files are fetched through HttpClient (the token travels with them).
  *
+ * Paging (« Documents et conventions »): the host hands the WHOLE filtered list plus `page` /
+ * `pageSize`; the panel sorts every document, then shows the requested page (`manualSort`), so a
+ * header click orders all pages, not the 20 rows on screen. Without `pageSize` (the dossier) it
+ * shows the whole list. `sortChanged` tells the host to go back to page 1.
+ *
  * `table()` is exposed so a host with a `daf-search-toolbar` can carry the column picker.
  */
 @Component({
@@ -35,6 +41,8 @@ import {
       [columns]="columns()"
       [rows]="rows()"
       [config]="config()"
+      (sortChange)="onSortChange($event.key, $event.dir)"
+      (resetClick)="onSortChange('', null)"
       (rowClick)="open($any($event)['_source'], false)">
 
       <ng-template dafCell="file" let-row>
@@ -86,8 +94,41 @@ export class InternDocumentsPanelComponent {
   /** Skeleton rows while loading (the host's page size). */
   readonly skeletonRows = input(5);
 
+  /** Page shown (0-based) when the host pages the list; ignored without `pageSize`. */
+  readonly page = input(0);
+  /** Rows per page; null = the whole list (dossier). */
+  readonly pageSize = input<number | null>(null);
+
   /** A document was deleted (the host reloads). */
   readonly changed = output<InternDocument>();
+  /** A header sort changed: the order spans every page, the host goes back to page 1. */
+  readonly sortChanged = output<TableSort | null>();
+
+  /** Header sort, applied to the whole list before the page is cut. */
+  private readonly sort = signal<TableSort | null>(null);
+  private readonly sortAccessors: Record<string, SortValueFn<InternDocument>> = {
+    intern:     d => d.internName,
+    type:       d => d.typeLabel,
+    file:       d => d.fileName,
+    internship: d => d.internshipReference,
+    size:       d => d.sizeBytes,
+    uploaded:   d => d.uploadedAt,
+  };
+
+  /** Every document sorted, then the requested page (or all of them without paging). */
+  private readonly shown = computed(() => {
+    const sorted = sortByColumn(this.documents(), this.sort(), this.sortAccessors);
+    const size = this.pageSize();
+    if (!size) return sorted;
+    const start = this.page() * size;
+    return sorted.slice(start, start + size);
+  });
+
+  protected onSortChange(key: string, dir: SortDirection): void {
+    const next = toTableSort(key, dir);
+    this.sort.set(next);
+    this.sortChanged.emit(next);
+  }
 
   private readonly busyId = signal<number | null>(null);
   private readonly canDelete = computed(() => this.userStore.permissions().includes(INTERN_PERMS.DELETE_DOCS));
@@ -103,18 +144,17 @@ export class InternDocumentsPanelComponent {
     const src = (row: TableRow) => row['_source'] as InternDocument;
     const col = (key: string, label: string, extra: Partial<TableColumn> = {}): TableColumn =>
       ({ key, label: t(label), sortable: true, ...extra });
+    // Sorted by the panel over the whole list (sortAccessors, manualSort), not by the table.
     return [
       ...(this.showIntern() ? [col('intern', 'INTERNSHIPS.DOCUMENTS.COL_INTERN', {
         type: 'avatar', clickable: true,
         onClick: (row: TableRow) => void this.router.navigate(dossierLink(src(row).internId)),
-        sortAccessor: (row: TableRow) => (src(row).internName ?? '').toLowerCase(),
       })] : []),
       col('type', 'INTERNSHIPS.DOCUMENTS.COL_TYPE'),
-      col('file', 'INTERNSHIPS.DOCUMENTS.COL_FILE', { type: 'custom', sortAccessor: row => src(row).fileName.toLowerCase() }),
-      col('internship', 'INTERNSHIPS.DOCUMENTS.COL_INTERNSHIP', { type: 'custom',
-        sortAccessor: row => src(row).internshipReference ?? '' }),
-      col('size', 'INTERNSHIPS.DOCUMENTS.COL_SIZE', { align: 'right', sortAccessor: row => src(row).sizeBytes ?? 0 }),
-      col('uploaded', 'INTERNSHIPS.DOCUMENTS.COL_BY', { type: 'custom', sortAccessor: row => src(row).uploadedAt ?? '' }),
+      col('file', 'INTERNSHIPS.DOCUMENTS.COL_FILE', { type: 'custom' }),
+      col('internship', 'INTERNSHIPS.DOCUMENTS.COL_INTERNSHIP', { type: 'custom' }),
+      col('size', 'INTERNSHIPS.DOCUMENTS.COL_SIZE', { align: 'right' }),
+      col('uploaded', 'INTERNSHIPS.DOCUMENTS.COL_BY', { type: 'custom' }),
       { key: '_actions', label: '', type: 'custom', align: 'right', width: '56px', sortable: false },
     ];
   });
@@ -124,7 +164,7 @@ export class InternDocumentsPanelComponent {
     const t = (k: string) => this.translate.instant(k);
     const loc = this.locale();
     const busy = this.busyId();
-    return this.documents().map(d => ({
+    return this.shown().map(d => ({
       intern: { name: d.internName, initials: initialsOf(d.internName), subtitle: d.internMatricule },
       type: d.typeLabel ?? '—',
       file: d.fileName,
@@ -157,6 +197,10 @@ export class InternDocumentsPanelComponent {
       columnPicker: this.showIntern(),
       columnPickerLabel: t('REQUESTS.TABLE.COLUMN_PICKER'),
       sortLabel: t('REQUESTS.TABLE.SORT_BY'),
+      showReset: true,
+      resetLabel: t('REQUESTS.TABLE.RESET'),
+      manualSort: true,
+      ...(untracked(this.sort) ? { defaultSort: untracked(this.sort)! } : {}),
     };
   });
 

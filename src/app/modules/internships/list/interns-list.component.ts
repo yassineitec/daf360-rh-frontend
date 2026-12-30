@@ -1,4 +1,5 @@
 import { Component, computed, effect, inject, OnInit, signal, untracked, viewChild } from '@angular/core';
+import type { SortDirection } from '@khalilrebhiitec/daf360';
 import { Router } from '@angular/router';
 import { catchError, of, Subscription } from 'rxjs';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -20,6 +21,7 @@ import { ListValue } from '../../../core/lists/configurable-list.model';
 import { RefDataService } from '../../../core/ref/ref-data.service';
 import { RefDataItem } from '../../../core/ref/ref-data.model';
 import { dateToIso } from '../../../shared/date-picker.utils';
+import { SortValueFn, TableSort, rankIn, sortByColumn, toTableSort } from '../../../shared/table-sort.utils';
 import { PageGuideComponent } from '../../../shared/guide/page-guide.component';
 import { NoticeComponent } from '../../../shared/notice.component';
 import { EmptyStateComponent } from '../../../shared/empty-state.component';
@@ -28,10 +30,10 @@ import { InternshipService } from '../internship.service';
 import { InternDossier, InternListRow, InternshipStatus, INTERNSHIP_STATUSES, SupervisorOption } from '../internship.model';
 import { archiveNeedsWarning, INTERN_PERMS } from '../internship-access';
 import {
-  dossierLink, errorMessage, fullName, initialsOf, localeDate, localeOf, statusKey, statusVariant,
+  departmentFilterOptions, dossierLink, errorMessage, fullName, initialsOf, localeDate, localeOf, many, manyIds,
+  statusKey, statusVariant,
 } from '../internship-display';
 import { InternEditModalComponent } from '../form/intern-edit-modal.component';
-import { departmentFilterOptions } from '../internship-display';
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50, 100];
 type ViewMode = 'grid' | 'list';
@@ -97,9 +99,10 @@ export class InternsListComponent implements OnInit {
   /** Cards first: what the page shows on arrival. */
   readonly viewMode = signal<ViewMode>('grid');
   readonly search = signal('');
-  readonly typeFilter = signal('');
-  readonly departmentFilter = signal('');
-  readonly supervisorFilter = signal('');
+  /** Multi-sélection (2026-12-29) : ids cochés, vide = tous. */
+  readonly typeFilter = signal<string[]>([]);
+  readonly departmentFilter = signal<string[]>([]);
+  readonly supervisorFilter = signal<string[]>([]);
   readonly statusFilter = signal<InternshipStatus[]>([]);
   readonly periodFilter = signal<Date[] | null>(null);
   readonly showArchived = signal(false);
@@ -132,6 +135,10 @@ export class InternsListComponent implements OnInit {
 
   ngOnInit(): void {
     if (!Array.isArray(this.statusFilter())) this.statusFilter.set([]);
+    // Un état mémorisé avant la multi-sélection porte une chaîne seule.
+    this.typeFilter.set(many(this.typeFilter()));
+    this.departmentFilter.set(many(this.departmentFilter()));
+    this.supervisorFilter.set(many(this.supervisorFilter()));
     this.load();
     this.lists.getListValues('INTERNSHIP_TYPE').pipe(catchError(() => of([] as ListValue[])))
       .subscribe(v => this.types.set(v));
@@ -148,12 +155,11 @@ export class InternsListComponent implements OnInit {
     this.error.set(null);
     this.listSub?.unsubscribe();
     const period = this.periodFilter();
-    const num = (s: string) => (s ? Number(s) : null);
     this.listSub = this.svc.list({
       q: this.search(),
-      typeId: num(this.typeFilter()),
-      departmentId: num(this.departmentFilter()),
-      supervisorId: num(this.supervisorFilter()),
+      typeIds: manyIds(this.typeFilter()),
+      departmentIds: manyIds(this.departmentFilter()),
+      supervisorIds: manyIds(this.supervisorFilter()),
       status: this.statusFilter(),
       from: period?.length ? dateToIso(toDate(period[0])) : null,
       to: period?.length ? dateToIso(toDate(period[1] ?? period[0])) : null,
@@ -177,10 +183,36 @@ export class InternsListComponent implements OnInit {
   // ── Projections ──────────────────────────────────────────────────────────
   readonly totalElements = computed(() => this.rows().length);
   readonly totalPages = computed(() => Math.ceil(this.totalElements() / this.pageSize()));
+
+  /** Header sort of the table (null = the server's order, newest start first). */
+  readonly sort = signal<TableSort | null>(null);
+  /** What each sortable column sorts on — the raw values, not the localised text shown. */
+  private readonly sortAccessors: Record<string, SortValueFn<InternListRow>> = {
+    matricule:  r => r.matricule,
+    name:       r => `${r.lastName} ${r.firstName}`.trim(),
+    school:     r => r.schoolName,
+    type:       r => r.typeLabel,
+    department: r => r.departmentLabel,
+    supervisor: r => r.supervisorName,
+    start:      r => r.startDate,
+    end:        r => r.endDate,
+    status:     r => r.status ? rankIn(INTERNSHIP_STATUSES, r.status) : null,
+  };
+
+  /**
+   * The whole filtered list sorted, THEN cut into pages: the table only receives one page
+   * (`manualSort`), so sorting there would only reorder the 20 rows on screen.
+   */
   readonly pagedRows = computed(() => {
     const start = this.currentPage() * this.pageSize();
-    return this.rows().slice(start, start + this.pageSize());
+    return sortByColumn(this.rows(), this.sort(), this.sortAccessors).slice(start, start + this.pageSize());
   });
+
+  /** A header click (or the reset icon): the new order spans every page, back to page 1. */
+  onSortChange(key: string, dir: SortDirection): void {
+    this.sort.set(toTableSort(key, dir));
+    this.currentPage.set(0);
+  }
 
   readonly skeletonSlots = computed(() =>
     Array.from({ length: Math.min(Math.max(1, this.pageSize()), 12) }, (_, i) => i));
@@ -197,8 +229,8 @@ export class InternsListComponent implements OnInit {
   });
 
   readonly filtered = computed(() =>
-    !!this.search().trim() || !!this.typeFilter() || !!this.departmentFilter() || !!this.supervisorFilter()
-    || this.statusFilter().length > 0 || !!this.periodFilter());
+    !!this.search().trim() || this.typeFilter().length > 0 || this.departmentFilter().length > 0
+    || this.supervisorFilter().length > 0 || this.statusFilter().length > 0 || !!this.periodFilter());
 
   readonly emptyMessage = computed(() => {
     this.translate.currentLang();
@@ -225,20 +257,17 @@ export class InternsListComponent implements OnInit {
     const t = (k: string) => this.translate.instant(k);
     const col = (key: string, label: string, extra: Partial<TableColumn> = {}): TableColumn =>
       ({ key, label: t(label), sortable: true, ...extra });
-    const src = (row: TableRow) => row['_source'] as InternListRow;
+    // Sorted by the page over the whole list (sortAccessors, manualSort), not by the table.
     return [
       col('matricule', 'INTERNSHIPS.LIST.COL_MATRICULE'),
-      col('name', 'INTERNSHIPS.LIST.COL_NAME', { type: 'avatar',
-        sortAccessor: row => `${src(row).lastName} ${src(row).firstName}`.toLowerCase() }),
+      col('name', 'INTERNSHIPS.LIST.COL_NAME', { type: 'avatar' }),
       col('school', 'INTERNSHIPS.LIST.COL_SCHOOL'),
       col('type', 'INTERNSHIPS.LIST.COL_TYPE'),
       col('department', 'INTERNSHIPS.LIST.COL_DEPARTMENT'),
       col('supervisor', 'INTERNSHIPS.LIST.COL_SUPERVISOR'),
-      // Displayed dates are localised text: sort on the ISO date (missing last via '9999').
-      col('start', 'INTERNSHIPS.LIST.COL_START', { sortAccessor: row => src(row).startDate ?? '9999-12-31' }),
-      col('end', 'INTERNSHIPS.LIST.COL_END', { type: 'custom', sortAccessor: row => src(row).endDate ?? '9999-12-31' }),
-      col('status', 'INTERNSHIPS.LIST.COL_STATUS', { type: 'custom',
-        sortAccessor: row => INTERNSHIP_STATUSES.indexOf(src(row).status ?? 'CANCELLED') }),
+      col('start', 'INTERNSHIPS.LIST.COL_START'),
+      col('end', 'INTERNSHIPS.LIST.COL_END', { type: 'custom' }),
+      col('status', 'INTERNSHIPS.LIST.COL_STATUS', { type: 'custom' }),
       { key: '_actions', label: '', type: 'custom', align: 'right', width: '56px', sortable: false },
     ];
   });
@@ -285,6 +314,12 @@ export class InternsListComponent implements OnInit {
       columnPicker: true,
       columnPickerLabel: t('REQUESTS.TABLE.COLUMN_PICKER'),
       sortLabel: t('REQUESTS.TABLE.SORT_BY'),
+      showReset: true,
+      resetLabel: t('REQUESTS.TABLE.RESET'),
+      // The page sorts the whole list then slices (pagedRows): the table keeps the given order.
+      manualSort: true,
+      // Read once: the arrow is placed when the table is (re)created (back from the cards view).
+      ...(untracked(this.sort) ? { defaultSort: untracked(this.sort)! } : {}),
     };
   });
 
@@ -313,12 +348,15 @@ export class InternsListComponent implements OnInit {
     const manage = this.canManage();
     return this.pagedRows().map(r => {
       const name = fullName(r.firstName, r.lastName);
-      const actions = !manage ? [] : r.archived
+      const busy = this.busyId() !== null;
+      const base = !manage ? [] : r.archived
         ? [{ id: 'unarchive', icon: 'unarchive', tooltip: t('INTERNSHIPS.ACTIONS.UNARCHIVE') }]
         : [
             { id: 'edit', icon: 'edit', tooltip: t('INTERNSHIPS.ACTIONS.EDIT_DOSSIER') },
             { id: 'archive', icon: 'inventory_2', tooltip: t('INTERNSHIPS.ACTIONS.ARCHIVE'), variant: 'danger' as const },
           ];
+      // Une action en cours (busyId) : sablier, les clics sont déjà ignorés par act().
+      const actions = busy ? base.map(x => ({ ...x, icon: 'hourglass_top' })) : base;
       return {
         row: r,
         options: {
@@ -352,13 +390,13 @@ export class InternsListComponent implements OnInit {
     this.translate.currentLang();
     const t = (k: string) => this.translate.instant(k);
     return [
-      { name: 'type', label: t('INTERNSHIPS.LIST.COL_TYPE'), type: 'select', placeholder: t('INTERNSHIPS.LIST.FILTERS.ALL_TYPES'),
+      { name: 'type', label: t('INTERNSHIPS.LIST.COL_TYPE'), type: 'multiselect', placeholder: t('INTERNSHIPS.LIST.FILTERS.ALL_TYPES'),
         options: this.types().map(v => ({ value: String(v.id), label: this.label(v) })) },
-      { name: 'department', label: t('INTERNSHIPS.LIST.COL_DEPARTMENT'), type: 'select', searchable: true,
+      { name: 'department', label: t('INTERNSHIPS.LIST.COL_DEPARTMENT'), type: 'multiselect', searchable: true,
         placeholder: t('INTERNSHIPS.LIST.FILTERS.ALL_DEPARTMENTS'),
         options: departmentFilterOptions(this.departments(), this.headerPays(), d => this.label(d),
           id => this.paysNames().get(id) || null) },
-      { name: 'supervisor', label: t('INTERNSHIPS.LIST.COL_SUPERVISOR'), type: 'select', searchable: true,
+      { name: 'supervisor', label: t('INTERNSHIPS.LIST.COL_SUPERVISOR'), type: 'multiselect', searchable: true,
         placeholder: t('INTERNSHIPS.LIST.FILTERS.ALL_SUPERVISORS'),
         options: this.supervisors().map(s => ({ value: String(s.id), label: s.fullName })) },
       { name: 'status', label: t('INTERNSHIPS.LIST.COL_STATUS'), type: 'multiselect', placeholder: t('INTERNSHIPS.LIST.FILTERS.ALL_STATUSES'),
@@ -379,9 +417,9 @@ export class InternsListComponent implements OnInit {
       triggerLabel: t('INTERNSHIPS.LIST.FILTERS.TRIGGER'),
       align: 'right',
       initialValues: {
-        type: this.typeFilter() ? [this.typeFilter()] : [],
-        department: this.departmentFilter() ? [this.departmentFilter()] : [],
-        supervisor: this.supervisorFilter() ? [this.supervisorFilter()] : [],
+        type: [...this.typeFilter()],
+        department: [...this.departmentFilter()],
+        supervisor: [...this.supervisorFilter()],
         status: [...this.statusFilter()],
         period: this.periodFilter()?.map(toDate) ?? null,
         archived: this.showArchived(),
@@ -406,16 +444,12 @@ export class InternsListComponent implements OnInit {
   }
 
   applyFilters(result: FilterResult): void {
-    const str = (key: string) => {
-      const v = result[key];
-      return typeof v === 'string' ? v : Array.isArray(v) && typeof v[0] === 'string' ? v[0] as string : '';
-    };
     const rawStatus = result['status'];
     this.statusFilter.set((Array.isArray(rawStatus) ? rawStatus : rawStatus ? [rawStatus] : [])
       .filter((s): s is InternshipStatus => typeof s === 'string' && (INTERNSHIP_STATUSES as string[]).includes(s)));
-    this.typeFilter.set(str('type'));
-    this.departmentFilter.set(str('department'));
-    this.supervisorFilter.set(str('supervisor'));
+    this.typeFilter.set(many(result['type']));
+    this.departmentFilter.set(many(result['department']));
+    this.supervisorFilter.set(many(result['supervisor']));
     const period = result['period'];
     this.periodFilter.set(Array.isArray(period) && period.length ? period as Date[] : null);
     this.showArchived.set(result['archived'] === true);

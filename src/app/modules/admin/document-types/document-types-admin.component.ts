@@ -4,14 +4,15 @@ import { injectAdminViewPays, loadPerPays } from '../admin-view-pays';
 import {
   ButtonComponent, DataTableComponent, DafCellDirective, FormFieldComponent, ModalRef, ModalService,
   PaginationComponent, SearchToolbarComponent, SelectComponent, SortDirection, StatusBadgeComponent,
-  TableColumn, TableConfig, TableRow, ToggleComponent,
+  TableAction, TableColumn, TableConfig, TableRow, ToggleComponent,
   FilterField, FilterResult, SearchToolbarFilterConfig,
 } from '@khalilrebhiitec/daf360';
+import { RowActionsMenuComponent, rowMenuColumn } from '../../../shared/row-actions-menu.component';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { DocumentTypeRow, SharePointAdminService } from '../sharepoint/sharepoint-admin.service';
 import { TableSort, searchRows, sortByColumn, toTableSort } from '../../../shared/table-sort.utils';
 import { rememberAdminState } from '../admin-section-state';
-import { adminFilterConfig, filterValue, matchesBool, seedSelect, yesNoOptions } from '../admin-filters';
+import { adminFilterConfig, filterValue, filterValues, matchesBool, seedSelect, yesNoOptions } from '../admin-filters';
 
 const PAGE_SIZE = 10;
 
@@ -63,6 +64,7 @@ const DOC_TYPE_SORT: Record<string, (t: DocTypeView) => string | number | null> 
   imports: [
     ButtonComponent, FormFieldComponent, StatusBadgeComponent, PaginationComponent,
     DataTableComponent, DafCellDirective, SearchToolbarComponent, SelectComponent, ToggleComponent, TranslatePipe,
+    RowActionsMenuComponent,
   ],
   template: `
     <div class="dta-wrap">
@@ -163,6 +165,9 @@ const DOC_TYPE_SORT: Record<string, (t: DocTypeView) => string | number | null> 
             <daf-badge
               [label]="(row['active'] ? 'ADMIN.documentTypes.active' : 'ADMIN.documentTypes.inactive') | translate"
               [options]="{ variant: row['active'] ? 'success' : 'neutral', size: 'sm' }" />
+          </ng-template>
+          <ng-template dafCell="_actions" let-row>
+            <rh-row-actions [actions]="rowActions()" [row]="row" />
           </ng-template>
         </daf-data-table>
       </div>
@@ -409,10 +414,10 @@ export class DocumentTypesAdminComponent {
   readonly currentPage = signal(0);
   readonly sort        = signal<TableSort | null>(null);
   readonly searchQuery = signal('');
-  /** Filtres du panneau « Filtrer » ('' = pas de filtre) — avec la recherche, avant tri et pagination. */
+  /** Filtres du panneau « Filtrer » ('' / [] = pas de filtre ; « Dossier » en multi-sélection) — avec la recherche, avant tri et pagination. */
   readonly requiredFilter = signal('');
   readonly activeFilter   = signal('');
-  readonly folderFilter   = signal('');
+  readonly folderFilter   = signal<string[]>([]);
 
   /** Search, filters, sort and page kept while the user stays in /rh/admin. */
   private readonly memory = rememberAdminState('document-types', {
@@ -434,7 +439,7 @@ export class DocumentTypesAdminComponent {
           { value: 'true',  label: t('ADMIN.documentTypes.active') },
           { value: 'false', label: t('ADMIN.documentTypes.inactive') },
         ] },
-      { name: 'folder', label: t('ADMIN.documentTypes.colFolder'), type: 'select', searchable: true,
+      { name: 'folder', label: t('ADMIN.documentTypes.colFolder'), type: 'multiselect', searchable: true,
         placeholder: t('ADMIN.filters.all'),
         options: [
           { value: NO_FOLDER_FILTER, label: t('ADMIN.documentTypes.noFolder') },
@@ -448,14 +453,14 @@ export class DocumentTypesAdminComponent {
     return adminFilterConfig(this.i18n, {
       required: seedSelect(this.requiredFilter()),
       active:   seedSelect(this.activeFilter()),
-      folder:   seedSelect(this.folderFilter()),
+      folder:   this.folderFilter(),
     });
   });
 
   applyFilters(r: FilterResult): void {
     this.requiredFilter.set(filterValue(r['required']));
     this.activeFilter.set(filterValue(r['active']));
-    this.folderFilter.set(filterValue(r['folder']));
+    this.folderFilter.set(filterValues(r['folder']));
     this.currentPage.set(0);
   }
 
@@ -477,7 +482,7 @@ export class DocumentTypesAdminComponent {
     const multi = this.multiPays();
     const list = this.types().filter(t => {
       const folder = this.folderOf(t);
-      const folderOk = !fld || (fld === NO_FOLDER_FILTER ? !folder : folder === fld);
+      const folderOk = !fld.length || fld.some(f => f === NO_FOLDER_FILTER ? !folder : folder === f);
       return matchesBool(t.requiredForCompletion, req) && matchesBool(t.active, act) && folderOk;
     });
     return searchRows(list, this.searchQuery(), t => [
@@ -514,6 +519,7 @@ export class DocumentTypesAdminComponent {
       { key: 'folder',    label: t('ADMIN.documentTypes.colFolder'),  type: 'custom' },
       { key: 'required',  label: t('ADMIN.documentTypes.colRequired'), align: 'center', width: '110px', sortable: true, type: 'custom' },
       { key: 'active',    label: t('ADMIN.documentTypes.colStatus'),  align: 'center', width: '120px', sortable: true, type: 'custom' },
+      rowMenuColumn(),
     ];
   });
 
@@ -538,36 +544,43 @@ export class DocumentTypesAdminComponent {
       sortLabel:         t('REQUESTS.TABLE.SORT_BY'),
       manualSort:        true,
       ...(sort ? { defaultSort: sort } : {}),
-      actions: [
-        {
-          id: 'edit', icon: 'edit',
-          tooltip: t('ADMIN.documentTypes.edit'),
-          onClick: (row: TableRow) => this.openForm(src(row)),
-        },
-        {
-          // A code the app uploads with: shown, greyed, never clickable.
-          id: 'locked', icon: 'lock',
-          tooltip: t('ADMIN.documentTypes.system.cannotDeactivate'),
-          hidden:   (row: TableRow) => !(src(row).active && this.isSystem(src(row).code)),
-          disabled: () => true,
-          onClick:  () => {},
-        },
-        {
-          id: 'deactivate', icon: 'toggle_on',
-          tooltip: t('ADMIN.documentTypes.deactivate'),
-          hidden:   (row: TableRow) => !src(row).active || this.isSystem(src(row).code),
-          disabled: (row: TableRow) => this.busyId() === src(row).id,
-          onClick:  (row: TableRow) => this.deactivate(src(row)),
-        },
-        {
-          id: 'reactivate', icon: 'toggle_off',
-          tooltip: t('ADMIN.documentTypes.reactivate'),
-          hidden:   (row: TableRow) => src(row).active,
-          disabled: (row: TableRow) => this.busyId() === src(row).id,
-          onClick:  (row: TableRow) => this.reactivate(src(row)),
-        },
-      ],
     };
+  });
+
+  /** Actions de ligne, regroupées dans le menu ⋮ de la colonne `_actions`. */
+  readonly rowActions = computed<TableAction[]>(() => {
+    this.i18n.currentLang();
+    const t = (k: string) => this.i18n.instant(k);
+    const src = (row: TableRow) => row['_source'] as DocTypeView;
+    return [
+      {
+        id: 'edit', icon: 'edit',
+        tooltip: t('ADMIN.documentTypes.edit'),
+        onClick: (row: TableRow) => this.openForm(src(row)),
+      },
+      {
+        // A code the app uploads with: shown, greyed, never clickable.
+        id: 'locked', icon: 'lock',
+        tooltip: t('ADMIN.documentTypes.system.cannotDeactivate'),
+        hidden:   (row: TableRow) => !(src(row).active && this.isSystem(src(row).code)),
+        disabled: () => true,
+        onClick:  () => {},
+      },
+      {
+        id: 'deactivate', icon: 'toggle_on',
+        tooltip: t('ADMIN.documentTypes.deactivate'),
+        hidden:   (row: TableRow) => !src(row).active || this.isSystem(src(row).code),
+        disabled: (row: TableRow) => this.busyId() === src(row).id,
+        onClick:  (row: TableRow) => this.deactivate(src(row)),
+      },
+      {
+        id: 'reactivate', icon: 'toggle_off',
+        tooltip: t('ADMIN.documentTypes.reactivate'),
+        hidden:   (row: TableRow) => src(row).active,
+        disabled: (row: TableRow) => this.busyId() === src(row).id,
+        onClick:  (row: TableRow) => this.reactivate(src(row)),
+      },
+    ];
   });
 
   readonly rows = computed<TableRow[]>(() =>

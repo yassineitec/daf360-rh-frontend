@@ -39,6 +39,10 @@
       <span class="rra-notes" [title]="row['_source'].assignment?.notes ?? ''">{{ row['notes'] }}</span>
     </ng-template>
 
+    <ng-template dafCell="_actions" let-row>
+      <rh-row-actions [actions]="rowActions()" [row]="row" />
+    </ng-template>
+
   </daf-data-table>
   </div>
 

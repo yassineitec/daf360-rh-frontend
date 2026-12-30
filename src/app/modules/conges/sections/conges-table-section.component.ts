@@ -1,11 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, viewChild } from '@angular/core';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
-  BadgeCell, DafCellDirective, DataTableComponent, StatusBadgeComponent,
+  ActionMenuItem, BadgeCell, DafCellDirective, DataTableComponent, StatusBadgeComponent,
   TableColumn, TableConfig, TableRow,
 } from '@khalilrebhiitec/daf360';
 
-import { TableActionComponent } from '../../../shared/table-action.component';
+import { RowActionsMenuComponent, rowMenuColumn } from '../../../shared/row-actions-menu.component';
 import { CongeRow } from '../models/conge.model';
 import {
   avatarFor, formatDays, initialsOf, localeOf, periodOf, stateKey, stateVariant,
@@ -16,7 +16,7 @@ export type CongeRowAction = 'view' | 'approve' | 'refuse' | 'archive';
 
 /**
  * The congé table, shared by all four screens (§6b house style: no wrapper,
- * `showHeader: false`, `emptyMessage`, icon-only trailing actions).
+ * `showHeader: false`, `emptyMessage`, actions de ligne dans un menu ⋮).
  *
  * SORTING IS SERVER-SIDE, AND THAT IS WHY `manualSort` IS ON.
  * -----------------------------------------------------------------------------
@@ -35,7 +35,7 @@ export type CongeRowAction = 'view' | 'approve' | 'refuse' | 'archive';
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    DataTableComponent, DafCellDirective, StatusBadgeComponent, TableActionComponent,
+    DataTableComponent, DafCellDirective, StatusBadgeComponent, RowActionsMenuComponent,
     TranslatePipe,
   ],
   /**
@@ -82,30 +82,9 @@ export type CongeRowAction = 'view' | 'approve' | 'refuse' | 'archive';
         </div>
       </ng-template>
 
+      <!-- Menu ⋮ : Voir, puis Approuver / Refuser (file, en attente), Archiver. -->
       <ng-template dafCell="_actions" let-row>
-        <div class="flex items-center justify-end gap-2">
-          <rh-table-action id="view"
-            [tooltip]="'CONGES.VIEW' | translate"
-            (action)="open.emit(row['_source'])" />
-
-          @if (allowDecide() && row['_source'].etatDemande === 'EN_ATTENTE') {
-            <rh-table-action id="approve" icon="check_circle"
-              [tooltip]="'CONGES.INBOX.APPROVE' | translate"
-              [disabled]="busy()"
-              (action)="act.emit({ row: row['_source'], action: 'approve' })" />
-            <rh-table-action id="refuse" icon="cancel" variant="danger"
-              [tooltip]="'CONGES.INBOX.REFUSE' | translate"
-              [disabled]="busy()"
-              (action)="act.emit({ row: row['_source'], action: 'refuse' })" />
-          }
-
-          @if (allowArchive() && row['_source'].etatDemande !== 'ARCHIVE') {
-            <rh-table-action id="delete" icon="archive" variant="danger"
-              [tooltip]="'CONGES.ARCHIVE' | translate"
-              [disabled]="busy()"
-              (action)="act.emit({ row: row['_source'], action: 'archive' })" />
-          }
-        </div>
+        <rh-row-actions [items]="row['_menu']" (itemClick)="onMenu(row['_source'], $event)" />
       </ng-template>
 
     </daf-data-table>
@@ -171,18 +150,10 @@ export class CongesTableSectionComponent {
     cols.push(
       { key: 'createdAt', label: t('CONGES.COL.SUBMITTED'), type: 'date',
         format: { dateStyle: 'short' }, sortable: true, width: '130px' },
-      // A REAL WIDTH, not the `1%` the house style uses elsewhere.
-      //
-      // `resizableColumns` switches the table to `table-layout: fixed`, and fixed layout
-      // honours a declared width literally — `1%` then means one percent of the table, about
-      // nine pixels for three 20px icons, so the actions cell overflowed into its neighbour
-      // and the last one was clipped at the edge. `1%` only means "as narrow as the content
-      // allows" under the default `auto` layout, which is what §6b was written against.
-      //
-      // Every other column stays width-less on purpose: under fixed layout they then share
-      // the remaining space evenly, so the table always fits its container and the horizontal
-      // scrollbar goes away.
-      { key: '_actions', label: '', align: 'right', width: '132px' },
+      // Le menu ⋮ des actions de ligne, à largeur fixe (`table-layout: fixed` sous
+      // `resizableColumns`). Les autres colonnes restent sans largeur : elles se partagent
+      // le reste, le tableau tient dans son conteneur.
+      rowMenuColumn(),
     );
     return cols;
   });
@@ -216,8 +187,33 @@ export class CongesTableSectionComponent {
       // régularisation query uses, so the flag and that list can never disagree.
       _settled: r.createdBy != null && r.createdBy !== r.collaborateurId,
       _source: r,
+      _menu: this.menuFor(r),
     }));
   });
+
+  /** Entrées du menu ⋮ d'une ligne — mêmes conditions que les anciennes icônes. */
+  private menuFor(r: CongeRow): ActionMenuItem[] {
+    const t = (k: string) => this.translate.instant(k);
+    const busy = this.busy();
+    const items: ActionMenuItem[] = [
+      { id: 'view', label: t('CONGES.VIEW'), icon: 'visibility' },
+    ];
+    if (this.allowDecide() && r.etatDemande === 'EN_ATTENTE') {
+      items.push(
+        { id: 'approve', label: t('CONGES.INBOX.APPROVE'), icon: 'check_circle', disabled: busy },
+        { id: 'refuse', label: t('CONGES.INBOX.REFUSE'), icon: 'cancel', variant: 'danger', disabled: busy },
+      );
+    }
+    if (this.allowArchive() && r.etatDemande !== 'ARCHIVE') {
+      items.push({ id: 'archive', label: t('CONGES.ARCHIVE'), icon: 'archive', variant: 'danger', disabled: busy });
+    }
+    return items;
+  }
+
+  protected onMenu(row: CongeRow, item: ActionMenuItem): void {
+    if (item.id === 'view') this.open.emit(row);
+    else this.act.emit({ row, action: item.id as CongeRowAction });
+  }
 
   protected readonly config = computed<TableConfig>(() => ({
     showHeader: false,               // the page-header is the only h1 (§6b rule 2)

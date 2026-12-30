@@ -22,7 +22,7 @@
       @for (type of listTypes(); track type.id) {
         <button
           class="lm-tab-btn"
-          [class.active]="selectedType()?.id === type.id"
+          [class.active]="!soldeOpen() && selectedType()?.id === type.id"
           (click)="selectType(type)"
           role="tab"
           type="button"
@@ -34,13 +34,24 @@
       @if (listTypes().length === 0) {
         <span class="lm-type-empty">{{ 'ADMIN.data.lists.NO_LISTS' | translate }}</span>
       }
+      <!-- « Solde congé » : pas une liste de valeurs, l'acquisition mensuelle par pays (V166). -->
+      <button class="lm-tab-btn" [class.active]="soldeOpen()" (click)="openSolde()" role="tab" type="button">
+        {{ 'ADMIN.soldeConge.TAB' | translate }}
+      </button>
     </nav>
   }
 
   <!-- Values -->
   <main class="lm-content">
 
-    @if (!selectedType()) {
+    @if (soldeOpen()) {
+      <div class="lm-content-header">
+        <div>
+          <h3 class="lm-content-title">{{ 'ADMIN.soldeConge.TAB' | translate }}</h3>
+        </div>
+      </div>
+      <app-solde-conge-admin />
+    } @else if (!selectedType()) {
       <div class="lm-placeholder"><p>{{ 'ADMIN.data.lists.SELECT_PROMPT' | translate }}</p></div>
 
     } @else {
@@ -171,6 +182,10 @@
             } @else {
               <daf-badge [label]="'ADMIN.data.lists.SCOPE_PAYS' | translate" [options]="{ variant: 'info' }" />
             }
+          </ng-template>
+
+          <ng-template dafCell="_actions" let-row>
+            <rh-row-actions [actions]="rowActions()" [row]="row" />
           </ng-template>
 
         </daf-data-table>

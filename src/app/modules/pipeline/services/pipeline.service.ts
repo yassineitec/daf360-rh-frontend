@@ -158,8 +158,9 @@ export class PipelineService {
   }
 
   /** Every archived candidature of the caller's entity, newest first, with its reason (V137). */
-  getArchived(): Observable<ArchivedCandidate[]> {
-    return this.http.get<ArchivedCandidate[]>(`${this.base}/archived`);
+  getArchived(pays?: string): Observable<ArchivedCandidate[]> {
+    // Drapeaux de la navbar (`179,64`) : la liste suit les pays du reste de la page.
+    return this.http.get<ArchivedCandidate[]>(`${this.base}/archived`, { params: pays ? { paysId: pays } : {} });
   }
 
   getCandidates(params: CandidateParams = {}): Observable<CandidatesPage> {

@@ -1,9 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, untracked, viewChild } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
 import {
-  ActionMenuComponent, BadgeCell, DafCellDirective, DataTableComponent, StatusBadgeComponent,
-  ActionMenuItem, TableAction, TableColumn, TableConfig, TableRow,
+  BadgeCell, DafCellDirective, DataTableComponent, StatusBadgeComponent,
+  ActionMenuItem, TableColumn, TableConfig, TableRow,
 } from '@khalilrebhiitec/daf360';
+import { RowActionsMenuComponent, rowMenuColumn } from '../../../shared/row-actions-menu.component';
 
 import { Mission, MissionStatus } from '../mission.model';
 import { MissionActions, NO_MISSION_ACTIONS } from '../mission-access';
@@ -56,13 +57,14 @@ export function sortMissions(items: Mission[], sort: MissionSort | null): Missio
  *
  * Row actions come from `actionsFor` (rights × status): in « Gestion » they sit in one ⋮
  * menu (daf-action-menu, last column) — Voir, then Valider / Refuser / Reporter / Modifier as
- * offered; « Valider » is confirmed by the page (ConfirmService). The history keeps its eye icon.
+ * offered; « Valider » is confirmed by the page (ConfirmService). The history uses the same
+ * ⋮ menu (offered actions, then Voir).
  */
 @Component({
   selector: 'rh-missions-table-section',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ActionMenuComponent, DataTableComponent, DafCellDirective, StatusBadgeComponent],
+  imports: [RowActionsMenuComponent, DataTableComponent, DafCellDirective, StatusBadgeComponent],
   host: { class: 'block' },
   template: `
     <daf-data-table
@@ -78,7 +80,7 @@ export function sortMissions(items: Mission[], sort: MissionSort | null): Missio
       </ng-template>
 
       <ng-template dafCell="_actions" let-row>
-        <daf-action-menu [items]="row['_menu']" [config]="{ label: menuLabel() }"
+        <rh-row-actions [items]="row['_menu']" [label]="menuLabel()"
           (itemClick)="onMenu(row, $event.id)" />
       </ng-template>
 
@@ -118,6 +120,7 @@ export class MissionsTableSectionComponent {
         col('status', 'MISSIONS.LIST.COL_STATUS', { type: 'badge' }),
         col('createdBy', 'MISSIONS.LIST.COL_CREATED_BY'),
         col('decidedBy', 'MISSIONS.LIST.COL_DECIDED_BY'),
+        rowMenuColumn(),
       ];
     }
     return [
@@ -130,7 +133,7 @@ export class MissionsTableSectionComponent {
       col('title', 'MISSIONS.LIST.COL_SUBJECT'),
       col('createdBy', 'MISSIONS.LIST.COL_CREATED_BY'),
       col('status', 'MISSIONS.LIST.COL_STATUS', { type: 'badge' }),
-      { key: '_actions', label: '', align: 'right', width: '56px', sortable: false },
+      rowMenuColumn(),
     ];
   });
 
@@ -140,7 +143,7 @@ export class MissionsTableSectionComponent {
     this.translate.currentLang();
     const loc = this.locale();
     return this.items().map(m => ({
-      employee: { name: m.employeeName ?? '—', initials: initialsOf(m.employeeName), avatar: missionPhoto(m), subtitle: m.employeeRoleName ?? '' },
+      employee: { name: m.employeeName ?? this.translate.instant('MISSIONS.LIST.EMPLOYEE_UNKNOWN'), initials: initialsOf(m.employeeName), avatar: missionPhoto(m), subtitle: m.employeeRoleName ?? '' },
       homePays: m.employeePaysName ?? '—',
       scope: this.translate.instant(scopeKey(m.scope)),
       destination: destination(m),
@@ -153,7 +156,7 @@ export class MissionsTableSectionComponent {
         label: this.translate.instant(statusKey(m.status)),
         options: { variant: statusVariant(m.status), size: 'sm', dot: true },
       } satisfies BadgeCell,
-      _menu: this.variant() === 'manage' ? this.menuOf(m) : [],
+      _menu: this.menuOf(m),
       _source: m,
     }));
   });
@@ -163,15 +166,17 @@ export class MissionsTableSectionComponent {
     return this.translate.instant('MISSIONS.LIST.COL_ACTIONS');
   });
 
-  /** The ⋮ entries of a mission: Voir, then what its status and the caller's rights offer. */
+  /**
+   * The ⋮ entries of a mission: « Gestion » = Voir, then what its status and the caller's
+   * rights offer; history = what is offered, then Voir (the order of its former icons).
+   */
   private menuOf(m: Mission): ActionMenuItem[] {
     const t = (k: string) => this.translate.instant(k);
-    return [
-      { id: 'view', icon: 'visibility', label: t('MISSIONS.ACTIONS.VIEW') },
-      ...actionButtons(this.actionsFor()(m)).map<ActionMenuItem>(b => ({
-        id: b.id, icon: b.icon, label: t(b.key), variant: b.danger ? 'danger' : 'default',
-      })),
-    ];
+    const view: ActionMenuItem = { id: 'view', icon: 'visibility', label: t('MISSIONS.ACTIONS.VIEW') };
+    const offered = actionButtons(this.actionsFor()(m)).map<ActionMenuItem>(b => ({
+      id: b.id, icon: b.icon, label: t(b.key), variant: b.danger ? 'danger' : 'default',
+    }));
+    return this.variant() === 'manage' ? [view, ...offered] : [...offered, view];
   }
 
   protected onMenu(row: TableRow, id: string): void {
@@ -184,19 +189,7 @@ export class MissionsTableSectionComponent {
     this.translate.currentLang();
     const t = (k: string) => this.translate.instant(k);
     const mission = (row: TableRow) => row['_source'] as Mission;
-    const actionsFor = this.actionsFor();
     const sort = untracked(this.sort);
-    const emit = (action: MissionCardAction) => (row: TableRow) => this.act.emit({ mission: mission(row), action });
-    // Every possible button, each hidden when the mission does not offer it.
-    const actionDefs: TableAction[] = actionButtons({ validate: true, refuse: true, postpone: true, edit: true })
-      .map(b => ({
-        id: b.id, icon: b.icon, tooltip: t(b.key), variant: b.danger ? 'danger' : 'default',
-        hidden: (row: TableRow) => {
-          const a = actionsFor(mission(row));
-          return !(a as unknown as Record<string, boolean>)[b.id];
-        },
-        onClick: emit(b.id),
-      }));
     return {
       showHeader: false,
       hoverable: true,
@@ -213,12 +206,6 @@ export class MissionsTableSectionComponent {
       sortLabel:         t('REQUESTS.TABLE.SORT_BY'),
       manualSort:        true,
       ...(sort ? { defaultSort: sort } : {}),
-      // « Gestion »: the ⋮ column above. History: the eye only.
-      actions: this.variant() === 'manage' ? [] : [
-        ...actionDefs,
-        { id: 'view', icon: 'visibility', tooltip: t('MISSIONS.ACTIONS.VIEW'),
-          onClick: (row) => this.open.emit(mission(row).id) },
-      ],
     };
   });
 }

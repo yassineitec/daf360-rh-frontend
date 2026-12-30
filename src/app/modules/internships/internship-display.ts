@@ -118,3 +118,17 @@ export function departmentFilterOptions(
     label: several && d.paysId != null ? `${label(d)} (${paysName(d.paysId) ?? '#' + d.paysId})` : label(d),   // '#id' only if the name is unknown
   })).sort((a, b) => a.label.localeCompare(b.label));
 }
+
+/**
+ * Valeur d'un filtre à choix multiple (2026-12-29) en tableau propre : lit aussi une chaîne seule
+ * (ancien état mémorisé, ou `daf-filter` qui renvoie parfois une chaîne).
+ */
+export function many(v: unknown): string[] {
+  if (Array.isArray(v)) return v.filter((x): x is string => typeof x === 'string' && x !== '');
+  return typeof v === 'string' && v !== '' ? [v] : [];
+}
+
+/** Identifiants cochés d'un filtre multiple, en nombres (les valeurs illisibles sont ignorées). */
+export function manyIds(v: unknown): number[] {
+  return many(v).map(Number).filter(n => Number.isFinite(n) && n > 0);
+}

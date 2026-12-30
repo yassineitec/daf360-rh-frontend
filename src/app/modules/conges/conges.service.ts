@@ -168,8 +168,8 @@ export class CongesService {
   /** Only the filters that are actually set — an empty string is a filter, and not the one meant. */
   private params(f: CongeFilter, lang: string): HttpParams {
     let p = new HttpParams().set('lang', lang);
-    if (f.etat)                   p = p.set('etat', f.etat);
-    if (f.type)                   p = p.set('type', f.type);
+    for (const e of f.etat ?? []) p = p.append('etat', e);   // répété, jamais joint par des virgules
+    for (const t of f.type ?? []) p = p.append('type', t);
     if (f.from)                   p = p.set('from', f.from);
     if (f.to)                     p = p.set('to', f.to);
     if (f.collaborateurId != null) p = p.set('collaborateurId', f.collaborateurId);

@@ -93,7 +93,8 @@ export class AutorisationsService {
   /** Only keys with a value are sent — an empty param means "filter on blank" server-side. */
   private params(f: AutorisationFilter, lang: string): HttpParams {
     let p = new HttpParams().set('lang', lang);
-    if (f.etat) p = p.set('etat', f.etat);
+    for (const e of f.etat ?? []) p = p.append('etat', e);   // répété, jamais joint par des virgules
+    if (f.search?.trim()) p = p.set('search', f.search.trim());
     if (f.from) p = p.set('from', f.from);
     if (f.to) p = p.set('to', f.to);
     if (f.page != null) p = p.set('page', String(f.page));

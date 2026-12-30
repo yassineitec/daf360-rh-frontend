@@ -1,4 +1,5 @@
-import { Component, OnInit, computed, inject, signal, viewChild } from '@angular/core';
+import { Component, OnInit, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
+import { injectHeaderPays } from '../../core/header-pays';
 import { Router } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
@@ -21,6 +22,12 @@ const REASON_VARIANT: Record<string, BadgeOptions['variant']> = {
   POSITION_FILLED: 'success', DEMAND_CLOSED: 'warning', MANUAL: 'neutral', UNKNOWN: 'neutral',
 };
 
+/** Valeurs cochées d'un multiselect (`daf-filter` renvoie parfois une chaîne seule). */
+function many(v: unknown): string[] {
+  if (Array.isArray(v)) return v.filter((x): x is string => typeof x === 'string' && x !== '');
+  return typeof v === 'string' && v !== '' ? [v] : [];
+}
+
 /** Local calendar day as yyyy-MM-dd — toISOString() would shift it to UTC. */
 function toIsoDay(d: Date): string {
   const pad = (n: number) => String(n).padStart(2, '0');
@@ -34,8 +41,8 @@ function toIsoDay(d: Date): string {
  *
  * Read-only: an archived candidature comes back only as a copy, from the creation wizard
  * (« Nouveau candidat » on a demand whose post was requested before). Cards or table, like the
- * other lists; search, filters and paging run over the loaded list (the endpoint caps it at the
- * 300 most recent). The page around it — title, « Nouveau candidat », KPIs, tab strip — is
+ * other lists; search, filters and paging run over the loaded list (every archive: the endpoint
+ * has no cap since 2026-12-29). The page around it — title, « Nouveau candidat », KPIs, tab strip — is
  * CandidatesPageComponent's, drawn once for every tab.
  */
 @Component({
@@ -126,24 +133,44 @@ export class CandidatesArchivedComponent implements OnInit {
   readonly error    = signal<string | null>(null);
 
   readonly search   = signal('');
-  readonly reason   = signal('');
-  readonly demand   = signal('');
+  /** Motifs et demandes (ids en chaînes) cochés ; vide = tous. */
+  readonly reason   = signal<string[]>([]);
+  readonly demand   = signal<string[]>([]);
   readonly range    = signal<Date[] | null>(null);
   readonly viewMode = signal<ViewMode>('grid');
   readonly page     = signal(0);
   readonly pageSize = signal(PAGE_SIZE);
   readonly pageSizeOptions = PAGE_SIZE_OPTIONS;
 
+  /** Les drapeaux de la navbar : les archives suivent les pays du reste de la page. */
+  private readonly pays = injectHeaderPays();
+  private loadedPays: string | undefined | null = null;
+  private loadSeq = 0;
+
+  /** Changement de drapeaux = archives rechargées (le premier passage suit ngOnInit). */
+  private readonly followHeaderPays = effect(() => {
+    const pays = this.pays();
+    untracked(() => {
+      if (this.loadedPays === null || pays === this.loadedPays) return;
+      this.page.set(0);
+      this.load();
+    });
+  });
+
   ngOnInit(): void {
     this.load();
   }
 
   load(): void {
+    const seq = ++this.loadSeq;
+    const pays = this.pays();
+    this.loadedPays = pays;
     this.loading.set(true);
     this.error.set(null);
-    this.pipelineSvc.getArchived().subscribe({
-      next: list => { this.items.set(list ?? []); this.loading.set(false); },
+    this.pipelineSvc.getArchived(pays).subscribe({
+      next: list => { if (seq !== this.loadSeq) return; this.items.set(list ?? []); this.loading.set(false); },
       error: err => {
+        if (seq !== this.loadSeq) return;
         this.loading.set(false);
         this.error.set(err?.error?.detail ?? err?.error?.message ?? this.translate.instant('CANDIDATES.ARCHIVED.ERR_LOAD'));
       },
@@ -195,8 +222,8 @@ export class CandidatesArchivedComponent implements OnInit {
     const from = r?.[0] ? toIsoDay(r[0]) : null;
     const to   = r?.[0] ? toIsoDay(r[1] ?? r[0]) : null;
     return this.items().filter(a => {
-      if (reason && this.reasonKey(a) !== reason) return false;
-      if (demand && String(a.demandId ?? '') !== demand) return false;
+      if (reason.length && !reason.includes(this.reasonKey(a))) return false;
+      if (demand.length && !demand.includes(String(a.demandId ?? ''))) return false;
       if (from && to) {
         const d = a.archivedAt ? toIsoDay(new Date(a.archivedAt)) : null;
         if (!d || d < from || d > to) return false;
@@ -230,8 +257,8 @@ export class CandidatesArchivedComponent implements OnInit {
   applyFilters(result: FilterResult): void {
     const raw = result['date'];
     this.range.set(Array.isArray(raw) && raw.length ? raw as Date[] : null);
-    this.reason.set(typeof result['reason'] === 'string' ? result['reason'] as string : '');
-    this.demand.set(typeof result['demand'] === 'string' ? result['demand'] as string : '');
+    this.reason.set(many(result['reason']));
+    this.demand.set(many(result['demand']));
     this.page.set(0);
   }
 
@@ -267,8 +294,8 @@ export class CandidatesArchivedComponent implements OnInit {
       [...m].map(([value, label]) => ({ value, label })).sort((x, y) => x.label.localeCompare(y.label));
     return [
       { name: 'date',   label: t('CANDIDATES.ARCHIVED.FILTER_DATE'), type: 'daterange' },
-      { name: 'reason', label: t('CANDIDATES.ARCHIVED.COL_REASON'), type: 'select', placeholder: all, options: opts(reasons) },
-      { name: 'demand', label: t('CANDIDATES.ARCHIVED.COL_DEMAND'), type: 'select', searchable: true, placeholder: all, options: opts(demands) },
+      { name: 'reason', label: t('CANDIDATES.ARCHIVED.COL_REASON'), type: 'multiselect', placeholder: all, options: opts(reasons) },
+      { name: 'demand', label: t('CANDIDATES.ARCHIVED.COL_DEMAND'), type: 'multiselect', searchable: true, placeholder: all, options: opts(demands) },
     ];
   });
 
@@ -283,8 +310,8 @@ export class CandidatesArchivedComponent implements OnInit {
       triggerLabel: t('HISTORY.FILTERS.TRIGGER'),
       align:        'right',
       initialValues: {
-        reason: this.reason() ? [this.reason()] : [],
-        demand: this.demand() ? [this.demand()] : [],
+        reason: [...this.reason()],
+        demand: [...this.demand()],
         date:   this.range(),
       },
     };

@@ -1,8 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, untracked, viewChild } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
 import {
-  BadgeCell, DataTableComponent, SortDirection, TableColumn, TableConfig, TableRow,
+  BadgeCell, DafCellDirective, DataTableComponent, SortDirection, TableAction, TableColumn,
+  TableConfig, TableRow,
 } from '@khalilrebhiitec/daf360';
+
+import { RowActionsMenuComponent, rowMenuColumn } from '../../../shared/row-actions-menu.component';
 
 import { CandidateListItem } from '../candidate.model';
 import { candidateAvatar, candidateInitials, formatDate } from '../candidate-display';
@@ -34,11 +37,9 @@ const SERVER_SORT_FIELD: Record<string, string> = {
  * desktop-only (recrutement pairs it with a mobile card list) or shown at every
  * width (the list page has no mobile variant and scrolls horizontally instead).
  *
- * Accept / reject are per-row (PENDING + permission): `config.actions` with the
- * library's per-row `hidden` / `disabled` predicates. They used to be a projected
- * `_actions` cell (from before `TableAction` had predicates), whose `width: '1%'`
- * collapses to a few pixels under `resizableColumns` and would be listed, unnamed, in
- * the column picker. The row being accepted is disabled while its request runs.
+ * Accept / reject are per-row (PENDING + permission): `TableAction` with per-row
+ * `hidden` / `disabled` predicates, shown in the ⋮ menu (`rh-row-actions`) of the
+ * `rowMenuColumn()` column. The row being accepted is disabled while its request runs.
  *
  * `tools` (on for /rh/recrutement) turns on the library table tools — sortable headers,
  * resizable columns and rows, the column picker, the reset icon — with **server-side
@@ -49,7 +50,7 @@ const SERVER_SORT_FIELD: Record<string, string> = {
   selector: 'rh-candidates-table-section',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DataTableComponent],
+  imports: [DataTableComponent, DafCellDirective, RowActionsMenuComponent],
   template: `
     <daf-data-table
       [columns]="columns()"
@@ -57,7 +58,11 @@ const SERVER_SORT_FIELD: Record<string, string> = {
       [config]="tableConfig()"
       (rowClick)="rowActivate.emit($any($event)['_source'].id)"
       (sortChange)="onSortChange($event.key, $event.dir)"
-      (resetClick)="onSortChange('', null)" />
+      (resetClick)="onSortChange('', null)">
+      <ng-template dafCell="_actions" let-row>
+        <rh-row-actions [actions]="rowActions()" [row]="row" />
+      </ng-template>
+    </daf-data-table>
   `,
 })
 export class CandidatesTableSectionComponent {
@@ -132,6 +137,7 @@ export class CandidatesTableSectionComponent {
             { key: 'doneSteps',     label: t('CANDIDATES.LIST.COL_DONE_STEPS') },
           ] as TableColumn[]
         : []),
+      rowMenuColumn(),
     ];
   });
 
@@ -157,11 +163,6 @@ export class CandidatesTableSectionComponent {
     this.translate.currentLang();
     const t = (k: string) => this.translate.instant(k);
     const cand = (row: TableRow) => row['_source'] as CandidateListItem;
-    const decidable = (row: TableRow) => cand(row).status === 'PENDING' && this.canAcceptReject();
-    const busy = (row: TableRow) => this.actioningId() === cand(row).id;
-    // The page handlers call event.stopPropagation() (the card list hands them the real
-    // click); the library already stops it on its actions cell, so a plain Event does.
-    const click = () => new Event('click');
     return {
       showHeader:   false,          // the page's daf-page-header is the only h1
       hoverable:    true,
@@ -184,17 +185,29 @@ export class CandidatesTableSectionComponent {
         // clic d'en-tête, et la lib n'applique de toute façon `defaultSort` qu'au premier rendu.
         ...this.defaultSort(untracked(this.sort)),
       } : {}),
-      actions: [
-        { id: 'accept', icon: 'check_circle', tooltip: t('CANDIDATES.ACTIONS.ACCEPT'),
-          hidden: (row) => !decidable(row), disabled: busy,
-          onClick: (row) => this.accept.emit({ candidate: cand(row), event: click() }) },
-        { id: 'reject', icon: 'cancel', variant: 'danger', tooltip: t('CANDIDATES.ACTIONS.REJECT'),
-          hidden: (row) => !decidable(row), disabled: busy,
-          onClick: (row) => this.reject.emit({ candidate: cand(row), event: click() }) },
-        { id: 'view', icon: 'visibility', tooltip: t('CANDIDATES.ACTIONS.VIEW'),
-          onClick: (row) => this.open.emit(cand(row).id) },
-      ],
     };
+  });
+
+  /** Actions de ligne, dans le menu ⋮ de la colonne `_actions`. */
+  protected readonly rowActions = computed<TableAction[]>(() => {
+    this.translate.currentLang();
+    const t = (k: string) => this.translate.instant(k);
+    const cand = (row: TableRow) => row['_source'] as CandidateListItem;
+    const decidable = (row: TableRow) => cand(row).status === 'PENDING' && this.canAcceptReject();
+    const busy = (row: TableRow) => this.actioningId() === cand(row).id;
+    // Les handlers de la page appellent event.stopPropagation() (la liste de cartes leur
+    // passe le vrai clic) ; le menu ⋮ arrête déjà la propagation, un Event simple suffit.
+    const click = () => new Event('click');
+    return [
+      { id: 'accept', icon: 'check_circle', tooltip: t('CANDIDATES.ACTIONS.ACCEPT'),
+        hidden: (row) => !decidable(row), disabled: busy,
+        onClick: (row) => this.accept.emit({ candidate: cand(row), event: click() }) },
+      { id: 'reject', icon: 'cancel', variant: 'danger', tooltip: t('CANDIDATES.ACTIONS.REJECT'),
+        hidden: (row) => !decidable(row), disabled: busy,
+        onClick: (row) => this.reject.emit({ candidate: cand(row), event: click() }) },
+      { id: 'view', icon: 'visibility', tooltip: t('CANDIDATES.ACTIONS.VIEW'),
+        onClick: (row) => this.open.emit(cand(row).id) },
+    ];
   });
 
   /** Inverse de `onSortChange` : `firstName,asc` → la flèche sur la colonne `candidat`. */

@@ -74,6 +74,12 @@ function sortOnboarding(items: OnboardingListItem[], sort: OnboardingSort | null
   });
 }
 
+/** Valeurs d'un multiselect de `daf-filter` : un tableau, parfois une chaîne seule. */
+function many(v: unknown): string[] {
+  if (Array.isArray(v)) return v.filter((x): x is string => typeof x === 'string' && x !== '');
+  return typeof v === 'string' && v !== '' ? [v] : [];
+}
+
 /** Local calendar day as `yyyy-MM-dd` — `toISOString()` would shift it to UTC. */
 function toIsoDay(d: Date): string {
   const pad = (n: number) => String(n).padStart(2, '0');
@@ -165,7 +171,11 @@ export class OnboardingListComponent implements OnInit {
   }
 
   /** The onboarding lines for the shared history table. */
-  readonly historySource = (from: string | null, to: string | null) => this.service.getHistory(from, to);
+  /** Rebuilt when the navbar flags change: the history table then reloads those countries. */
+  readonly historySource = computed(() => {
+    const pays = this.pays();
+    return (from: string | null, to: string | null) => this.service.getHistory(from, to, pays);
+  });
 
   readonly historyAvatar = (e: HistoryEntry) => candidateAvatar(e.subjectGender);
 
@@ -192,7 +202,8 @@ export class OnboardingListComponent implements OnInit {
   // ── View state ─────────────────────────────────────────────────────────────
   readonly viewMode     = signal<ViewMode>('grid');
   readonly search       = signal('');
-  readonly statusFilter = signal('');
+  /** Statuts cochés dans le panneau (multi-sélection) ; vide = tous. */
+  readonly statusFilter = signal<string[]>([]);
   readonly draftFilter  = signal<DraftFilter>('');
   /** Expected-start-date range from the panel: one day or [from, to]; null = no bound. */
   readonly startRange   = signal<Date[] | null>(null);
@@ -219,7 +230,7 @@ export class OnboardingListComponent implements OnInit {
       // `expectedStartDate` is an ISO date, so string comparison is date order.
       const start = r.expectedStartDate?.slice(0, 10) ?? null;
       return matchesTerm
-        && (!status || r.candidateStatus === status)
+        && (!status.length || status.includes(r.candidateStatus))
         && (!draft || (draft === 'WITH_DRAFT') === !!r.hasDraft)
         && (!from || (!!start && start >= from && start <= to!))
         && (!startPassedOnly || (!!start && start < today));
@@ -288,7 +299,7 @@ export class OnboardingListComponent implements OnInit {
     if (!s) return;
     this.viewMode.set(s.viewMode);
     this.search.set(s.search);
-    this.statusFilter.set(s.statusFilter);
+    this.statusFilter.set(many(s.statusFilter)); // un ancien état peut contenir une chaîne seule
     this.draftFilter.set(s.draftFilter);
     this.startRange.set(s.startRange);
     this.startPassedOnly.set(s.startPassedOnly);
@@ -356,7 +367,7 @@ export class OnboardingListComponent implements OnInit {
       {
         name: 'status',
         label: t('ONBOARDING.LIST.COL_STATUS'),
-        type: 'select',
+        type: 'multiselect',
         placeholder: t('ONBOARDING.LIST.FILTER_ALL'),
         options: STATUS_CODES.map(code => ({
           value: code,
@@ -400,7 +411,7 @@ export class OnboardingListComponent implements OnInit {
       triggerLabel: t('ONBOARDING.LIST.FILTERS.TRIGGER'),
       align:        'right',
       initialValues: {
-        status:    this.statusFilter() ? [this.statusFilter()] : [],
+        status:    this.statusFilter(),
         draft:     this.draftFilter()  ? [this.draftFilter()]  : [],
         startDate: this.startRange(),
         startPassed: this.startPassedOnly(),
@@ -465,7 +476,7 @@ export class OnboardingListComponent implements OnInit {
   applyFilters(result: FilterResult): void {
     const str = (key: string) => typeof result[key] === 'string' ? result[key] as string : '';
     const range = result['startDate'];
-    this.statusFilter.set(str('status'));
+    this.statusFilter.set(many(result['status']));
     this.draftFilter.set(str('draft') as DraftFilter);
     this.startRange.set(Array.isArray(range) && range.length ? range as Date[] : null);
     this.startPassedOnly.set(result['startPassed'] === true);

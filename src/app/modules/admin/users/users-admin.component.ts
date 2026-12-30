@@ -17,6 +17,7 @@ import { BilingualRoleName, roleLabel } from '../../../shared/utils/admin-label.
 import { formatFirstName, formatLastName } from '../../../shared/utils/person-name.utils';
 import { flagDataUri } from '../flag-svgs';
 import { rememberAdminState } from '../admin-section-state';
+import { filterValues } from '../admin-filters';
 import { UserStore } from '../../../core/user.store';
 import { PageGuideComponent } from '../../../shared/guide/page-guide.component';
 import { GuideStep } from '../../../shared/guide/page-guide.types';
@@ -444,7 +445,8 @@ export class UsersAdminComponent implements OnInit {
   readonly viewMode = signal<'list' | 'grid'>('list');
   readonly search = signal('');
   readonly employeeFilter = signal<string>('');
-  readonly roleFilter = signal<string>('');
+  /** Rôles cochés dans le panneau (vide = tous). */
+  readonly roleFilter = signal<string[]>([]);
   readonly onlyMissing = signal(false);
   /** '' = tous, 'active' = actifs, 'archived' = archivés. */
   readonly statusFilter = signal<string>('');
@@ -559,7 +561,7 @@ export class UsersAdminComponent implements OnInit {
         ],
       },
       {
-        name: 'role', label: this.t('ADMIN.users.filters.role'), type: 'select', searchable: true,
+        name: 'role', label: this.t('ADMIN.users.filters.role'), type: 'multiselect', searchable: true,
         placeholder: this.t('ADMIN.users.filters.all'),
         options: this.roleOptions().map(o => ({ value: String(o.value), label: o.label })),
       },
@@ -584,7 +586,7 @@ export class UsersAdminComponent implements OnInit {
       // Le panneau s'ouvre sur les filtres restaurés ; un `select` attend un `string[]`.
       initialValues: {
         employee: this.employeeFilter() ? [this.employeeFilter()] : [],
-        role:     this.roleFilter()     ? [this.roleFilter()]     : [],
+        role:     filterValues(this.roleFilter()),
         status:   this.statusFilter()   ? [this.statusFilter()]   : [],
         missing:  this.onlyMissing(),
       },
@@ -596,7 +598,8 @@ export class UsersAdminComponent implements OnInit {
   readonly filtered = computed<AdminUserRow[]>(() => {
     const term = this.search().trim().toLowerCase();
     const emp = this.employeeFilter();
-    const role = this.roleFilter();
+    // filterValues : l'état mémorisé peut encore être une valeur unique.
+    const roles = filterValues(this.roleFilter());
     const missing = this.onlyMissing();
     const status = this.statusFilter();
     return this.users().filter(u => {
@@ -606,7 +609,7 @@ export class UsersAdminComponent implements OnInit {
         || (u.username ?? '').toLowerCase().includes(term)
         || (u.employeeId ?? '').toLowerCase().includes(term);
       const matchesEmp = !emp || String(u.employee) === emp;
-      const matchesRole = !role || String(u.roleId) === role;
+      const matchesRole = !roles.length || roles.includes(String(u.roleId));
       const matchesStatus = !status || (status === 'archived' ? !u.active : u.active);
       return matchesTerm && matchesEmp && matchesRole && matchesStatus
         && (!missing || !u.hasProfile);
@@ -793,7 +796,7 @@ export class UsersAdminComponent implements OnInit {
 
   applyFilters(r: FilterResult): void {
     this.employeeFilter.set(this.scalar(r['employee']) ?? '');
-    this.roleFilter.set(this.scalar(r['role']) ?? '');
+    this.roleFilter.set(filterValues(r['role']));
     this.onlyMissing.set(r['missing'] === true);
     this.statusFilter.set(this.scalar(r['status']) ?? '');
     this.currentPage.set(0);

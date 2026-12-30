@@ -3,7 +3,7 @@ import { map, tap } from 'rxjs';
 import { injectAdminViewPays, loadPerPays } from '../admin-view-pays';
 import {
   ButtonComponent, FormFieldComponent, StatusBadgeComponent, CheckboxComponent,
-  DataTableComponent, DafCellDirective, TableColumn, TableConfig, TableRow,
+  DataTableComponent, DafCellDirective, TableAction, TableColumn, TableConfig, TableRow,
   ModalService, ModalRef, SearchToolbarComponent,
   FilterField, FilterResult, SearchToolbarFilterConfig,
 } from '@khalilrebhiitec/daf360';
@@ -14,6 +14,7 @@ import {
 } from './contract-alerts.service';
 import { PageGuideComponent } from '../../../shared/guide/page-guide.component';
 import { searchRows } from '../../../shared/table-sort.utils';
+import { RowActionsMenuComponent, rowMenuColumn } from '../../../shared/row-actions-menu.component';
 import { rememberAdminState } from '../admin-section-state';
 import { adminFilterConfig, filterValue, filterValues, seedSelect } from '../admin-filters';
 import { GuideStep } from '../../../shared/guide/page-guide.types';
@@ -73,6 +74,7 @@ interface Line {
   imports: [
     ButtonComponent, FormFieldComponent, StatusBadgeComponent, CheckboxComponent,
     DataTableComponent, DafCellDirective, TranslatePipe, PageGuideComponent, SearchToolbarComponent,
+    RowActionsMenuComponent,
   ],
   template: `
     <rh-page-guide storageKey="admin-contract-alerts" [steps]="guideSteps" />
@@ -213,6 +215,9 @@ interface Line {
             <daf-badge
               [label]="(row['configured'] ? 'ADMIN.contractAlerts.configured' : 'ADMIN.contractAlerts.defaults') | translate"
               [options]="{ variant: row['configured'] ? 'success' : 'warning', size: 'sm' }" />
+          </ng-template>
+          <ng-template dafCell="_actions" let-row>
+            <rh-row-actions [actions]="rowActions()" [row]="row" />
           </ng-template>
         </daf-data-table>
       </div>
@@ -396,6 +401,7 @@ export class ContractAlertsAdminComponent {
       { key: 'trial',  label: t('ADMIN.contractAlerts.colTrial'),  align: 'center' },
       { key: 'decisions', label: t('ADMIN.contractAlerts.colDecisions') },
       { key: 'status', label: t('ADMIN.contractAlerts.colStatus'), align: 'center', width: '150px' },
+      rowMenuColumn(),
     ];
   });
 
@@ -407,14 +413,19 @@ export class ContractAlertsAdminComponent {
       loading: this.loading(),
       emptyMessage: this.translate.instant('ADMIN.contractAlerts.empty'),
       rowId: (row: TableRow) => `${row['paysId']}|${row['code']}`,
-      actions: [
-        {
-          id: 'edit', icon: 'edit',
-          tooltip: this.translate.instant('ADMIN.contractAlerts.edit'),
-          onClick: (row: TableRow) => this.openEdit(row['_source'] as Line),
-        },
-      ],
     };
+  });
+
+  /** Actions de ligne, regroupées dans le menu ⋮ de la colonne `_actions`. */
+  readonly rowActions = computed<TableAction[]>(() => {
+    this.translate.currentLang();
+    return [
+      {
+        id: 'edit', icon: 'edit',
+        tooltip: this.translate.instant('ADMIN.contractAlerts.edit'),
+        onClick: (row: TableRow) => this.openEdit(row['_source'] as Line),
+      },
+    ];
   });
 
   readonly rows = computed<TableRow[]>(() =>

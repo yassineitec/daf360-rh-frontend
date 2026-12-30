@@ -7,6 +7,7 @@ import { Subscription } from 'rxjs';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
   BadgeCell,
+  DafCellDirective,
   DataTableComponent,
   FilterField,
   FilterResult,
@@ -16,6 +17,7 @@ import {
   PaginationComponent,
   SearchToolbarComponent,
   SearchToolbarFilterConfig,
+  TableAction,
   TableColumn,
   TableConfig,
   TableRow,
@@ -36,6 +38,7 @@ import {
 import { MissionExpenseEditorComponent } from './mission-expense-editor.component';
 import { MissionExpensesCardsSectionComponent } from './mission-expenses-cards-section.component';
 import { NoticeComponent } from '../../../shared/notice.component';
+import { RowActionsMenuComponent, rowMenuColumn } from '../../../shared/row-actions-menu.component';
 
 const PAGE_SIZE = 10;
 const PAGE_SIZE_OPTIONS = [10, 20, 50, 100];
@@ -63,7 +66,7 @@ const GUIDE_STEPS: GuideStep[] = [
   imports: [
     ExcelExportButtonComponent,
     NoticeComponent, MetricCardComponent, PageComponent, PageHeaderComponent, PaginationComponent, SearchToolbarComponent,
-    DataTableComponent, MissionExpenseEditorComponent, MissionExpensesCardsSectionComponent, TranslatePipe, PageGuideComponent,
+    DataTableComponent, DafCellDirective, RowActionsMenuComponent, MissionExpenseEditorComponent, MissionExpensesCardsSectionComponent, TranslatePipe, PageGuideComponent,
   ],
   templateUrl: './mission-expenses-page.component.html',
 })
@@ -116,9 +119,9 @@ export class MissionExpensesPageComponent implements OnInit {
   /** Cards first; the table stays one click away. */
   readonly viewMode = signal<ViewMode>('grid');
   readonly search = signal('');
-  readonly expenseFilter = signal('');
-  readonly employeeFilter = signal('');
-  readonly scopeFilter = signal('');
+  readonly expenseFilter = signal<string[]>([]);
+  readonly employeeFilter = signal<string[]>([]);
+  readonly scopeFilter = signal<string[]>([]);
   readonly currentPage = signal(0);
   readonly pageSize = signal(PAGE_SIZE);
   readonly pageSizeOptions = PAGE_SIZE_OPTIONS;
@@ -132,6 +135,10 @@ export class MissionExpensesPageComponent implements OnInit {
   readonly editing = signal<Mission | null>(null);
 
   ngOnInit(): void {
+    // Un état mémorisé avant la multi-sélection peut contenir une chaîne.
+    this.expenseFilter.set(many(this.expenseFilter()));
+    this.employeeFilter.set(many(this.employeeFilter()));
+    this.scopeFilter.set(many(this.scopeFilter()));
     this.load();
     // « Ouvrir dans Frais des missions » (mission detail): open that mission's editor once,
     // then drop the parameter so a reload does not reopen it.
@@ -173,9 +180,9 @@ export class MissionExpensesPageComponent implements OnInit {
       (!term || (m.employeeName ?? '').toLowerCase().includes(term)
         || m.title.toLowerCase().includes(term)
         || destination(m).toLowerCase().includes(term))
-      && (!status || (m.expenseStatus ?? NONE) === status)
-      && (!employee || String(m.employeeUserId) === employee)
-      && (!scope || m.scope === scope));
+      && (!status.length || status.includes(m.expenseStatus ?? NONE))
+      && (!employee.length || employee.includes(String(m.employeeUserId)))
+      && (!scope.length || scope.includes(m.scope)));
   });
 
   readonly totalElements = computed(() => this.filteredItems().length);
@@ -210,6 +217,7 @@ export class MissionExpensesPageComponent implements OnInit {
       { key: 'status', label: t('MISSIONS.EXPENSES.COL_STATUS'), type: 'badge' },
       { key: 'total', label: t('MISSIONS.EXPENSES.TOTAL'), align: 'right' },
       { key: 'currency', label: t('MISSIONS.EXPENSES.CURRENCY') },
+      rowMenuColumn(),
     ];
   });
 
@@ -247,18 +255,25 @@ export class MissionExpensesPageComponent implements OnInit {
       rowId: (row) => mission(row).id,
       resizableColumns: true,
       showReset: false,
-      actions: [
-        { id: 'enter', icon: 'add_card', tooltip: t('MISSIONS.EXPENSES.ENTER'),
-          hidden: (row) => !!mission(row).expenseStatus,
-          onClick: (row) => this.openEditor(mission(row)) },
-        { id: 'modify', icon: 'edit_note', tooltip: t('MISSIONS.EXPENSES.MODIFY'),
-          hidden: (row) => !mission(row).expenseStatus || mission(row).expenseStatus === 'PENDING_FINANCE',
-          onClick: (row) => this.openEditor(mission(row)) },
-        { id: 'consult', icon: 'visibility', tooltip: t('MISSIONS.EXPENSES.CONSULT'),
-          hidden: (row) => mission(row).expenseStatus !== 'PENDING_FINANCE',
-          onClick: (row) => this.openEditor(mission(row)) },
-      ],
     };
+  });
+
+  /** Actions de ligne, regroupées dans le menu ⋮ de la colonne `_actions`. */
+  readonly rowActions = computed<TableAction[]>(() => {
+    this.translate.currentLang();
+    const t = (k: string) => this.translate.instant(k);
+    const mission = (row: TableRow) => row['_source'] as Mission;
+    return [
+      { id: 'enter', icon: 'add_card', tooltip: t('MISSIONS.EXPENSES.ENTER'),
+        hidden: (row) => !!mission(row).expenseStatus,
+        onClick: (row) => this.openEditor(mission(row)) },
+      { id: 'modify', icon: 'edit_note', tooltip: t('MISSIONS.EXPENSES.MODIFY'),
+        hidden: (row) => !mission(row).expenseStatus || mission(row).expenseStatus === 'PENDING_FINANCE',
+        onClick: (row) => this.openEditor(mission(row)) },
+      { id: 'consult', icon: 'visibility', tooltip: t('MISSIONS.EXPENSES.CONSULT'),
+        hidden: (row) => mission(row).expenseStatus !== 'PENDING_FINANCE',
+        onClick: (row) => this.openEditor(mission(row)) },
+    ];
   });
 
   readonly filterFields = computed<FilterField[]>(() => {
@@ -266,17 +281,17 @@ export class MissionExpensesPageComponent implements OnInit {
     const t = (k: string) => this.translate.instant(k);
     return [
       {
-        name: 'expense', label: t('MISSIONS.EXPENSES.COL_STATUS'), type: 'select',
+        name: 'expense', label: t('MISSIONS.EXPENSES.COL_STATUS'), type: 'multiselect',
         placeholder: t('MISSIONS.LIST.FILTER_ALL'),
         options: [NONE, ...MISSION_EXPENSE_STATUSES].map(s => ({ value: s, label: t(expenseStatusKey(s === NONE ? null : s)) })),
       },
       {
-        name: 'employee', label: t('MISSIONS.LIST.COL_EMPLOYEE'), type: 'select', searchable: true,
+        name: 'employee', label: t('MISSIONS.LIST.COL_EMPLOYEE'), type: 'multiselect', searchable: true,
         placeholder: t('MISSIONS.LIST.FILTERS.ALL_EMPLOYEES'),
         options: employeeOptions(this.missions()),
       },
       {
-        name: 'scope', label: t('MISSIONS.LIST.COL_SCOPE'), type: 'select',
+        name: 'scope', label: t('MISSIONS.LIST.COL_SCOPE'), type: 'multiselect',
         placeholder: t('MISSIONS.LIST.FILTERS.ALL_SCOPES'),
         options: MISSION_SCOPES.map(s => ({ value: s, label: t('MISSIONS.SCOPE.' + s) })),
       },
@@ -294,9 +309,9 @@ export class MissionExpensesPageComponent implements OnInit {
       triggerLabel: t('MISSIONS.LIST.FILTERS.TRIGGER'),
       align: 'right',
       initialValues: {
-        expense:  this.expenseFilter()  ? [this.expenseFilter()]  : [],
-        employee: this.employeeFilter() ? [this.employeeFilter()] : [],
-        scope:    this.scopeFilter()    ? [this.scopeFilter()]    : [],
+        expense:  [...this.expenseFilter()],
+        employee: [...this.employeeFilter()],
+        scope:    [...this.scopeFilter()],
       },
     };
   });
@@ -320,10 +335,9 @@ export class MissionExpensesPageComponent implements OnInit {
   }
 
   applyFilters(result: FilterResult): void {
-    const str = (key: string) => typeof result[key] === 'string' ? result[key] as string : '';
-    this.expenseFilter.set(str('expense'));
-    this.employeeFilter.set(str('employee'));
-    this.scopeFilter.set(str('scope'));
+    this.expenseFilter.set(many(result['expense']));
+    this.employeeFilter.set(many(result['employee']));
+    this.scopeFilter.set(many(result['scope']));
     this.currentPage.set(0);
   }
 
@@ -358,4 +372,10 @@ export class MissionExpensesPageComponent implements OnInit {
   onSubmitted(): void {
     this.editing.set(null);
   }
+}
+
+/** Valeurs d'un filtre multi-sélection (`daf-filter` peut aussi renvoyer une chaîne). */
+function many(v: unknown): string[] {
+  if (Array.isArray(v)) return v.filter((x): x is string => typeof x === 'string' && x !== '');
+  return typeof v === 'string' && v !== '' ? [v] : [];
 }

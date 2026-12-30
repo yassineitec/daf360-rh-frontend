@@ -58,6 +58,16 @@ type ViewMode = 'grid' | 'list';
  */
 type FilterKey = 'matricule' | 'department' | 'grade' | 'status' | 'contract' | 'hireDate' | 'includeInactive';
 
+/** Multi-sélection (2026-12-29) : ces champs portent un `string[]`, les autres une chaîne. */
+type MultiKey = 'department' | 'grade' | 'status' | 'contract';
+type ProfileFilters = Partial<Record<Exclude<FilterKey, MultiKey>, string> & Record<MultiKey, string[]>>;
+
+/** A multi-select value as a clean array — also reads a single string (older saved state). */
+function many(v: unknown): string[] {
+  if (Array.isArray(v)) return v.filter((x): x is string => typeof x === 'string' && x !== '');
+  return typeof v === 'string' && v !== '' ? [v] : [];
+}
+
 const EMPTY_OPTIONS: FilterOptions = {
   departments: [], grades: [], pays: [], contractTypes: [],
 };
@@ -155,7 +165,7 @@ export class ProfileListComponent implements OnInit {
   readonly viewMode    = signal<ViewMode>('grid');
   readonly isGrid      = computed(() => this.viewMode() === 'grid');
   readonly searchText  = signal('');
-  readonly filters     = signal<Partial<Record<FilterKey, string>>>({});
+  readonly filters     = signal<ProfileFilters>({});
 
   /** V1.1: interns En cours, visible with any read code of the internships module (InternshipController /active-profiles). */
   readonly canSeeInterns = computed(() => this.userStore.permissions().some(p => INTERNS_PAGE.includes(p)));
@@ -165,7 +175,8 @@ export class ProfileListComponent implements OnInit {
    */
   readonly internsApplicable = computed(() => {
     const f = this.filters();
-    return this.canSeeInterns() && !f.matricule && !f.status && !f.grade && !f.contract && !f.hireDate;
+    return this.canSeeInterns() && !f.matricule && !many(f.status).length && !many(f.grade).length
+      && !many(f.contract).length && !f.hireDate;
   });
   readonly selectedIds = signal<Set<number>>(new Set());
   /** Server-side sort from the table header (Spring `sort`, e.g. `hireDate,asc`); null = newest hire first. */
@@ -277,8 +288,14 @@ export class ProfileListComponent implements OnInit {
     this.searchText.set(s.searchText);
     // Un état mémorisé avant le drapeau de l'en-tête peut encore porter `pays` : on l'écarte,
     // le pays ne vient plus que de la navbar.
-    const { pays: _legacyPays, ...filters } = s.filters as Partial<Record<FilterKey | 'pays', string>>;
-    this.filters.set(filters);
+    const { pays: _legacyPays, ...filters } = s.filters as Partial<Record<FilterKey | 'pays', string | string[]>>;
+    this.filters.set({
+      ...(filters as ProfileFilters),
+      department: many(filters.department),
+      grade:      many(filters.grade),
+      status:     many(filters.status),
+      contract:   many(filters.contract),
+    });
     this.sort.set(s.sort);
     this.pageSize.set(s.pageSize);
     this.viewMode.set(s.viewMode);
@@ -305,12 +322,12 @@ export class ProfileListComponent implements OnInit {
         placeholder: t('PROFILES.FILTERS.MATRICULE_PLACEHOLDER'),
       },
       {
-        name: 'department', label: t('PROFILES.FILTERS.DEPARTMENT'), type: 'select',
+        name: 'department', label: t('PROFILES.FILTERS.DEPARTMENT'), type: 'multiselect',
         placeholder: t('PROFILES.FILTERS.ALL'), searchable: true,
         options: opt.departments,
       },
       {
-        name: 'grade', label: t('PROFILES.FILTERS.GRADE'), type: 'select',
+        name: 'grade', label: t('PROFILES.FILTERS.GRADE'), type: 'multiselect',
         placeholder: t('PROFILES.FILTERS.ALL'), searchable: true,
         options: opt.grades,
       },
@@ -324,15 +341,15 @@ export class ProfileListComponent implements OnInit {
          * validé, ni de consulter une archive. Demander explicitement TERMINATED, c'est
          * le vouloir — et le serveur honore alors ce choix plutôt que son défaut.
          */
-        name: 'status', label: t('PROFILES.FILTERS.STATUS'), type: 'select',
+        name: 'status', label: t('PROFILES.FILTERS.STATUS'), type: 'multiselect',
         placeholder: t('PROFILES.FILTERS.ALL_IN_SERVICE'),
         options: LIFECYCLE_CODES.map(code => ({
           value: code, label: lifecycleLabel(code, this.translate),
         })),
       },
       {
-        name: 'contract', label: t('PROFILES.FILTERS.CONTRACT'), type: 'select',
-        placeholder: t('PROFILES.FILTERS.ALL'),
+        name: 'contract', label: t('PROFILES.FILTERS.CONTRACT'), type: 'multiselect',
+        placeholder: t('PROFILES.FILTERS.ALL'), searchable: true,
         // Codes come from the DB (a free varchar), so the list is whatever exists
         // rather than the enum; unmapped codes show as themselves.
         options: raw.contractTypes.map(code => ({
@@ -375,7 +392,6 @@ export class ProfileListComponent implements OnInit {
   readonly filterConfig = computed<SearchToolbarFilterConfig>(() => {
     this.translate.currentLang();
     const f = this.filters();
-    const sel = (v: string | undefined) => (v ? [v] : []);
     return {
       title:        this.translate.instant('PROFILES.FILTERS.TITLE'),
       applyLabel:   this.translate.instant('PROFILES.FILTERS.APPLY'),
@@ -386,10 +402,10 @@ export class ProfileListComponent implements OnInit {
       panelWidth:   340,
       initialValues: {
         matricule:  f.matricule ?? '',
-        department: sel(f.department),
-        grade:      sel(f.grade),
-        status:     sel(f.status),
-        contract:   sel(f.contract),
+        department: many(f.department),
+        grade:      many(f.grade),
+        status:     many(f.status),
+        contract:   many(f.contract),
         hireDate:   this.hireDateRangeValue(f),
         includeInactive: f.includeInactive === 'true',
       },
@@ -427,15 +443,20 @@ export class ProfileListComponent implements OnInit {
     this.loadStats();
   }
 
+  /** Bumped per stats call: only the latest answer may land (a slow one would show stale counts). */
+  private statsSeq = 0;
+
   /**
-   * On load, then whenever the header's country changes — the only filter the cards
-   * follow; the search and the panel filters leave them alone. A failure blanks the cards
-   * rather than the page.
+   * On load, then on every new result set — header country, search, panel filters (not on a
+   * page, page-size, sort or view change: the result set stays the same). The cards count the
+   * whole filtered result, every page included. A failure blanks the cards rather than the page.
    */
   private loadStats(): void {
-    this.svc.getStats(this.paysParam())
+    const seq = ++this.statsSeq;
+    const { page: _p, size: _s, sort: _o, ...criteria } = this.queryParams();
+    this.svc.getStats(criteria)
       .pipe(catchError(() => of(null)))
-      .subscribe(s => this.stats.set(s));
+      .subscribe(s => { if (seq === this.statsSeq) this.stats.set(s); });
   }
 
   /** `append`: cards view, next batch added under the cards already shown. */
@@ -494,10 +515,10 @@ export class ProfileListComponent implements OnInit {
       search:       this.searchText() || undefined,
       pays:         this.paysParam(),
       matricule:    f.matricule,
-      department:   f.department,
-      grade:        f.grade,
-      status:       f.status,
-      contract:     f.contract,
+      department:   many(f.department),
+      grade:        many(f.grade),
+      status:       many(f.status),
+      contract:     many(f.contract),
       hireDateFrom: f.hireDate ? f.hireDate.split('..')[0] || undefined : undefined,
       hireDateTo:   f.hireDate ? f.hireDate.split('..')[1] || undefined : undefined,
       includeInactive: f.includeInactive === 'true' ? true : undefined,
@@ -527,21 +548,23 @@ export class ProfileListComponent implements OnInit {
     if (text === this.searchText()) return;   // daf-search-toolbar re-emits on blur
     this.searchText.set(text);
     this.resetToFirstPage();
+    this.loadStats();
   }
 
   applyFilters(result: FilterResult): void {
     this.filters.set({
       matricule:  this.asString(typeof result['matricule'] === 'string' ? result['matricule'].trim() : null),
-      department: this.asString(result['department']),
-      grade:      this.asString(result['grade']),
-      status:     this.asString(result['status']),
-      contract:   this.asString(result['contract']),
+      department: many(result['department']),
+      grade:      many(result['grade']),
+      status:     many(result['status']),
+      contract:   many(result['contract']),
       hireDate:   this.asDateRange(result['hireDate']),
       // Un booléen rangé dans un Record<FilterKey, string> : `undefined` vaut « non
       // coché », donc le paramètre n'est envoyé que lorsqu'il est vrai.
       includeInactive: result['includeInactive'] === true ? 'true' : undefined,
     });
     this.resetToFirstPage();
+    this.loadStats();
   }
 
   /** A new order is a new result set — back to page 0, selection cleared (like a filter). */
@@ -712,7 +735,7 @@ export class ProfileListComponent implements OnInit {
   }
 
   /** Inverse of `asDateRange`, back into the picker's `Date[]`. */
-  private hireDateRangeValue(f: Partial<Record<FilterKey, string>>): Date[] | null {
+  private hireDateRangeValue(f: ProfileFilters): Date[] | null {
     if (!f.hireDate) return null;
     const dates = f.hireDate.split('..')
       .filter(Boolean)

@@ -1,8 +1,9 @@
 import { Component, computed, inject, input, output, signal, effect, untracked, viewChild } from '@angular/core';
 import {
   PaginationComponent, SearchToolbarComponent, ButtonComponent,
-  DataTableComponent, DafCellDirective, SortDirection, TableColumn, TableConfig, TableRow,
+  DataTableComponent, DafCellDirective, SortDirection, TableAction, TableColumn, TableConfig, TableRow,
 } from '@khalilrebhiitec/daf360';
+import { RowActionsMenuComponent, rowMenuColumn } from '../../../shared/row-actions-menu.component';
 import { RoleListItem } from './role.model';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { roleLabel } from '../../../shared/utils/admin-label.utils';
@@ -39,7 +40,7 @@ function sortRoles(items: RoleListItem[], sort: RoleSort | null, values: RoleSor
   standalone: true,
   imports: [
     PaginationComponent, SearchToolbarComponent, ButtonComponent,
-    DataTableComponent, DafCellDirective,
+    DataTableComponent, DafCellDirective, RowActionsMenuComponent,
     TranslatePipe,
   ],
   templateUrl: './role-list.component.html',
@@ -135,6 +136,8 @@ export class RoleListComponent {
       { key: 'name',    label: this.translate.instant('ADMIN.roles.list.COL_NAME'), sortable: true },
       { key: 'details', label: this.translate.instant('ADMIN.roles.list.COL_DETAILS'), sortable: true },
       { key: 'parent',  label: this.translate.instant('ADMIN.roles.list.COL_PARENT'), sortable: true },
+      // Menu ⋮ des actions de ligne (rowActions).
+      rowMenuColumn(),
     ];
   });
 
@@ -169,13 +172,18 @@ export class RoleListComponent {
     sortLabel:         t('REQUESTS.TABLE.SORT_BY'),
     manualSort:        true,
     ...(sort ? { defaultSort: sort } : {}),
-    actions: !this.canManage() ? [] : [{
+    };
+  });
+
+  /** Actions de ligne, dans le menu ⋮ de la dernière colonne (`rh-row-actions`). */
+  readonly rowActions = computed<TableAction[]>(() => {
+    this.translate.currentLang();
+    return !this.canManage() ? [] : [{
       id: 'delete', icon: 'delete',
       tooltip: this.translate.instant('ADMIN.roles.list.DELETE_TOOLTIP'),
       disabled: (row: TableRow) => (row['_source'] as RoleListItem).userCount > 0,
       onClick: (row: TableRow) => this.deleteClicked.emit(row['_source'] as RoleListItem),
-    }],
-    };
+    }];
   });
 
   /** Header click (or the reset icon): a new order makes the current page meaningless. */

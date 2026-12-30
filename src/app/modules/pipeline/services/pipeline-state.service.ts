@@ -6,8 +6,8 @@ import { PipelineTableSort } from '../sections/pipeline-table-section.component'
 export interface PipelineState {
   viewMode:          'kanban' | 'list';
   search:            string;
-  stageFilter:       string;
-  demandFilter:      string;
+  stageFilter:       string[];
+  demandFilter:      string[];
   minFitFilter:      string;
   urgentOnly:        boolean;
   columnSortDirs:    Record<string, 'asc' | 'desc'>;

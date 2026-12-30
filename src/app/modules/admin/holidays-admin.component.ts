@@ -16,7 +16,7 @@ import {
   ToggleComponent,
   ButtonComponent,
   SelectComponent, SelectOption,
-  DataTableComponent, DafCellDirective, SortDirection, TableColumn, TableConfig, TableRow,
+  DataTableComponent, DafCellDirective, SortDirection, TableAction, TableColumn, TableConfig, TableRow,
   PaginationComponent, PaginationConfig,
   SearchToolbarComponent, ToolbarToggleOption,
   ModalService, ModalRef,
@@ -24,8 +24,9 @@ import {
 } from '@khalilrebhiitec/daf360';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { TableSort, searchRows, sortByColumn, toTableSort } from '../../shared/table-sort.utils';
+import { RowActionsMenuComponent, rowMenuColumn } from '../../shared/row-actions-menu.component';
 import { rememberAdminState } from './admin-section-state';
-import { adminFilterConfig, filterValue, matchesBool, seedSelect, yesNoOptions } from './admin-filters';
+import { adminFilterConfig, filterValue, filterValues, matchesBool, seedSelect, yesNoOptions } from './admin-filters';
 import { PageGuideComponent } from '../../shared/guide/page-guide.component';
 import { GuideStep } from '../../shared/guide/page-guide.types';
 
@@ -65,7 +66,7 @@ const DEFAULT_BADGE_COLOR = '#b45309';
     SpinnerComponent, MultiDatePickerComponent, HolidayCalendarComponent,
     FormFieldComponent, ToggleComponent, ButtonComponent, SelectComponent,
     DataTableComponent, DafCellDirective, PaginationComponent, SearchToolbarComponent,
-    TranslatePipe, PageGuideComponent,
+    TranslatePipe, PageGuideComponent, RowActionsMenuComponent,
   ],
   template: `
     <rh-page-guide storageKey="admin-holidays" [steps]="guideSteps" (tabChange)="onGuideTab($event)" />
@@ -157,6 +158,10 @@ const DEFAULT_BADGE_COLOR = '#b45309';
             <span class="recur-badge" [class.yes]="row['_source'].isRecurring">
               {{ (row['_source'].isRecurring ? 'ADMIN.catalog.holidays.recurringYes' : 'ADMIN.catalog.holidays.recurringNo') | translate }}
             </span>
+          </ng-template>
+
+          <ng-template dafCell="_actions" let-row>
+            <rh-row-actions [actions]="rowActions()" [row]="row" />
           </ng-template>
 
         </daf-data-table>
@@ -381,9 +386,9 @@ export class HolidaysAdminComponent {
   private modalRef?: ModalRef;
   bodyTpl = viewChild.required<TemplateRef<unknown>>('bodyTpl');
   searchQuery = signal('');
-  /** « Filtrer » panel (table only, like the search): '' = no filter. */
+  /** « Filtrer » panel (table only, like the search): '' / [] = no filter (années en multi-sélection). */
   recurringFilter = signal('');   // 'true' / 'false'
-  yearFilter      = signal('');   // 'YYYY'
+  yearFilter      = signal<string[]>([]);   // ['YYYY', …]
   selectedYear = new Date().getFullYear();
   viewMode = signal<'table' | 'calendar'>('table');
 
@@ -449,7 +454,7 @@ export class HolidaysAdminComponent {
       { name: 'recurring', label: t('ADMIN.catalog.holidays.colRecurring'), type: 'select',
         placeholder: t('ADMIN.filters.all'), options: yesNoOptions(this.translate) },
       ...(years.length > 1 ? [{
-        name: 'year', label: t('ADMIN.filters.holidays.year'), type: 'select' as const,
+        name: 'year', label: t('ADMIN.filters.holidays.year'), type: 'multiselect' as const,
         placeholder: t('ADMIN.filters.allFem'), options: years.map(y => ({ value: y, label: y })),
       }] : []),
     ];
@@ -459,13 +464,13 @@ export class HolidaysAdminComponent {
     this.translate.currentLang();
     return adminFilterConfig(this.translate, {
       recurring: seedSelect(this.recurringFilter()),
-      year:      seedSelect(this.yearFilter()),
+      year:      this.yearFilter(),
     });
   });
 
   applyFilters(r: FilterResult): void {
     this.recurringFilter.set(filterValue(r['recurring']));
-    this.yearFilter.set(filterValue(r['year']));
+    this.yearFilter.set(filterValues(r['year']));
     this.currentPage.set(0);
   }
 
@@ -473,9 +478,9 @@ export class HolidaysAdminComponent {
   readonly filteredHolidays = computed(() => {
     const recurring = this.recurringFilter();
     // A year no longer in the data (or a single-year list, field hidden) filters nothing.
-    const year = this.holidayYears().length > 1 ? this.yearFilter() : '';
+    const year = this.holidayYears().length > 1 ? this.yearFilter() : [];
     const list = this.holidays().filter(h =>
-      matchesBool(h.isRecurring, recurring) && (!year || h.dateHoliday?.startsWith(year)));
+      matchesBool(h.isRecurring, recurring) && (!year.length || year.some(y => !!h.dateHoliday?.startsWith(y))));
     return searchRows(list, this.searchQuery(), h => [
       this.fmtDate(h.dateHoliday), h.frenchLabel, h.englishLabel,
       this.multiPays() ? this.paysName(h.paysId) : null,
@@ -521,6 +526,7 @@ export class HolidaysAdminComponent {
       { key: 'frenchLabel', label: this.translate.instant('ADMIN.catalog.holidays.colName'), sortable: true },
       { key: 'pays',        label: this.translate.instant('ADMIN.catalog.holidays.colCountry'), sortable: true },
       { key: 'isRecurring', label: this.translate.instant('ADMIN.catalog.holidays.colRecurring'), sortable: true },
+      rowMenuColumn(),
     ];
   });
 
@@ -555,21 +561,26 @@ export class HolidaysAdminComponent {
       // Rows are one client-side page; this component sorts the whole list (sortByColumn).
       manualSort:        true,
       ...(sort ? { defaultSort: sort } : {}),
-      actions: [
-        {
-          id: 'edit', icon: 'edit',
-          hidden: () => !this.canUpdate(),
-          tooltip: this.translate.instant('ADMIN.catalog.holidays.actionEdit'),
-          onClick: (row: TableRow) => this.openEdit(row['_source'] as Holiday),
-        },
-        {
-          id: 'delete', icon: 'delete', variant: 'danger',
-          hidden: () => !this.canDelete(),
-          tooltip: this.translate.instant('ADMIN.catalog.holidays.actionDelete'),
-          onClick: (row: TableRow) => this.del(row['_source'] as Holiday),
-        },
-      ],
     };
+  });
+
+  /** Actions de ligne, regroupées dans le menu ⋮ de la colonne `_actions`. */
+  readonly rowActions = computed<TableAction[]>(() => {
+    this.translate.currentLang();
+    return [
+      {
+        id: 'edit', icon: 'edit',
+        hidden: () => !this.canUpdate(),
+        tooltip: this.translate.instant('ADMIN.catalog.holidays.actionEdit'),
+        onClick: (row: TableRow) => this.openEdit(row['_source'] as Holiday),
+      },
+      {
+        id: 'delete', icon: 'delete', variant: 'danger',
+        hidden: () => !this.canDelete(),
+        tooltip: this.translate.instant('ADMIN.catalog.holidays.actionDelete'),
+        onClick: (row: TableRow) => this.del(row['_source'] as Holiday),
+      },
+    ];
   });
 
   /** Lignes vues au passage précédent (ids) — `null` avant le premier. */

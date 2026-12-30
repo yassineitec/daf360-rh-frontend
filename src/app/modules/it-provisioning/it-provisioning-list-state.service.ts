@@ -6,7 +6,7 @@ import { ProvisioningSort } from './sections/it-provisioning-table-section.compo
 export interface ItProvisioningListState {
   viewMode:      'grid' | 'list';
   search:        string;
-  statusFilter:  string;
+  statusFilter:  string[];
   overdueOnly:   boolean;
   missingFilter: ('HARDWARE' | 'LICENCES' | 'EMAIL')[];
   startRange:    Date[] | null;

@@ -21,7 +21,7 @@ import { InternshipService } from '../internships/internship.service';
 import {
   QUESTION_KINDS, QuestionAudience, QuestionKind, QuestionSet, QuestionSetPayload,
 } from '../internships/internship.model';
-import { errorMessage } from '../internships/internship-display';
+import { errorMessage, many } from '../internships/internship-display';
 
 /** Same bounds as QuestionnaireRules (rh-service). */
 const SET_LABEL_MAX = 255, LABEL_MAX = 500, MAX_QUESTIONS = 50, MAX_CHOICES = 20, CHOICE_MAX = 200;
@@ -236,7 +236,8 @@ export class InternQuestionSetsAdminComponent implements OnInit {
 
   readonly table = viewChild(DataTableComponent);
   protected readonly search = signal('');
-  protected readonly audienceFilter = signal('');
+  /** Publics cochés ([] = tous). */
+  protected readonly audienceFilter = signal<string[]>([]);
   protected readonly activeFilter = signal('');
   protected readonly loading = signal(true);
   protected readonly setLabelMax = SET_LABEL_MAX;
@@ -274,7 +275,7 @@ export class InternQuestionSetsAdminComponent implements OnInit {
     const term = this.search().trim().toLowerCase();
     const aud = this.audienceFilter(), act = this.activeFilter();
     return this.sets().filter(s =>
-      (!aud || s.audience === aud)
+      (!aud.length || aud.includes(s.audience))
       && (!act || (act === 'ACTIVE') === s.active)
       && (!term || [s.label, s.typeLabel, s.departmentLabel].some(v => (v ?? '').toLowerCase().includes(term))));
   });
@@ -334,7 +335,7 @@ export class InternQuestionSetsAdminComponent implements OnInit {
     this.translate.currentLang();
     const t = (k: string) => this.translate.instant(k);
     return [
-      { name: 'audience', label: t('INTERNSHIPS.ADMIN.QUESTION_SETS.AUDIENCE'), type: 'select',
+      { name: 'audience', label: t('INTERNSHIPS.ADMIN.QUESTION_SETS.AUDIENCE'), type: 'multiselect',
         placeholder: t('INTERNSHIPS.ADMIN.QUESTION_SETS.ALL_AUDIENCES'), options: this.audienceOptions() },
       { name: 'active', label: t('INTERNSHIPS.ADMIN.QUESTION_SETS.ACTIVE'), type: 'select',
         placeholder: t('INTERNSHIPS.ADMIN.QUESTION_SETS.ALL_STATES'),
@@ -351,7 +352,7 @@ export class InternQuestionSetsAdminComponent implements OnInit {
       cancelLabel: t('INTERNSHIPS.LIST.FILTERS.CANCEL'), resetLabel: t('INTERNSHIPS.LIST.FILTERS.RESET'),
       triggerLabel: t('INTERNSHIPS.LIST.FILTERS.TRIGGER'), align: 'right',
       initialValues: {
-        audience: this.audienceFilter() ? [this.audienceFilter()] : [],
+        audience: this.audienceFilter(),
         active: this.activeFilter() ? [this.activeFilter()] : [],
       },
     };
@@ -362,7 +363,7 @@ export class InternQuestionSetsAdminComponent implements OnInit {
       const v = result[key];
       return typeof v === 'string' ? v : Array.isArray(v) && typeof v[0] === 'string' ? v[0] as string : '';
     };
-    this.audienceFilter.set(str('audience'));
+    this.audienceFilter.set(many(result['audience']));
     this.activeFilter.set(str('active'));
   }
 
