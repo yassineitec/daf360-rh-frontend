@@ -127,7 +127,7 @@ const EMAIL_SENT_STATUSES = ['ACCEPTED', 'IT_IN_PROGRESS', 'EMAIL_RECEIVED', 'HR
       <section>
         <div class="flex items-center gap-3 mb-4">
           <span class="bg-primary rounded-xl p-2 flex text-white">
-            <span class="material-symbols-outlined text-[18px]">auto_awesome</span>
+            <span class="material-symbols-outlined text-[18px]">bolt</span>
           </span>
           <div>
             <h3 class="text-[14px] font-bold text-on-surface">{{ 'CANDIDATES.WORKFLOW.TITLE' | translate }}</h3>

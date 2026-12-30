@@ -20,7 +20,8 @@ export interface RoleOption { id: number; frenchName: string; englishName?: stri
 export type RecipientMode =
   | 'ALL'                 // every holder of a role
   | 'MANAGER'             // holders of that role's parent
-  | 'PERMISSION'          // every holder of a right
+  | 'PERMISSION'          // every holder of a right, in the event's country
+  | 'PERMISSION_GLOBAL'   // every holder of a right who may see that country, wherever based
   | 'SUBJECT'             // the person the event is about — no role, no permission
   | 'MANAGER_OF_SUBJECT'; // that person's own manager
 
