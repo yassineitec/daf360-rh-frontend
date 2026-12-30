@@ -3,8 +3,8 @@ import { HttpClient } from '@angular/common/http';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
   ActionMenuItem, ButtonComponent, DafCellDirective, DataTableComponent, FormFieldComponent,
-  SelectComponent, StatusBadgeComponent, TableColumn, TableConfig, TableRow, TimePickerComponent,
-  type SelectOption, type TimePickerValue,
+  SelectComponent, StatusBadgeComponent, TableColumn, TableConfig, TableRow,
+  type SelectOption,
 } from '@khalilrebhiitec/daf360';
 import { CountryPickerService } from '../../../core/country-picker.service';
 
@@ -13,7 +13,6 @@ import { inHeaderPays, injectHeaderPays } from '../../../core/header-pays';
 import { NotificationService } from '../../../core/notification.service';
 import { ModalComponent } from '../../../shared/modal.component';
 import { RowActionsMenuComponent, rowMenuColumn } from '../../../shared/row-actions-menu.component';
-import { formatMinutes } from '../../autorisations/autorisation-display';
 import { ConfirmService } from '../../../core/confirm.service';
 
 /** One entity, as GET /api/hr/admin/solde-conge returns it (V166). null = not configured. */
@@ -25,12 +24,13 @@ interface SoldeRow {
   employees: number;
   congeJoursParMois: number | null;
   maladieJoursParMois: number | null;
-  autorisationMinutesParMois: number | null;
+  /** Jours de télétravail acquis par mois (V168, remplace l'autorisation en minutes). */
+  teletravailJoursParMois: number | null;
 }
 
 /**
  * /rh/admin › Listes configurables › « Solde congé » : ce qu'un collaborateur acquiert
- * CHAQUE MOIS dans son entité — jours de congé, jours de maladie, heures d'autorisation.
+ * CHAQUE MOIS dans son entité — jours de congé, de maladie et de télétravail.
  * Une ligne par pays (drapeaux de la barre, périmètre du rôle côté serveur). Un champ vide
  * = « non configuré ».
  */
@@ -39,7 +39,7 @@ interface SoldeRow {
   standalone: true,
   imports: [
     DataTableComponent, DafCellDirective, StatusBadgeComponent, ButtonComponent, FormFieldComponent,
-    TimePickerComponent, ModalComponent, RowActionsMenuComponent, TranslatePipe, SelectComponent,
+    ModalComponent, RowActionsMenuComponent, TranslatePipe, SelectComponent,
   ],
   template: `
     <div class="flex min-w-0 flex-col gap-4">
@@ -84,11 +84,14 @@ interface SoldeRow {
           }
         </ng-template>
 
-        <ng-template dafCell="autorisation" let-row>
-          @if (row['_s'].autorisationMinutesParMois === null) {
+        <ng-template dafCell="teletravail" let-row>
+          @if (row['_s'].teletravailJoursParMois === null) {
             <daf-badge [label]="'ADMIN.soldeConge.notSet' | translate" [options]="{ variant: 'neutral', size: 'sm' }" />
           } @else {
-            <span>{{ fmt(row['_s'].autorisationMinutesParMois) }}</span>
+            <div class="flex flex-col">
+              <span>{{ days(row['_s'].teletravailJoursParMois) }}</span>
+              <span class="text-body-sm text-on-surface-variant">{{ perYear(row['_s'].teletravailJoursParMois) }}</span>
+            </div>
           }
         </ng-template>
 
@@ -127,7 +130,7 @@ interface SoldeRow {
 
           <p class="text-body-sm text-on-surface-variant">{{ 'ADMIN.soldeConge.modalIntro' | translate }}</p>
 
-          <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <daf-form-field
               [options]="{ label: ('ADMIN.soldeConge.fieldConge' | translate), type: 'number', fullWidth: true,
                            placeholder: ('ADMIN.soldeConge.notSet' | translate),
@@ -140,17 +143,13 @@ interface SoldeRow {
                            hint: hintDays(maladie()), error: maladieInvalid() ? ('ADMIN.soldeConge.errRange' | translate) : undefined }"
               [value]="maladie()"
               (valueChange)="maladie.set($any($event))" />
+            <daf-form-field
+              [options]="{ label: ('ADMIN.soldeConge.fieldTeletravail' | translate), type: 'number', fullWidth: true,
+                           placeholder: ('ADMIN.soldeConge.notSet' | translate),
+                           hint: hintDays(teletravail()), error: teletravailInvalid() ? ('ADMIN.soldeConge.errRange' | translate) : undefined }"
+              [value]="teletravail()"
+              (valueChange)="teletravail.set($any($event))" />
           </div>
-
-          <daf-time-picker
-            [value]="autorisation()"
-            (valueChange)="autorisation.set($event)"
-            [config]="{ label: ('ADMIN.soldeConge.fieldAutorisation' | translate),
-                        placeholder: ('ADMIN.soldeConge.notSet' | translate),
-                        hint: ('ADMIN.soldeConge.hintAutorisation' | translate),
-                        fullWidth: true, display: 'both', maxHours: 80, minuteStep: 5,
-                        resetLabel: ('ADMIN.soldeConge.clear' | translate),
-                        confirmLabel: ('ADMIN.soldeConge.ok' | translate) }" />
 
           @if (editError()) { <div class="text-[13px] text-danger">{{ editError() }}</div> }
         </div>
@@ -159,7 +158,7 @@ interface SoldeRow {
         <daf-button [label]="('ADMIN.soldeConge.cancel' | translate)" variant="secondary"
                     (onClick)="showEdit.set(false)" />
         <daf-button [label]="('ADMIN.soldeConge.save' | translate)" variant="teal"
-                    [options]="{ loading: saving(), disabled: !target() || congeInvalid() || maladieInvalid() || (adding() && nothingSet()) }"
+                    [options]="{ loading: saving(), disabled: !target() || congeInvalid() || maladieInvalid() || teletravailInvalid() || (adding() && nothingSet()) }"
                     (onClick)="save()" />
       </div>
     </app-modal>
@@ -188,7 +187,7 @@ export class SoldeCongeAdminComponent implements OnInit {
   /** '' / null = non configuré ; sinon un nombre de jours (2 décimales max). */
   readonly conge = signal<number | string | null>(null);
   readonly maladie = signal<number | string | null>(null);
-  readonly autorisation = signal<TimePickerValue | null>(null);
+  readonly teletravail = signal<number | string | null>(null);
 
   /** Fenêtre ouverte par « Ajouter un pays » (choix du pays en tête). */
   readonly adding = signal(false);
@@ -200,15 +199,14 @@ export class SoldeCongeAdminComponent implements OnInit {
 
   /** Un pays ajouté sans aucune valeur resterait invisible (rien de configuré) : on l'interdit. */
   readonly nothingSet = computed(() =>
-    this.num(this.conge()) === null && this.num(this.maladie()) === null && this.autorisation() === null);
+    this.num(this.conge()) === null && this.num(this.maladie()) === null && this.num(this.teletravail()) === null);
 
   /** Pays du sélecteur de la barre : seuls eux suivent les drapeaux. */
   private readonly countryPicker = inject(CountryPickerService);
 
   readonly congeInvalid = computed(() => this.invalidDays(this.conge()));
   readonly maladieInvalid = computed(() => this.invalidDays(this.maladie()));
-
-  protected readonly fmt = formatMinutes;
+  readonly teletravailInvalid = computed(() => this.invalidDays(this.teletravail()));
 
   /**
    * Ajoute aux soldes l'acquisition du mois en cours (congé, maladie) pour les collaborateurs
@@ -266,7 +264,7 @@ export class SoldeCongeAdminComponent implements OnInit {
       { key: 'employees', label: t('colEmployees'), align: 'right', width: '120px' },
       { key: 'conge', label: t('colConge'), width: '180px' },
       { key: 'maladie', label: t('colMaladie'), width: '180px' },
-      { key: 'autorisation', label: t('colAutorisation'), width: '180px' },
+      { key: 'teletravail', label: t('colTeletravail'), width: '180px' },
       rowMenuColumn(),
     ];
   }
@@ -326,7 +324,7 @@ export class SoldeCongeAdminComponent implements OnInit {
     this.editError.set(null);
     this.conge.set(null);
     this.maladie.set(null);
-    this.autorisation.set(null);
+    this.teletravail.set(null);
     this.showEdit.set(true);
     this.availableLoading.set(true);
     this.http.get<SoldeRow[]>(`${this.base}/available`).subscribe({
@@ -350,21 +348,19 @@ export class SoldeCongeAdminComponent implements OnInit {
     this.editError.set(null);
     this.conge.set(row.congeJoursParMois);
     this.maladie.set(row.maladieJoursParMois);
-    const m = row.autorisationMinutesParMois;
-    this.autorisation.set(m == null ? null : { hours: Math.floor(m / 60), minutes: m % 60, seconds: 0 });
+    this.teletravail.set(row.teletravailJoursParMois);
     this.showEdit.set(true);
   }
 
   save(): void {
     const p = this.target();
-    if (!p || this.congeInvalid() || this.maladieInvalid() || (this.adding() && this.nothingSet())) return;
+    if (!p || this.congeInvalid() || this.maladieInvalid() || this.teletravailInvalid() || (this.adding() && this.nothingSet())) return;
     this.saving.set(true);
     this.editError.set(null);
-    const a = this.autorisation();
     this.http.put<SoldeRow>(`${this.base}/${p.paysId}`, {
       congeJoursParMois: this.num(this.conge()),
       maladieJoursParMois: this.num(this.maladie()),
-      autorisationMinutesParMois: a ? a.hours * 60 + a.minutes : null,
+      teletravailJoursParMois: this.num(this.teletravail()),
     }).subscribe({
       next: () => {
         this.saving.set(false);
