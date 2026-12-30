@@ -1,11 +1,14 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, untracked, viewChild } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
-import { BadgeCell, DataTableComponent, TableColumn, TableConfig, TableRow } from '@khalilrebhiitec/daf360';
+import {
+  BadgeCell, DafCellDirective, DataTableComponent, TableAction, TableColumn, TableConfig, TableRow,
+} from '@khalilrebhiitec/daf360';
 
 import { decisionDate, RequestCardAction, RequestCardItem } from './request-cards-section.component';
 import { RequestStatus } from './models/request.model';
 import { RelativeDatePipe } from '../../shared/relative-date.pipe';
 import { initialsOf } from '../it-provisioning/it-provisioning-display';
+import { RowActionsMenuComponent, rowMenuColumn } from '../../shared/row-actions-menu.component';
 
 /** Workflow order, so a status sort reads Soumis → En traitement → … → Annulé. */
 const STATUS_RANK: Record<RequestStatus, number> = {
@@ -34,7 +37,7 @@ function toTime(iso: string | null | undefined): number | null {
 /**
  * Table view of `/rh/requests`, on `daf-data-table` — same house style as
  * `rh-it-provisioning-table-section`: `showHeader: false` (the page header is the only h1),
- * `emptyMessage`, icon-only row actions from `config.actions`.
+ * `emptyMessage`, row actions in a ⋮ menu (`rh-row-actions`, last column).
  *
  * `tools` (on for /rh/requests) turns on the library's own table tools: sortable headers,
  * resizable columns and rows, the column picker and the reset icon. Sorting is client-side,
@@ -46,7 +49,7 @@ function toTime(iso: string | null | undefined): number | null {
   selector: 'app-request-table-section',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DataTableComponent],
+  imports: [DataTableComponent, DafCellDirective, RowActionsMenuComponent],
   host: { class: 'block' },
   template: `
     <daf-data-table
@@ -55,7 +58,11 @@ function toTime(iso: string | null | undefined): number | null {
       [config]="config()"
       (rowClick)="emit('view', $event)"
       (sortChange)="onSortChange($event.key, $event.dir)"
-      (resetClick)="onSortChange('', null)" />
+      (resetClick)="onSortChange('', null)">
+      <ng-template dafCell="_actions" let-row>
+        <rh-row-actions [actions]="rowActions()" [row]="row" />
+      </ng-template>
+    </daf-data-table>
   `,
 })
 export class RequestTableSectionComponent {
@@ -115,6 +122,7 @@ export class RequestTableSectionComponent {
             sortAccessor: (row) => (row['_source'] as RequestCardItem).isActive ? toTime(src(row).submissionDate) : null },
       { key: 'submitted', label: t('REQUESTS.LIST.COL_SUBMITTED'), sortable: sortableKey('submitted'),
         sortAccessor: (row) => toTime(src(row).submissionDate) },
+      rowMenuColumn(),
     ];
   });
 
@@ -141,7 +149,6 @@ export class RequestTableSectionComponent {
   protected readonly config = computed<TableConfig>(() => {
     this.translate.currentLang();
     const t = (k: string) => this.translate.instant(k);
-    const item = (row: TableRow) => row['_source'] as RequestCardItem;
     return {
       showHeader: false,
       hoverable: true,
@@ -163,19 +170,26 @@ export class RequestTableSectionComponent {
         resetLabel: t('REQUESTS.TABLE.RESET'),
         sortLabel: t('REQUESTS.TABLE.SORT_BY'),
       } : {}),
-      actions: [
-        { id: 'view', icon: 'visibility', tooltip: t('REQUESTS.LIST.VIEW_DETAIL'),
-          onClick: (row) => this.emit('view', row) },
-        { id: 'approve', icon: 'check_circle', tooltip: t('REQUESTS.DECISION.ACCEPT_TITLE'),
-          hidden: (row) => !this.canApprove() || !item(row).isActive || !(item(row).canDecide ?? !item(row).isOwn),
-          onClick: (row) => this.emit('approve', row) },
-        // Kept visible but greyed when not allowed, like the card list's disabled button.
-        { id: 'cancel', icon: 'cancel', variant: 'danger', tooltip: t('REQUESTS.DETAIL.CANCEL_BTN'),
-          hidden: () => this.history(),
-          disabled: (row) => !!item(row).cancelDisabledReason,
-          onClick: (row) => this.emit('cancel', row) },
-      ],
     };
+  });
+
+  /** Actions de ligne, regroupées dans le menu ⋮ de la colonne `_actions`. */
+  protected readonly rowActions = computed<TableAction[]>(() => {
+    this.translate.currentLang();
+    const t = (k: string) => this.translate.instant(k);
+    const item = (row: TableRow) => row['_source'] as RequestCardItem;
+    return [
+      { id: 'view', icon: 'visibility', tooltip: t('REQUESTS.LIST.VIEW_DETAIL'),
+        onClick: (row) => this.emit('view', row) },
+      { id: 'approve', icon: 'check_circle', tooltip: t('REQUESTS.DECISION.ACCEPT_TITLE'),
+        hidden: (row) => !this.canApprove() || !item(row).isActive || !(item(row).canDecide ?? !item(row).isOwn),
+        onClick: (row) => this.emit('approve', row) },
+      // Kept visible but greyed when not allowed, like the card list's disabled button.
+      { id: 'cancel', icon: 'cancel', variant: 'danger', tooltip: t('REQUESTS.DETAIL.CANCEL_BTN'),
+        hidden: () => this.history(),
+        disabled: (row) => !!item(row).cancelDisabledReason,
+        onClick: (row) => this.emit('cancel', row) },
+    ];
   });
 
   /** Inverse de `onSortChange` : `submissionDate,asc` → la flèche sur la colonne correspondante. */

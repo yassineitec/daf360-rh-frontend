@@ -118,9 +118,10 @@ export class OffboardingService {
    * « Historique » tab — every action on every departure file over [from, to] (yyyy-MM-dd;
    * none = 12 months), one departure reason when `reason` is set (the /type/:reason pages).
    */
-  getHistory(reason: string | null, from: string | null, to: string | null): Observable<HistoryEntry[]> {
+  getHistory(reason: string | null, from: string | null, to: string | null, pays?: string): Observable<HistoryEntry[]> {
     let params = new HttpParams();
     if (reason) params = params.set('reason', reason);
+    if (pays)   params = params.set('paysId', pays);   // drapeaux de la navbar (`179,64`)
     if (from)   params = params.set('from', from);
     if (to)     params = params.set('to', to);
     return this.http.get<HistoryEntry[]>(`${this.base}/history`, { params });

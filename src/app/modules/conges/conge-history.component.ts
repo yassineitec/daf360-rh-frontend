@@ -9,6 +9,7 @@ import {
   MetricCardComponent, ModalService, PageComponent, PageHeaderComponent,
   PaginationComponent, SearchToolbarComponent,
 } from '@khalilrebhiitec/daf360';
+import { AbsenceTabsComponent, absenceBreadcrumbs, absencePageMotion } from '../../shared/absence-tabs/absence-tabs';
 
 import { NotificationService } from '../../core/notification.service';
 import { UserStore } from '../../core/user.store';
@@ -25,7 +26,7 @@ import { ExcelExportButtonComponent } from '../../shared/excel-export-button.com
 /** Which history this page is showing. The two differ only in scope and permission. */
 export type HistoryScope = 'team' | 'global';
 
-/** Steps of the page guides (« Mon équipe », « Tous les congés »); `target` = a `data-guide` anchor. */
+/** Steps of the page guides (« Mon équipe », « Historique »); `target` = a `data-guide` anchor. */
 const GUIDE_STEPS_TEAM: GuideStep[] = [
   { icon: 'waving_hand', titleKey: 'CONGES_GUIDE.TEAM.WELCOME.TITLE', textKey: 'CONGES_GUIDE.TEAM.WELCOME.TEXT' },
   { icon: 'monitoring', titleKey: 'CONGES_GUIDE.TEAM.KPIS.TITLE', textKey: 'CONGES_GUIDE.TEAM.KPIS.TEXT', target: 'kpis' },
@@ -69,15 +70,16 @@ const GUIDE_STEPS_GLOBAL: GuideStep[] = [
     PageComponent, PageHeaderComponent, MetricCardComponent, SearchToolbarComponent,
     PaginationComponent, CongesTableSectionComponent, CongesCardsSectionComponent,
     CongeDetailComponent, TranslatePipe,
-    PageGuideComponent, ExcelExportButtonComponent,
+    PageGuideComponent, ExcelExportButtonComponent, AbsenceTabsComponent,
   ],
   template: `
-    <daf-page [loading]="firstLoad()" [kpis]="4">
+    <daf-page [loading]="firstLoad() && pageMotion() === 'slide'" [kpis]="4" [breadcrumbs]="true" [motion]="pageMotion()">
 
-      <!-- No icon on the page header: platform convention. -->
+      <!-- No icon on the page header: platform convention. Title = the family, the scope is the tab. -->
       <daf-page-header
-        [title]="(scope === 'global' ? 'CONGES.HISTORY.TITLE_GLOBAL' : 'CONGES.HISTORY.TITLE_TEAM') | translate"
-        [subtitle]="(scope === 'global' ? 'CONGES.HISTORY.SUB_GLOBAL' : 'CONGES.HISTORY.SUB_TEAM') | translate">
+        [title]="'NAV.CONGES' | translate"
+        [subtitle]="(scope === 'global' ? 'CONGES.HISTORY.SUB_GLOBAL' : 'CONGES.HISTORY.SUB_TEAM') | translate"
+        [breadcrumbs]="breadcrumbs()">
       </daf-page-header>
 
       <!-- Counted over the whole scope by its own endpoint, never over the current page. -->
@@ -96,6 +98,9 @@ const GUIDE_STEPS_GLOBAL: GuideStep[] = [
           [label]="'CONGES.KPI.ARCHIVED' | translate" [value]="kpi().archived"
           [options]="{ icon: 'archive', iconColor: 'text-outline', iconBg: 'bg-surface-container' }" />
       </section>
+
+      <!-- Les onglets de la page, sous les KPI de l'onglet ouvert. -->
+      <rh-absence-tabs />
 
       <div data-guide="toolbar">
       <daf-search-toolbar
@@ -131,7 +136,7 @@ const GUIDE_STEPS_GLOBAL: GuideStep[] = [
       @if (viewMode() === 'grid') {
         <rh-conges-cards-section data-guide="items"
           [items]="rows()" [loading]="loading()" [skeletonCount]="pageSize()"
-          [emptyMessage]="emptyMessage()" [allowArchive]="canArchive"
+          [emptyMessage]="emptyMessage()" [allowArchive]="canArchive" [busy]="working()"
           (open)="openDetail($event)" (act)="onRowAction($event)" />
       } @else {
         <rh-conges-table-section data-guide="items"
@@ -164,6 +169,10 @@ const GUIDE_STEPS_GLOBAL: GuideStep[] = [
   `,
 })
 export class CongeHistoryComponent extends CongeListBase implements OnInit {
+  /** « Congés › onglet actif » — the screens of the family are tabs of one page. */
+  readonly breadcrumbs = absenceBreadcrumbs();
+  readonly pageMotion = absencePageMotion();
+
   readonly guideStepsTeam = GUIDE_STEPS_TEAM;
   readonly guideStepsGlobal = GUIDE_STEPS_GLOBAL;
 

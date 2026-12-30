@@ -84,7 +84,11 @@
   } @else {
     <daf-data-table [columns]="columns()" [rows]="rows()" [config]="tableConfig()"
                     (sortChange)="onSortChange($event.key, $event.dir)"
-                    (resetClick)="onSortChange('', null)" />
+                    (resetClick)="onSortChange('', null)">
+      <ng-template dafCell="_actions" let-row>
+        <rh-row-actions [actions]="rowActions()" [row]="row" />
+      </ng-template>
+    </daf-data-table>
 
     <!-- Count + Pagination -->
     <div class="rut-footer">

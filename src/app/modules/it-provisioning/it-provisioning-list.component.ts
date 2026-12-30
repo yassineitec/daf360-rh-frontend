@@ -81,6 +81,12 @@ function sortProvisioning(items: ProvisioningListItem[], sort: ProvisioningSort 
   });
 }
 
+/** Valeurs cochées d'un multiselect (`daf-filter` renvoie parfois une chaîne seule). */
+function many(v: unknown): string[] {
+  if (Array.isArray(v)) return v.filter((x): x is string => typeof x === 'string' && x !== '');
+  return typeof v === 'string' && v !== '' ? [v] : [];
+}
+
 /** Local calendar day as `yyyy-MM-dd` — `toISOString()` would shift it to UTC. */
 function toIsoDay(d: Date): string {
   const pad = (n: number) => String(n).padStart(2, '0');
@@ -150,7 +156,8 @@ export class ItProvisioningListComponent implements OnInit {
   // ── View state ─────────────────────────────────────────────────────────────
   readonly viewMode     = signal<ViewMode>('grid');
   readonly search       = signal('');
-  readonly statusFilter = signal('');
+  /** Statuts cochés ; vide = tous les statuts ouverts. */
+  readonly statusFilter = signal<string[]>([]);
   /** Only files past their expected start date and not completed (`isOverdue`). */
   readonly overdueOnly  = signal(false);
   /** Files missing ANY of these (empty = no constraint). */
@@ -190,7 +197,7 @@ export class ItProvisioningListComponent implements OnInit {
       // `expectedStartDate` is an ISO date, so string comparison is date order.
       const start = r.expectedStartDate?.slice(0, 10) ?? null;
       return matchesTerm
-        && (!status || r.status === status)
+        && (!status.length || status.includes(r.status))
         && (!overdueOnly || isOverdue(r))
         && (!missing.length || missing.some(m => isMissing(r, m)))
         && matchesProfile(r, profiles)
@@ -242,7 +249,7 @@ export class ItProvisioningListComponent implements OnInit {
     if (!s) return;
     this.viewMode.set(s.viewMode);
     this.search.set(s.search);
-    this.statusFilter.set(s.statusFilter);
+    this.statusFilter.set(many(s.statusFilter)); // ancien état : une seule chaîne
     this.overdueOnly.set(s.overdueOnly);
     this.missingFilter.set(s.missingFilter);
     this.startRange.set(s.startRange);
@@ -276,7 +283,7 @@ export class ItProvisioningListComponent implements OnInit {
       {
         name: 'status',
         label: t('IT_PROVISIONING.LIST.COL_STATUS'),
-        type: 'select',
+        type: 'multiselect',
         placeholder: t('IT_PROVISIONING.LIST.FILTER_ALL'),
         options: OPEN_STATUS_CODES.map(code => ({
           value: code,
@@ -338,7 +345,7 @@ export class ItProvisioningListComponent implements OnInit {
       triggerLabel: t('IT_PROVISIONING.LIST.FILTERS.TRIGGER'),
       align:        'right',
       initialValues: {
-        status:    this.statusFilter() ? [this.statusFilter()] : [],
+        status:    this.statusFilter(),
         missing:   this.missingFilter(),
         profile:   this.profileFilter(),
         position:  this.positionFilter(),
@@ -418,7 +425,7 @@ export class ItProvisioningListComponent implements OnInit {
   applyFilters(result: FilterResult): void {
     const missing = result['missing'];
     const range = result['startDate'];
-    this.statusFilter.set(typeof result['status'] === 'string' ? result['status'] : '');
+    this.statusFilter.set(many(result['status']));
     this.overdueOnly.set(result['overdue'] === true);
     this.missingFilter.set(Array.isArray(missing) ? missing as MissingItem[] : []);
     this.profileFilter.set(Array.isArray(result['profile']) ? result['profile'] as string[] : []);

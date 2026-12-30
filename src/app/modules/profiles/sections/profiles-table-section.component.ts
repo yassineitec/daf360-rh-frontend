@@ -1,8 +1,9 @@
 import { Component, computed, inject, input, output, untracked, viewChild } from '@angular/core';
 import {
-  AvatarCell, BadgeCell, DataTableComponent, SortDirection,
-  TableColumn, TableConfig, TableRow,
+  AvatarCell, BadgeCell, DafCellDirective, DataTableComponent, SortDirection,
+  TableAction, TableColumn, TableConfig, TableRow,
 } from '@khalilrebhiitec/daf360';
+import { RowActionsMenuComponent, rowMenuColumn } from '../../../shared/row-actions-menu.component';
 import { TranslateService } from '@ngx-translate/core';
 import { EmployeeListItem } from '../models/profile.model';
 import { getAvatarUrl, getInitials } from '../../../shared/utils/avatar.utils';
@@ -43,7 +44,7 @@ const SERVER_SORT_FIELD: Record<string, string> = {
 @Component({
   selector: 'rh-profiles-table-section',
   standalone: true,
-  imports: [DataTableComponent],
+  imports: [DataTableComponent, DafCellDirective, RowActionsMenuComponent],
   host: { class: 'block' },
   template: `
     <daf-data-table
@@ -54,7 +55,11 @@ const SERVER_SORT_FIELD: Record<string, string> = {
       (selectedChange)="onSelectedChange($event)"
       (rowClick)="onRowClick($event)"
       (sortChange)="onSortChange($event.key, $event.dir)"
-      (resetClick)="onSortChange('', null)" />
+      (resetClick)="onSortChange('', null)">
+      <ng-template dafCell="_actions" let-row>
+        <rh-row-actions [actions]="rowActions()" [row]="row" />
+      </ng-template>
+    </daf-data-table>
   `,
 })
 export class ProfilesTableSectionComponent {
@@ -105,6 +110,7 @@ export class ProfilesTableSectionComponent {
       { key: 'contract',   label: t('PROFILES.TABLE.CONTRACT'),   sortable: true },
       { key: 'status',     label: t('PROFILES.TABLE.STATUS'),     type: 'badge', sortable: true },
       { key: 'hireDate',   label: t('PROFILES.TABLE.HIRE_DATE'),  sortable: true },
+      rowMenuColumn(),
     ];
   });
 
@@ -134,34 +140,40 @@ export class ProfilesTableSectionComponent {
       // Lu une seule fois (`untracked`) : le suivre reconstruirait la config à chaque
       // clic d'en-tête, et la lib n'applique de toute façon `defaultSort` qu'au premier rendu.
       ...this.defaultSort(untracked(this.sort)),
-      // Both actions are conditional now — see the card view's canConsult/canModify for
-      // the reasoning, which is the same on both surfaces.
-      actions: [
-        {
-          id: 'view',
-          // `person_add` for a row with no dossier: that button opens a creation form, and
-          // the default eye would promise a record that does not exist.
-          icon: 'visibility',
-          tooltip: this.translate.instant('PROFILES.CARD.VIEW_PROFILE'),
-          hidden: (row: TableRow) => row['profileId'] == null || !this.canView(),
-          onClick: (row: TableRow) => this.viewProfile.emit(row['employeeItem'] as EmployeeListItem),
-        },
-        {
-          id: 'create',
-          icon: 'person_add',
-          tooltip: this.translate.instant('PROFILES.CARD.CREATE_PROFILE'),
-          hidden: (row: TableRow) => row['profileId'] != null || !this.canCreateProfile(),
-          onClick: (row: TableRow) => this.viewProfile.emit(row['employeeItem'] as EmployeeListItem),
-        },
-        {
-          id: 'edit',
-          tooltip: this.translate.instant('PROFILES.TABLE.EDIT'),
-          // Nothing to modify without a dossier — creating one is the action above.
-          hidden: (row: TableRow) => row['profileId'] == null || !this.canEdit(),
-          onClick: (row: TableRow) => this.edit.emit(row['employeeItem'] as EmployeeListItem),
-        },
-      ],
     };
+  });
+
+  /**
+   * Actions de ligne, dans le menu ⋮ de la colonne `_actions`. Toutes conditionnelles —
+   * see the card view's canConsult/canModify for the reasoning, the same on both surfaces.
+   */
+  protected readonly rowActions = computed<TableAction[]>(() => {
+    this.translate.currentLang();
+    return [
+      {
+        id: 'view',
+        // `person_add` for a row with no dossier: that button opens a creation form, and
+        // the default eye would promise a record that does not exist.
+        icon: 'visibility',
+        tooltip: this.translate.instant('PROFILES.CARD.VIEW_PROFILE'),
+        hidden: (row: TableRow) => row['profileId'] == null || !this.canView(),
+        onClick: (row: TableRow) => this.viewProfile.emit(row['employeeItem'] as EmployeeListItem),
+      },
+      {
+        id: 'create',
+        icon: 'person_add',
+        tooltip: this.translate.instant('PROFILES.CARD.CREATE_PROFILE'),
+        hidden: (row: TableRow) => row['profileId'] != null || !this.canCreateProfile(),
+        onClick: (row: TableRow) => this.viewProfile.emit(row['employeeItem'] as EmployeeListItem),
+      },
+      {
+        id: 'edit',
+        tooltip: this.translate.instant('PROFILES.TABLE.EDIT'),
+        // Nothing to modify without a dossier — creating one is the action above.
+        hidden: (row: TableRow) => row['profileId'] == null || !this.canEdit(),
+        onClick: (row: TableRow) => this.edit.emit(row['employeeItem'] as EmployeeListItem),
+      },
+    ];
   });
 
   protected readonly rows = computed<TableRow[]>(() => {
@@ -199,8 +211,8 @@ export class ProfilesTableSectionComponent {
 
   /**
    * A row click toggles selection — it does NOT open the profile. The profile is
-   * reached through the `view` action button, and `daf-data-table` already stops
-   * propagation on its actions cell, so the two can't fire together.
+   * reached through the `view` entry of the ⋮ menu, and `rh-row-actions` stops the
+   * click's propagation, so the two can't fire together.
    */
   protected onRowClick(row: TableRow): void {
     this.onToggle(row, !this.selectedIds().has(row['userId']));

@@ -52,6 +52,12 @@ const PAGE_SIZE_OPTIONS = [10, 20, 50, 100];
  */
 type ViewMode = 'kanban' | 'list';
 
+/** Valeurs d'un multiselect de `daf-filter` : un tableau, parfois une chaîne seule. */
+function many(v: unknown): string[] {
+  if (Array.isArray(v)) return v.filter((x): x is string => typeof x === 'string' && x !== '');
+  return typeof v === 'string' && v !== '' ? [v] : [];
+}
+
 /** Local calendar day as `yyyy-MM-dd` — `toISOString()` would shift it to UTC. */
 function toIsoDay(d: Date): string {
   const pad = (n: number) => String(n).padStart(2, '0');
@@ -147,8 +153,11 @@ export class OffboardingListComponent implements OnInit {
    * The template recreates the table when the reason changes (sibling type pages reuse this
    * component), so each source call reads the current reason.
    */
-  readonly historySource = (from: string | null, to: string | null) =>
-    this.svc.getHistory(this.routeReason(), from, to);
+  readonly historySource = computed(() => {
+    // Rebuilt when the navbar flags change: the history table then reloads those countries.
+    const pays = this.pays();
+    return (from: string | null, to: string | null) => this.svc.getHistory(this.routeReason(), from, to, pays);
+  });
 
   readonly historyAvatar = (e: HistoryEntry) =>
     employeeAvatar(e.subjectProfileId ?? null, e.subjectPhotoUrl ?? null, e.subjectGender ?? null);
@@ -187,9 +196,10 @@ export class OffboardingListComponent implements OnInit {
   // ── View state ─────────────────────────────────────────────────────────────
   readonly viewMode     = signal<ViewMode>('kanban');
   readonly search       = signal('');
-  readonly statusFilter = signal('');
-  /** Departure-reason code ('' = all) — only offered on the unscoped page. */
-  readonly reasonFilter = signal('');
+  /** Statuts cochés dans le panneau (multi-sélection) ; vide = tous. */
+  readonly statusFilter = signal<string[]>([]);
+  /** Departure-reason codes (empty = all, multi-sélection) — only offered on the unscoped page. */
+  readonly reasonFilter = signal<string[]>([]);
   /** Last-working-day range from the panel: one day or [from, to]; null = no bound. */
   readonly lastDayRange = signal<Date[] | null>(null);
   /** Only running files that are late — SLA breached or next task past its due date. */
@@ -233,6 +243,36 @@ export class OffboardingListComponent implements OnInit {
   });
 
   /**
+   * Archived files, fetched only while the status filter asks for them: the default list
+   * (`/api/hr/offboarding` without status) leaves ARCHIVED out — the retention state — so
+   * filtering « Archivé » on it always gave an empty list. Kept apart from `items` so the
+   * KPIs and the board keep counting the working set.
+   */
+  readonly archivedItems = signal<OffboardingWorkflowInstance[]>([]);
+  private readonly scopedArchived = computed(() => {
+    const reason = this.routeReason();
+    return reason ? this.archivedItems().filter(w => w.departureReason === reason) : this.archivedItems();
+  });
+  private archivedSeq = 0;
+  private archivedLoadedFor: string | undefined | null = null;
+
+  /** Loads the archived files of the flags shown, once per flag set while « Archivé » is on. */
+  private loadArchived(force = false): void {
+    if (!this.statusFilter().includes('ARCHIVED')) return;
+    const pays = this.pays();
+    if (!force && this.archivedLoadedFor === pays) return;
+    const seq = ++this.archivedSeq;
+    this.loading.set(true);
+    this.svc.listOffboarding({ paysId: pays, status: 'ARCHIVED' }).pipe(catchError(() => of([])))
+      .subscribe(list => {
+        if (seq !== this.archivedSeq) return;
+        this.archivedItems.set(list);
+        this.archivedLoadedFor = pays;
+        this.loading.set(false);
+      });
+  }
+
+  /**
    * Switching category while deep in the pager would land on a page that does not exist
    * in the new, smaller population. Same shape as `holidays-admin` / `role-list`.
    *
@@ -248,7 +288,7 @@ export class OffboardingListComponent implements OnInit {
     const reason = this.routeReason();
     if (this.lastReason !== undefined && reason !== this.lastReason) {
       this.currentPage.set(0);
-      this.reasonFilter.set('');
+      this.reasonFilter.set([]);
     }
     this.lastReason = reason;
   });
@@ -262,7 +302,12 @@ export class OffboardingListComponent implements OnInit {
     const from = range?.[0] ? toIsoDay(range[0]) : null;
     const to   = range?.[0] ? toIsoDay(range[1] ?? range[0]) : null; // one day = one-day range
     const lateOnly = this.lateOnly();
-    return this.scopedItems().filter(w => {
+    // « Archivé » coché seul : les archivés ; avec d'autres statuts : la liste de travail
+    // plus les archivés (la liste par défaut n'en contient aucun, donc pas de doublon).
+    const source = !status.includes('ARCHIVED') ? this.scopedItems()
+      : status.length === 1 ? this.scopedArchived()
+      : [...this.scopedItems(), ...this.scopedArchived()];
+    return source.filter(w => {
       const reason = this.reasons.label(w.departureReason).toLowerCase();
       const matchesTerm = !term
         || (w.employeeFullName ?? '').toLowerCase().includes(term)
@@ -272,8 +317,8 @@ export class OffboardingListComponent implements OnInit {
       // declaration sets it — such a file never matches a picked range.
       const lastDay = w.lastWorkingDay?.slice(0, 10) ?? null;
       return matchesTerm
-        && (!status || w.status === status)
-        && (!reasonCode || w.departureReason === reasonCode)
+        && (!status.length || status.includes(w.status))
+        && (!reasonCode.length || reasonCode.includes(w.departureReason))
         && (!from || (!!lastDay && lastDay >= from && lastDay <= to!))
         && (!lateOnly || (isActive(w) && (w.slaBreachFlag || isOverdue(w))));
     });
@@ -370,8 +415,9 @@ export class OffboardingListComponent implements OnInit {
     if (!s) return;
     this.viewMode.set(s.viewMode);
     this.search.set(s.search);
-    this.statusFilter.set(s.statusFilter);
-    this.reasonFilter.set(s.reasonFilter);
+    // Un ancien état peut contenir une chaîne seule.
+    this.statusFilter.set(many(s.statusFilter));
+    this.reasonFilter.set(many(s.reasonFilter));
     this.lastDayRange.set(s.lastDayRange);
     this.lateOnly.set(s.lateOnly);
     this.tableSort.set(s.tableSort);
@@ -383,11 +429,12 @@ export class OffboardingListComponent implements OnInit {
   /** The table and the cards share one empty message, and it knows about the filter. */
   readonly emptyMessage = computed(() => {
     this.translate.currentLang();
-    // EMPTY_FILTERED names the status, so it only fits when the status is all that is set.
-    if (this.search() || this.reasonFilter() || this.lastDayRange() || this.lateOnly()) {
+    // EMPTY_FILTERED names the status, so it only fits when one status is all that is set.
+    if (this.search() || this.reasonFilter().length || this.lastDayRange() || this.lateOnly()
+        || this.statusFilter().length > 1) {
       return this.translate.instant('OFFBOARDING.LIST.EMPTY_NO_MATCH');
     }
-    if (this.statusFilter()) {
+    if (this.statusFilter().length) {
       return this.translate.instant('OFFBOARDING.LIST.EMPTY_FILTERED');
     }
     // A category page with nothing in it is not the same as an empty module.
@@ -481,7 +528,7 @@ export class OffboardingListComponent implements OnInit {
       {
         name: 'status',
         label: t('OFFBOARDING.LIST.COL_STATUS'),
-        type: 'select',
+        type: 'multiselect',
         placeholder: t('OFFBOARDING.LIST.ALL_STATUSES'),
         options: OFFBOARDING_STATUSES.map((code: OffboardingStatus) => ({
           value: code,
@@ -504,7 +551,7 @@ export class OffboardingListComponent implements OnInit {
       fields.splice(1, 0, {
         name: 'reason',
         label: t('OFFBOARDING.LIST.COL_REASON'),
-        type: 'select',
+        type: 'multiselect',
         placeholder: t('OFFBOARDING.LIST.FILTERS.ALL_REASONS'),
         options: DEPARTURE_REASONS.map(code => ({
           value: code,
@@ -530,8 +577,8 @@ export class OffboardingListComponent implements OnInit {
       triggerLabel: t('OFFBOARDING.LIST.FILTERS.TRIGGER'),
       align:        'right',
       initialValues: {
-        status:  this.statusFilter() ? [this.statusFilter()] : [],
-        reason:  this.reasonFilter() ? [this.reasonFilter()] : [],
+        status:  this.statusFilter(),
+        reason:  this.reasonFilter(),
         lastDay: this.lastDayRange(),
         late:    this.lateOnly(),
       },
@@ -586,6 +633,8 @@ export class OffboardingListComponent implements OnInit {
       this.loading.set(false);
       this.firstLoad.set(false);
     });
+    // New flags (or a reload after an action): the archived set is refetched too.
+    this.loadArchived(true);
   }
 
   // ── Handlers ───────────────────────────────────────────────────────────────
@@ -596,13 +645,13 @@ export class OffboardingListComponent implements OnInit {
   }
 
   applyFilters(result: FilterResult): void {
-    const str = (key: string) => typeof result[key] === 'string' ? result[key] as string : '';
     const lastDay = result['lastDay'];
-    this.statusFilter.set(str('status'));
-    this.reasonFilter.set(str('reason'));
+    this.statusFilter.set(many(result['status']));
+    this.reasonFilter.set(many(result['reason']));
     this.lastDayRange.set(Array.isArray(lastDay) && lastDay.length ? lastDay as Date[] : null);
     this.lateOnly.set(result['late'] === true);
     this.currentPage.set(0);
+    this.loadArchived();
   }
 
   setView(mode: string): void {

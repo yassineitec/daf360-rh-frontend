@@ -211,9 +211,18 @@ export interface CandidateListQuery {
    */
   stage?: string;
   search?: string;
+  /** Statuts cochés dans le panneau (multi-sélection), en plus de `status`. */
+  statuses?: string[];
   departmentId?: number;
+  /** Départements cochés (multi-sélection), en plus de `departmentId`. */
+  departmentIds?: number[];
   demandId?: number;
-  /** Only candidatures answering no recruitment demand — wins over `demandId`. */
+  /** Demandes cochées (multi-sélection), en plus de `demandId`. */
+  demandIds?: number[];
+  /**
+   * Candidatures sans demande de recrutement : seules si aucune demande n'est cochée,
+   * sinon ajoutées à celles des demandes cochées.
+   */
   spontaneous?: boolean;
   /** `yyyy-MM-dd`, inclusive. */
   createdFrom?: string;

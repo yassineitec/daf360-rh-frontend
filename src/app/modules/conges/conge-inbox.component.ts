@@ -10,6 +10,7 @@ import {
 } from '@khalilrebhiitec/daf360';
 
 import { NotificationService } from '../../core/notification.service';
+import { AbsenceTabsComponent, absenceBreadcrumbs, absencePageMotion } from '../../shared/absence-tabs/absence-tabs';
 import { UserStore } from '../../core/user.store';
 import { LEAVE_ACCESS } from './conge-access';
 import { CongeListBase } from './conge-list-base';
@@ -58,15 +59,17 @@ const GUIDE_STEPS: GuideStep[] = [
     PageComponent, PageHeaderComponent, MetricCardComponent, SearchToolbarComponent,
     PaginationComponent, FormFieldComponent, CongeDetailComponent, BulkActionBarComponent,
     CongesTableSectionComponent, CongesCardsSectionComponent, TranslatePipe,
-    PageGuideComponent,
+    PageGuideComponent, AbsenceTabsComponent,
   ],
   template: `
-    <daf-page [loading]="firstLoad()" [kpis]="4">
+    <daf-page [loading]="firstLoad() && pageMotion() === 'slide'" [kpis]="4" [breadcrumbs]="true" [motion]="pageMotion()">
 
-      <!-- No icon on the page header: platform convention. -->
+      <!-- No icon on the page header: platform convention. Title = the family (« Congés »),
+           the screen itself is the active tab below. -->
       <daf-page-header
-        [title]="'CONGES.INBOX.TITLE' | translate"
-        [subtitle]="'CONGES.INBOX.SUBTITLE' | translate" />
+        [title]="'NAV.CONGES' | translate"
+        [subtitle]="'CONGES.INBOX.SUBTITLE' | translate"
+        [breadcrumbs]="breadcrumbs()" />
 
       <!-- Counted over the WHOLE queue by its own endpoint, never over the current page. -->
       <section data-guide="kpis" class="grid grid-cols-4 gap-2 sm:gap-6">
@@ -84,6 +87,9 @@ const GUIDE_STEPS: GuideStep[] = [
           [label]="'CONGES.KPI.REFUSED' | translate" [value]="kpi().refused"
           [options]="{ icon: 'cancel', iconColor: 'text-danger', iconBg: 'bg-danger/10' }" />
       </section>
+
+      <!-- Les onglets de la page, sous les KPI de l'onglet ouvert. -->
+      <rh-absence-tabs />
 
       <div data-guide="toolbar">
       <daf-search-toolbar
@@ -159,7 +165,7 @@ const GUIDE_STEPS: GuideStep[] = [
       @if (viewMode() === 'grid') {
         <rh-conges-cards-section data-guide="items"
           [items]="rows()" [loading]="loading()" [skeletonCount]="pageSize()"
-          [emptyMessage]="emptyMessage()" [allowDecide]="canDecide()"
+          [emptyMessage]="emptyMessage()" [allowDecide]="canDecide()" [busy]="working()"
           (open)="openDetail($event)" (act)="onRowAction($event)" />
       } @else {
         <rh-conges-table-section data-guide="items"
@@ -274,6 +280,10 @@ const GUIDE_STEPS: GuideStep[] = [
   `,
 })
 export class CongeInboxComponent extends CongeListBase implements OnInit {
+  /** « Congés › onglet actif » — the screens of the family are tabs of one page. */
+  readonly breadcrumbs = absenceBreadcrumbs();
+  readonly pageMotion = absencePageMotion();
+
   readonly guideSteps = GUIDE_STEPS;
 
   /** Table view only (undefined in cards view) — its `daf-data-table` goes to the toolbar's `[table]`. */
@@ -346,9 +356,10 @@ export class CongeInboxComponent extends CongeListBase implements OnInit {
    * Checkboxes only while the pending list is shown.
    *
    * The only bulk action is approval, and approval cannot un-refuse or un-archive — so on any
-   * other state filter the column would select rows nothing could be done with.
+   * other state filter the column would select rows nothing could be done with. Multi-sélection :
+   * seulement quand « En attente » est le SEUL état coché.
    */
-  readonly pendingShown = computed(() => this.etat() === 'EN_ATTENTE');
+  readonly pendingShown = computed(() => this.etat().length === 1 && this.etat()[0] === 'EN_ATTENTE');
 
   readonly bulkActions = computed<BulkAction[]>(() => {
     this.translate.currentLang();
@@ -367,7 +378,7 @@ export class CongeInboxComponent extends CongeListBase implements OnInit {
 
   ngOnInit(): void {
     // The queue opens on what is waiting — the only state that needs an answer.
-    this.etat.set('EN_ATTENTE');
+    this.etat.set(['EN_ATTENTE']);
     this.rememberFilters('conges.inbox');
     this.loadTypes();
     this.loadTypeRules();
@@ -408,7 +419,7 @@ export class CongeInboxComponent extends CongeListBase implements OnInit {
    */
   readonly toolbarActions = computed<ToolbarAction[]>(() => {
     this.translate.currentLang();
-    if (this.etat() !== 'EN_ATTENTE' || !this.canBulk()) return [];
+    if (!this.pendingShown() || !this.canBulk()) return [];
     return [{
       id: 'bulk',
       label: this.translate.instant('CONGES.INBOX.BULK_APPROVE'),
@@ -650,9 +661,10 @@ export class CongeInboxComponent extends CongeListBase implements OnInit {
     if (this.search().trim()) {
       parts.push(t('CONGES.INBOX.BULK_SCOPE_SEARCH') + ' « ' + this.search().trim() + ' »');
     }
-    if (this.type()) {
-      const label = this.types().find((x) => x.value === this.type())?.label ?? this.type();
-      parts.push(t('CONGES.INBOX.BULK_SCOPE_TYPE') + ' ' + label);
+    if (this.type().length) {
+      // Plusieurs types possibles (multi-sélection) : libellés séparés par des virgules.
+      const labels = this.type().map((v) => this.types().find((x) => x.value === v)?.label ?? v);
+      parts.push(t('CONGES.INBOX.BULK_SCOPE_TYPE') + ' ' + labels.join(', '));
     }
     if (this.from() && this.to()) {
       parts.push(t('CONGES.INBOX.BULK_SCOPE_PERIOD', { from: this.from(), to: this.to() }));

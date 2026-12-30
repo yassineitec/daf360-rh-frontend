@@ -209,6 +209,15 @@ export const routes: Routes = [
           import('./modules/conges/conges.routes').then(m => m.CONGES_ROUTES),
       },
       {
+        // Régularisation — the three correction screens of congés, moved out of the Congés
+        // page on 2026-12-30. Union of its tabs' codes, as for the other families.
+        path: 'regularisations',
+        canActivate: [permissionGuard],
+        data: { permissions: ['SETTLE_LEAVES', 'RESPOND_MODIFICATION_MANAGER', 'RESPOND_MODIFICATION_HR'] },
+        loadChildren: () =>
+          import('./modules/conges/regularisations.routes').then(m => m.REGULARISATIONS_ROUTES),
+      },
+      {
         /**
          * Autorisations — short paid absences in minutes. Beside congés rather than inside
          * them: the two share a workflow and no model, and nesting would imply a type of
@@ -237,19 +246,6 @@ export const routes: Routes = [
                               'GET_EMPLOYEES_LEAVES', 'GET_GLOBAL_LEAVES'] },
         loadChildren: () =>
           import('./modules/teletravail/teletravail.routes').then(m => m.TELETRAVAIL_ROUTES),
-      },
-      {
-        /**
-         * Statistiques des absences — approved congé and maladie days per employee and
-         * month. Moved from the timesheet's « Statistiques RH », which only relayed RH's
-         * numbers; same permission code. Under « Absences » in the sidebar with the three
-         * kinds of leave.
-         */
-        path: 'absences/statistiques',
-        canActivate: [permissionGuard],
-        data: { permissions: ['GET_HR_STATS'] },
-        loadComponent: () =>
-          import('./modules/absences/leave-stats.component').then(m => m.LeaveStatsComponent),
       },
       {
         path: 'requests-history',

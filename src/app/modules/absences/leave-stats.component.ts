@@ -3,7 +3,7 @@ import { rememberPageState } from '../../core/page-state';
 import { injectHeaderPays } from '../../core/header-pays';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
-  ButtonComponent, DataTableComponent, EntityCardComponent, MetricCardComponent, PageComponent,
+  DataTableComponent, EntityCardComponent, MetricCardComponent, PageComponent,
   PageHeaderComponent, PaginationComponent, SearchToolbarComponent, SkeletonComponent,
 } from '@khalilrebhiitec/daf360';
 import type {
@@ -13,6 +13,7 @@ import type {
 
 import { NotificationService } from '../../core/notification.service';
 import { getAvatarUrl } from '../../shared/utils/avatar.utils';
+import { ExcelExportButtonComponent } from '../../shared/excel-export-button.component';
 import { saveBlob } from '../../shared/utils/file-download.utils';
 import {
   LeaveStatRow, LeaveStatsFilter, LeaveStatsFilterOptions, LeaveStatsService, LeaveStatsSummary,
@@ -36,7 +37,7 @@ const PAGE_SIZE_OPTIONS = [10, 20, 50, 100];
   selector: 'app-leave-stats',
   standalone: true,
   imports: [
-    PageComponent, PageHeaderComponent, ButtonComponent, MetricCardComponent, SearchToolbarComponent,
+    PageComponent, PageHeaderComponent, ExcelExportButtonComponent, MetricCardComponent, SearchToolbarComponent,
     DataTableComponent, EntityCardComponent, SkeletonComponent, PaginationComponent, TranslatePipe,
   ],
   template: `
@@ -45,14 +46,7 @@ const PAGE_SIZE_OPTIONS = [10, 20, 50, 100];
       <!-- No icon on the page header: platform convention. -->
       <daf-page-header
         [title]="'LEAVE_STATS.TITLE' | translate"
-        [subtitle]="'LEAVE_STATS.SUBTITLE' | translate">
-        <ng-container pageActions>
-          <daf-button
-            [options]="{ variant: 'secondary', iconStart: 'download',
-                         label: ('LEAVE_STATS.EXPORT' | translate), disabled: exporting() }"
-            (onClick)="exportExcel()" />
-        </ng-container>
-      </daf-page-header>
+        [subtitle]="'LEAVE_STATS.SUBTITLE' | translate" />
 
       <!-- Over every row the search and filters match, never over the current page. -->
       <section class="grid grid-cols-2 gap-2 sm:gap-6 lg:grid-cols-4">
@@ -81,7 +75,13 @@ const PAGE_SIZE_OPTIONS = [10, 20, 50, 100];
         [views]="viewOptions()"
         [view]="viewMode()"
         (viewChange)="setView($event)"
-        [table]="viewMode() === 'list' ? (table() ?? null) : null" />
+        [table]="viewMode() === 'list' ? (table() ?? null) : null">
+        <!-- Même bouton d'export que les autres listes RH, juste à gauche de « Filtres ». -->
+        <app-excel-export-button
+          [title]="'COMMON.exportExcel' | translate"
+          [loading]="exporting()"
+          (pressed)="exportExcel()" />
+      </daf-search-toolbar>
 
       @if (error()) {
         <div class="flex items-center gap-2 rounded-xl bg-danger/10 px-4 py-3 text-sm text-danger">

@@ -4,18 +4,19 @@ import {
 } from '@angular/core';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
-  DataTableComponent, SearchToolbarComponent, ButtonComponent,
+  DataTableComponent, DafCellDirective, SearchToolbarComponent, ButtonComponent,
   FormFieldComponent, SelectComponent, ToggleComponent, ModalService,
-  type ModalRef, type TableColumn, type TableConfig, type TableRow,
+  type ModalRef, type TableAction, type TableColumn, type TableConfig, type TableRow,
   type SelectOption, type BadgeVariant,
   type FilterField, type FilterResult, type SearchToolbarFilterConfig,
 } from '@khalilrebhiitec/daf360';
 
 import { NotificationService } from '../../core/notification.service';
 import { searchRows } from '../../shared/table-sort.utils';
+import { RowActionsMenuComponent, rowMenuColumn } from '../../shared/row-actions-menu.component';
 import { roleLabel } from '../../shared/utils/admin-label.utils';
 import { rememberAdminState } from './admin-section-state';
-import { adminFilterConfig, filterValue, matchesBool, seedSelect } from './admin-filters';
+import { adminFilterConfig, filterValue, filterValues, matchesBool, seedSelect } from './admin-filters';
 // Service and model stay in `modules/conges`: they describe the congé domain, and the
 // self-service modal reads the same catalogue. Only the ADMIN SCREEN lives here, with the
 // other sixteen configurable lists — which is where someone goes to configure something.
@@ -77,7 +78,7 @@ const GUIDE_STEPS: GuideStep[] = [
     BodyPortalDirective,
     DataTableComponent, SearchToolbarComponent, ButtonComponent,
     FormFieldComponent, SelectComponent, ToggleComponent, TranslatePipe, PageGuideComponent,
-    DrawerComponent, ActivityFeedComponent,
+    DrawerComponent, ActivityFeedComponent, DafCellDirective, RowActionsMenuComponent,
   ],
   // No `daf-page` / `daf-page-header` here: AdminComponent already wraps every tab in one
   // and renders the breadcrumb header. A second pair would nest a page inside a page and
@@ -126,7 +127,11 @@ const GUIDE_STEPS: GuideStep[] = [
       <daf-data-table #atTable data-guide="absence-types-table"
         [columns]="columns()"
         [rows]="tableRows()"
-        [config]="tableConfig()" />
+        [config]="tableConfig()">
+        <ng-template dafCell="_actions" let-row>
+          <rh-row-actions [actions]="rowActions()" [row]="row" />
+        </ng-template>
+      </daf-data-table>
 
       <!-- ── The form, used for both create and edit ────────────────────── -->
       <ng-template #formTpl>
@@ -395,6 +400,7 @@ export class AbsenceTypesAdminComponent implements OnInit {
       { key: 'approversCell', label: this.translate.instant('CONGES.TYPES.APPROVERS') },
       { key: 'activeCell',  label: this.translate.instant('CONGES.TYPES.STATE'), type: 'badge' },
       { key: 'displayOrder', label: this.translate.instant('CONGES.TYPES.ORDER'), type: 'number', align: 'right' },
+      rowMenuColumn(),
     ];
   });
 
@@ -415,35 +421,40 @@ export class AbsenceTypesAdminComponent implements OnInit {
       showReset:         true,
       resetLabel:        t('REQUESTS.TABLE.RESET'),
       sortLabel:         t('REQUESTS.TABLE.SORT_BY'),
-      actions: [
-        {
-          id: 'edit',
-          icon: 'edit',
-          tooltip: this.translate.instant('CONGES.TYPES.EDIT'),
-          onClick: (r) => this.openEdit(r as unknown as AbsenceTypeRow),
-        },
-        {
-          id: 'toggle',
-          icon: 'toggle_on',
-          tooltip: this.translate.instant('CONGES.TYPES.TOGGLE'),
-          onClick: (r) => this.toggleActive(r as unknown as AbsenceTypeRow),
-        },
-        {
-          id: 'retire',
-          icon: 'delete',
-          variant: 'danger',
-          tooltip: this.translate.instant('CONGES.TYPES.RETIRE'),
-          onClick: (r) => this.confirmRetire(r as unknown as AbsenceTypeRow),
-        },
-      ],
     };
+  });
+
+  /** Actions de ligne, regroupées dans le menu ⋮ de la colonne `_actions`. */
+  readonly rowActions = computed<TableAction[]>(() => {
+    this.translate.currentLang();
+    return [
+      {
+        id: 'edit',
+        icon: 'edit',
+        tooltip: this.translate.instant('CONGES.TYPES.EDIT'),
+        onClick: (r) => this.openEdit(r as unknown as AbsenceTypeRow),
+      },
+      {
+        id: 'toggle',
+        icon: 'toggle_on',
+        tooltip: this.translate.instant('CONGES.TYPES.TOGGLE'),
+        onClick: (r) => this.toggleActive(r as unknown as AbsenceTypeRow),
+      },
+      {
+        id: 'retire',
+        icon: 'delete',
+        variant: 'danger',
+        tooltip: this.translate.instant('CONGES.TYPES.RETIRE'),
+        onClick: (r) => this.confirmRetire(r as unknown as AbsenceTypeRow),
+      },
+    ];
   });
 
   /** Toolbar search text — filters the rows below on what each one shows. */
   readonly searchQuery = signal('');
-  /** Filtres du panneau « Filtrer » ('' = pas de filtre). */
+  /** Filtres du panneau « Filtrer » ('' / [] = pas de filtre ; « Solde » en multi-sélection). */
   readonly activeFilter  = signal('');
-  readonly balanceFilter = signal('');
+  readonly balanceFilter = signal<string[]>([]);
 
   // ── Mémoire de la section ──────────────────────────────────────────────────
   /** Recherche gardée tant qu'on reste dans /rh/admin (voir `rememberAdminState`). */
@@ -462,7 +473,7 @@ export class AbsenceTypesAdminComponent implements OnInit {
     return [
       { name: 'active', label: t('CONGES.TYPES.STATE'), type: 'select', placeholder: t('ADMIN.filters.all'),
         options: [{ value: 'true', label: t('CONGES.TYPES.ON') }, { value: 'false', label: t('CONGES.TYPES.OFF') }] },
-      { name: 'balance', label: t('CONGES.TYPES.BALANCE'), type: 'select', placeholder: t('ADMIN.filters.all'),
+      { name: 'balance', label: t('CONGES.TYPES.BALANCE'), type: 'multiselect', placeholder: t('ADMIN.filters.all'),
         options: [
           { value: NO_BALANCE_FILTER, label: t('CONGES.TYPES.NO_BALANCE') },
           ...fields.map(f => ({ value: f, label: f })),
@@ -474,13 +485,13 @@ export class AbsenceTypesAdminComponent implements OnInit {
     this.translate.currentLang();
     return adminFilterConfig(this.translate, {
       active:  seedSelect(this.activeFilter()),
-      balance: seedSelect(this.balanceFilter()),
+      balance: this.balanceFilter(),
     });
   });
 
   protected applyFilters(r: FilterResult): void {
     this.activeFilter.set(filterValue(r['active']));
-    this.balanceFilter.set(filterValue(r['balance']));
+    this.balanceFilter.set(filterValues(r['balance']));
   }
 
   protected onSearch(value: string): void {
@@ -492,7 +503,7 @@ export class AbsenceTypesAdminComponent implements OnInit {
     const act = this.activeFilter(), bal = this.balanceFilter();
     const list = this.allTableRows().filter((r) => {
       const t = r as unknown as AbsenceTypeRow;
-      const balOk = !bal || (bal === NO_BALANCE_FILTER ? !t.tracksBalance : t.tracksBalance && t.balanceField === bal);
+      const balOk = !bal.length || bal.some(b => b === NO_BALANCE_FILTER ? !t.tracksBalance : t.tracksBalance && t.balanceField === b);
       return matchesBool(t.active, act) && balOk;
     });
     return searchRows(list, this.searchQuery(), (r) => [

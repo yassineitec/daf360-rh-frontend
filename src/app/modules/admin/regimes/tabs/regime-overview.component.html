@@ -78,6 +78,10 @@
     }
   </ng-template>
 
+  <ng-template dafCell="_actions" let-row>
+    <rh-row-actions [actions]="rowActions()" [row]="row" />
+  </ng-template>
+
 </daf-data-table>
 </div>
 

@@ -70,18 +70,31 @@ export class ProfilesInternsSectionComponent {
   private translate = inject(TranslateService);
 
   readonly search = input('');
-  readonly department = input<string | undefined>(undefined);
+  /** Department labels (multi-select filter). One → sent to the API; several → filtered here. */
+  readonly department = input<string[] | undefined>(undefined);
   readonly pays = input<string | undefined>(undefined);
 
   protected readonly open = signal(true);
 
-  private readonly query = computed(() => ({ search: this.search(), department: this.department(), pays: this.pays() }));
+  private readonly departments = computed(() => (this.department() ?? []).map(d => d.trim()).filter(Boolean));
 
-  protected readonly rows = toSignal(
+  private readonly query = computed(() => {
+    const deps = this.departments();
+    return { search: this.search(), department: deps.length === 1 ? deps[0] : undefined, pays: this.pays() };
+  });
+
+  private readonly fetched = toSignal(
     toObservable(this.query).pipe(
       debounceTime(300),
       switchMap(q => this.svc.activeProfiles(q).pipe(catchError(() => of([] as InternProfileRow[]))))),
     { initialValue: [] as InternProfileRow[] });
+
+  protected readonly rows = computed(() => {
+    const deps = this.departments();
+    if (deps.length < 2) return this.fetched();
+    const wanted = new Set(deps.map(d => d.toLowerCase()));
+    return this.fetched().filter(r => !!r.departmentLabel && wanted.has(r.departmentLabel.trim().toLowerCase()));
+  });
 
   protected readonly severalPays = computed(() => new Set(this.rows().map(r => r.paysId)).size > 1);
   private readonly locale = computed(() => localeOf(this.translate.currentLang()));

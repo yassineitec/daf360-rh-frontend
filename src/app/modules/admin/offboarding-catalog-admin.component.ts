@@ -29,11 +29,12 @@ interface CatalogContractType {
 import {
   ButtonComponent, StatusBadgeComponent, FormFieldComponent, SelectComponent, SelectOption,
   ToggleComponent, ModalService, ModalRef,
-  DataTableComponent, DafCellDirective, TableColumn, TableConfig, TableRow,
+  DataTableComponent, DafCellDirective, TableAction, TableColumn, TableConfig, TableRow,
   SearchToolbarComponent, FilterField, FilterResult, SearchToolbarFilterConfig,
 } from '@khalilrebhiitec/daf360';
 import { searchRows } from '../../shared/table-sort.utils';
-import { activeOptions, adminFilterConfig, filterValue, matchesBool, seedSelect } from './admin-filters';
+import { RowActionsMenuComponent, rowMenuColumn } from '../../shared/row-actions-menu.component';
+import { activeOptions, adminFilterConfig, filterValue, filterValues, matchesBool, seedSelect } from './admin-filters';
 import { roleLabel } from '../../shared/utils/admin-label.utils';
 import { rememberAdminState } from './admin-section-state';
 import { PageGuideComponent } from '../../shared/guide/page-guide.component';
@@ -57,7 +58,7 @@ const GUIDE_STEPS: GuideStep[] = [
     ButtonComponent, StatusBadgeComponent,
     FormFieldComponent, SelectComponent, ToggleComponent,
     DataTableComponent, DafCellDirective, SearchToolbarComponent, TranslatePipe, PageGuideComponent,
-    DrawerComponent, ActivityFeedComponent, BodyPortalDirective,
+    DrawerComponent, ActivityFeedComponent, BodyPortalDirective, RowActionsMenuComponent,
   ],
   template: `
     <rh-page-guide storageKey="admin-offboarding-catalog" [steps]="guideSteps" />
@@ -202,6 +203,10 @@ const GUIDE_STEPS: GuideStep[] = [
             [label]="(row['_source'].isActive ? 'ADMIN.docs.offboarding.active' : 'ADMIN.docs.offboarding.inactive') | translate"
             [options]="{ variant: row['_source'].isActive ? 'success' : 'neutral', size: 'sm' }"
           />
+        </ng-template>
+
+        <ng-template dafCell="_actions" let-row>
+          <rh-row-actions [actions]="rowActions()" [row]="row" />
         </ng-template>
 
       </daf-data-table>
@@ -462,13 +467,14 @@ export class OffboardingCatalogAdminComponent {
         sortAccessor: (row) => (task(row).isBlocking ? 2 : task(row).isMandatory ? 1 : 0) },
       { key: 'isActive',       label: this.translate.instant('ADMIN.docs.offboarding.colStatus'), sortable: true,
         sortAccessor: (row) => (task(row).isActive ? 1 : 0) },
+      rowMenuColumn(),
     ];
   });
 
   /** Toolbar search text — narrows the selected contract type's tasks on what each row shows. */
   readonly searchQuery = signal('');
-  /** « Filtrer » panel: owner role ('' = all) and status ('true' / 'false' / '' = all). */
-  readonly roleFilter   = signal('');
+  /** Panneau « Filtrer » : rôles responsables cochés (vide = tous) et statut ('true' / 'false' / '' = tous). */
+  readonly roleFilter   = signal<string[]>([]);
   readonly activeFilter = signal('');
 
   // ── Mémoire de la section ──────────────────────────────────────────────────
@@ -484,7 +490,7 @@ export class OffboardingCatalogAdminComponent {
     const roles = [...new Set(this.rows().map(r => r.ownerRole).filter(Boolean))]
       .sort((a, b) => a.localeCompare(b));
     return [
-      { name: 'role', label: t('ADMIN.docs.offboarding.colRole'), type: 'select', searchable: true,
+      { name: 'role', label: t('ADMIN.docs.offboarding.colRole'), type: 'multiselect', searchable: true,
         placeholder: t('ADMIN.filters.all'), options: roles.map(r => ({ value: r, label: r })) },
       { name: 'active', label: t('ADMIN.filters.status'), type: 'select',
         placeholder: t('ADMIN.filters.all'), options: activeOptions(this.translate) },
@@ -494,12 +500,12 @@ export class OffboardingCatalogAdminComponent {
   readonly filterConfig = computed<SearchToolbarFilterConfig>(() => {
     this.translate.currentLang();
     return adminFilterConfig(this.translate, {
-      role: seedSelect(this.roleFilter()), active: seedSelect(this.activeFilter()),
+      role: filterValues(this.roleFilter()), active: seedSelect(this.activeFilter()),
     });
   });
 
   applyFilters(r: FilterResult): void {
-    this.roleFilter.set(filterValue(r['role']));
+    this.roleFilter.set(filterValues(r['role']));
     this.activeFilter.set(filterValue(r['active']));
   }
 
@@ -514,10 +520,11 @@ export class OffboardingCatalogAdminComponent {
   readonly tableRows = computed<TableRow[]>(() => {
     this.translate.currentLang();
     const tr = (k: string) => this.translate.instant(k);
-    const role   = this.roleFilter();
+    // filterValues : l'état mémorisé peut encore être une valeur unique.
+    const roles  = filterValues(this.roleFilter());
     const active = this.activeFilter();
     const multi  = this.multiPays();
-    const filtered = this.rows().filter(t => (!role || t.ownerRole === role) && matchesBool(t.isActive, active));
+    const filtered = this.rows().filter(t => (!roles.length || roles.includes(t.ownerRole)) && matchesBool(t.isActive, active));
     const visible = searchRows(filtered, this.searchQuery(), task => [
       multi ? this.paysLabel(task.paysId) : null,
       task.orderIndex, task.taskLabel, task.taskCode, task.ownerRole, task.slaWorkingDays,
@@ -553,7 +560,13 @@ export class OffboardingCatalogAdminComponent {
       showReset:         true,
       resetLabel:        t('REQUESTS.TABLE.RESET'),
       sortLabel:         t('REQUESTS.TABLE.SORT_BY'),
-      actions: [
+    };
+  });
+
+  /** Actions de ligne, regroupées dans le menu ⋮ de la colonne `_actions`. */
+  readonly rowActions = computed<TableAction[]>(() => {
+    this.translate.currentLang();
+    return [
         {
           id: 'edit', icon: 'edit',
           tooltip: this.translate.instant('ADMIN.docs.offboarding.edit'),
@@ -571,8 +584,7 @@ export class OffboardingCatalogAdminComponent {
           hidden: (row: TableRow) => (row['_source'] as OffboardingCatalogTask).isActive,
           onClick: (row: TableRow) => this.toggleActive(row['_source'] as OffboardingCatalogTask),
         },
-      ],
-    };
+    ];
   });
 
   selectContractType(ct: string): void {

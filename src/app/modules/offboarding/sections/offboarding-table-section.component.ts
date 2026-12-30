@@ -3,8 +3,10 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, output, un
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
   BadgeCell, DafCellDirective, DataTableComponent,
-  TableColumn, TableConfig, TableRow,
+  TableAction, TableColumn, TableConfig, TableRow,
 } from '@khalilrebhiitec/daf360';
+
+import { RowActionsMenuComponent, rowMenuColumn } from '../../../shared/row-actions-menu.component';
 
 import {
   DEPARTURE_REASONS, OffboardingStatus, OffboardingWorkflowInstance,
@@ -81,16 +83,13 @@ export function sortOffboarding(
  * (`sortOffboarding`) before slicing it, and `sort` feeds back in as `defaultSort` so the
  * arrow survives a view switch. Reset only emits `resetClick`, so the page's sort clears on it.
  *
- * The row action is `config.actions`, not a projected `_actions` column: under
- * `resizableColumns` (fixed layout) the lib sizes its own actions column, whereas a
- * `width: '1%'` cell collapses to a few pixels — and would be listed, unnamed, in the
- * column picker.
+ * L'action de ligne est dans le menu ⋮ (`rh-row-actions`) de la colonne `rowMenuColumn()`.
  */
 @Component({
   selector: 'rh-offboarding-table-section',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DataTableComponent, DafCellDirective, TranslatePipe],
+  imports: [DataTableComponent, DafCellDirective, TranslatePipe, RowActionsMenuComponent],
   host: { class: 'block' },
   template: `
     <daf-data-table
@@ -141,6 +140,10 @@ export function sortOffboarding(
         }
       </ng-template>
 
+      <ng-template dafCell="_actions" let-row>
+        <rh-row-actions [actions]="rowActions()" [row]="row" />
+      </ng-template>
+
     </daf-data-table>
   `,
 })
@@ -172,6 +175,7 @@ export class OffboardingTableSectionComponent {
       { key: 'stage',          label: t('OFFBOARDING.LIST.COL_STAGE'), sortable: true },
       { key: 'status',         label: t('OFFBOARDING.LIST.COL_STATUS'), type: 'badge', sortable: true },
       { key: 'lastWorkingDay', label: t('OFFBOARDING.LIST.COL_LAST_DAY'), sortable: true },
+      rowMenuColumn(),
     ];
   });
 
@@ -230,10 +234,16 @@ export class OffboardingTableSectionComponent {
       sortLabel:         t('REQUESTS.TABLE.SORT_BY'),
       manualSort:        true,
       ...(sort ? { defaultSort: sort } : {}),
-      actions: [
-        { id: 'open', icon: 'visibility', tooltip: t('OFFBOARDING.LIST.OPEN'),
-          onClick: (row) => this.open.emit(wf(row).id) },
-      ],
     };
+  });
+
+  /** Actions de ligne, dans le menu ⋮ de la colonne `_actions`. */
+  protected readonly rowActions = computed<TableAction[]>(() => {
+    this.translate.currentLang();
+    const t = (k: string) => this.translate.instant(k);
+    return [
+      { id: 'open', icon: 'visibility', tooltip: t('OFFBOARDING.LIST.OPEN'),
+        onClick: (row) => this.open.emit((row['_source'] as OffboardingWorkflowInstance).id) },
+    ];
   });
 }

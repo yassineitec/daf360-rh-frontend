@@ -2,8 +2,9 @@ import { Component, TemplateRef, computed, inject, signal, untracked, viewChild 
 import {
   ButtonComponent, CheckboxComponent, DafCellDirective, DataTableComponent, FilterField, FilterResult,
   FormFieldComponent, ModalRef, SearchToolbarFilterConfig, ModalService, PaginationComponent, SearchToolbarComponent, SelectComponent, SelectOption,
-  SortDirection, StatusBadgeComponent, TabItem, TableColumn, TableConfig, TableRow, TabsComponent,
+  SortDirection, StatusBadgeComponent, TabItem, TableAction, TableColumn, TableConfig, TableRow, TabsComponent,
 } from '@khalilrebhiitec/daf360';
+import { RowActionsMenuComponent, rowMenuColumn } from '../../../shared/row-actions-menu.component';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { GUIDE_PAGES } from '../../../shared/guide/guide-pages';
 import { TableSort, searchRows, sortByColumn, toTableSort } from '../../../shared/table-sort.utils';
@@ -29,7 +30,7 @@ type Lang = 'fr' | 'en' | 'ar';
   imports: [
     ButtonComponent, CheckboxComponent, DafCellDirective, DataTableComponent, FormFieldComponent,
     PaginationComponent, SearchToolbarComponent, SelectComponent, StatusBadgeComponent, TabsComponent,
-    TranslatePipe,
+    TranslatePipe, RowActionsMenuComponent,
   ],
   template: `
     <div class="hfa-wrap">
@@ -177,6 +178,9 @@ type Lang = 'fr' | 'en' | 'ar';
                 [label]="(row['isActive'] ? 'ADMIN.helpFaq.published' : 'ADMIN.helpFaq.unpublished') | translate"
                 [options]="{ variant: row['isActive'] ? 'success' : 'neutral', size: 'sm' }" />
             </ng-template>
+            <ng-template dafCell="_actions" let-row>
+              <rh-row-actions [actions]="rowActions()" [row]="row" />
+            </ng-template>
           </daf-data-table>
         </div>
 
@@ -239,8 +243,8 @@ export class HelpFaqAdminComponent {
   readonly currentPage = signal(0);
   readonly sort        = signal<TableSort | null>(null);
   readonly searchQuery = signal('');
-  /** '' = every page. */
-  readonly pageFilter  = signal('');
+  /** Pages cochées ([] = toutes les pages). */
+  readonly pageFilter  = signal<string[]>([]);
 
   private readonly memory = rememberAdminState('help-faq', {
     currentPage: this.currentPage, sort: this.sort, searchQuery: this.searchQuery, pageFilter: this.pageFilter,
@@ -286,14 +290,14 @@ export class HelpFaqAdminComponent {
     return [{
       name: 'page',
       label: t('ADMIN.helpFaq.page'),
-      type: 'select',
+      type: 'multiselect',
       searchable: true,
       placeholder: t('ADMIN.helpFaq.allPages'),
       options: this.pageOptions().map(o => ({ value: String(o.value), label: o.label })),
     }];
   });
 
-  /** `daf-filter` reads `initialValues` once — the remembered page is restored before. */
+  /** `daf-filter` reads `initialValues` once — the remembered pages are restored before. */
   readonly filterConfig = computed<SearchToolbarFilterConfig>(() => {
     this.translate.currentLang();
     const t = (k: string) => this.translate.instant(k) as string;
@@ -304,19 +308,20 @@ export class HelpFaqAdminComponent {
       resetLabel:   t('ADMIN.helpFaq.filters.reset'),
       triggerLabel: t('ADMIN.helpFaq.filters.trigger'),
       align:        'right',
-      initialValues: { page: untracked(this.pageFilter) ? [untracked(this.pageFilter)] : [] },
+      initialValues: { page: untracked(this.pageFilter) },
     };
   });
 
   applyFilters(result: FilterResult): void {
     const v = result['page'];
-    this.pageFilter.set(typeof v === 'string' ? v : Array.isArray(v) && typeof v[0] === 'string' ? v[0] : '');
+    // Un multiselect renvoie un tableau, parfois une chaîne seule.
+    this.pageFilter.set((Array.isArray(v) ? v : [v]).filter((x): x is string => typeof x === 'string' && x !== ''));
     this.currentPage.set(0);
   }
 
   readonly filtered = computed(() => {
     const page = this.pageFilter();
-    const list = page ? this.entries().filter(e => e.pageKey === page) : this.entries();
+    const list = page.length ? this.entries().filter(e => page.includes(e.pageKey)) : this.entries();
     return searchRows(list, this.searchQuery(), e => [
       this.pageLabel(e.pageKey), e.questionFr, e.answerFr, e.questionEn, e.answerEn, e.questionAr, e.answerAr,
     ]);
@@ -350,6 +355,7 @@ export class HelpFaqAdminComponent {
       { key: 'langs',    label: t('ADMIN.helpFaq.colLangs'), width: '120px' },
       { key: 'order',    label: t('ADMIN.helpFaq.colOrder'), align: 'center', width: '80px', sortable: true },
       { key: 'isActive', label: t('ADMIN.helpFaq.colStatus'), align: 'center', width: '120px', sortable: true },
+      rowMenuColumn(),
     ];
   });
 
@@ -372,15 +378,22 @@ export class HelpFaqAdminComponent {
       sortLabel: t('REQUESTS.TABLE.SORT_BY'),
       manualSort: true,
       ...(sort ? { defaultSort: sort } : {}),
-      actions: [
-        { id: 'edit', icon: 'edit', tooltip: t('ADMIN.helpFaq.edit'), onClick: (row: TableRow) => this.openEdit(src(row)) },
-        { id: 'unpublish', icon: 'toggle_on', tooltip: t('ADMIN.helpFaq.unpublish'),
-          hidden: (row: TableRow) => !src(row).isActive, onClick: (row: TableRow) => this.toggle(src(row)) },
-        { id: 'publish', icon: 'toggle_off', tooltip: t('ADMIN.helpFaq.publishAction'),
-          hidden: (row: TableRow) => src(row).isActive, onClick: (row: TableRow) => this.toggle(src(row)) },
-        { id: 'delete', icon: 'delete', tooltip: t('ADMIN.helpFaq.delete'), onClick: (row: TableRow) => this.askDelete(src(row)) },
-      ],
     };
+  });
+
+  /** Actions de ligne, regroupées dans le menu ⋮ de la colonne `_actions`. */
+  readonly rowActions = computed<TableAction[]>(() => {
+    this.translate.currentLang();
+    const t = (k: string) => this.translate.instant(k) as string;
+    const src = (row: TableRow) => row['_source'] as HelpFaqEntry;
+    return [
+      { id: 'edit', icon: 'edit', tooltip: t('ADMIN.helpFaq.edit'), onClick: (row: TableRow) => this.openEdit(src(row)) },
+      { id: 'unpublish', icon: 'toggle_on', tooltip: t('ADMIN.helpFaq.unpublish'),
+        hidden: (row: TableRow) => !src(row).isActive, onClick: (row: TableRow) => this.toggle(src(row)) },
+      { id: 'publish', icon: 'toggle_off', tooltip: t('ADMIN.helpFaq.publishAction'),
+        hidden: (row: TableRow) => src(row).isActive, onClick: (row: TableRow) => this.toggle(src(row)) },
+      { id: 'delete', icon: 'delete', tooltip: t('ADMIN.helpFaq.delete'), variant: 'danger', onClick: (row: TableRow) => this.askDelete(src(row)) },
+    ];
   });
 
   readonly rows = computed<TableRow[]>(() =>
@@ -414,7 +427,9 @@ export class HelpFaqAdminComponent {
   }
 
   openAdd(): void {
-    const page = this.pageFilter();
+    // Une seule page cochée : elle est proposée et l'ordre suit ses questions ; sinon comme « toutes ».
+    const filter = this.pageFilter();
+    const page = filter.length === 1 ? filter[0] : '';
     const max = this.entries().filter(e => !page || e.pageKey === page).reduce((m, e) => Math.max(m, e.orderIndex), 0);
     this.editTarget.set(null);
     this.form = { ...emptyForm(), pageKey: page, orderIndex: max + 1 };

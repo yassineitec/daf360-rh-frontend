@@ -3,7 +3,7 @@ import {
 } from '@angular/core';
 import {
   ButtonComponent, CheckboxComponent, DafCellDirective, DataTableComponent,
-  FormFieldComponent, SelectComponent, SelectOption, SortDirection, TableColumn, TableConfig, TableRow,
+  FormFieldComponent, SelectComponent, SelectOption, SortDirection, TableAction, TableColumn, TableConfig, TableRow,
   PaginationComponent, ModalService, ModalRef, PermissionService, SearchToolbarComponent,
   MultiDatePickerComponent,
 } from '@khalilrebhiitec/daf360';
@@ -12,6 +12,7 @@ import { WorkingTimeRegime, RegimeRoleAssignmentResponse, AssignRegimeToRoleRequ
 import { RoleManagementService } from '../../roles/role-management.service';
 import { RoleOption } from '../../roles/role.model';
 import { TableSort, searchRows, sortByColumn, toTableSort } from '../../../../shared/table-sort.utils';
+import { RowActionsMenuComponent, rowMenuColumn } from '../../../../shared/row-actions-menu.component';
 
 /** What each column sorts on. A role with no assignment has no regime / dates → sorts last.
  *  The regime sorts on the label shown — see `sortAccessors`. */
@@ -33,6 +34,7 @@ import { dateToIso, isoToDate } from '../regime-dates';
     DataTableComponent, DafCellDirective,
     ButtonComponent, CheckboxComponent, FormFieldComponent, SelectComponent,
     PaginationComponent, SearchToolbarComponent, TranslatePipe, MultiDatePickerComponent,
+    RowActionsMenuComponent,
   ],
   templateUrl: './regime-role-assignment.component.html',
   styleUrl: './regime-role-assignment.component.scss',
@@ -202,6 +204,7 @@ export class RegimeRoleAssignmentComponent implements OnChanges {
       { key: 'effFrom', label: this.translate.instant('ADMIN.regimes.roles.columns.effFrom'), sortable: true },
       { key: 'effTo', label: this.translate.instant('ADMIN.regimes.roles.columns.effTo'), sortable: true },
       { key: 'notes', label: this.translate.instant('ADMIN.regimes.roles.columns.notes'), sortable: true },
+      rowMenuColumn(),
     ];
   });
 
@@ -227,7 +230,6 @@ export class RegimeRoleAssignmentComponent implements OnChanges {
 
   readonly tableConfig = computed<TableConfig>(() => {
     this.translate.currentLang();
-    const hasPerm = () => this.perms.has('ADMIN_REGIMES');
     const tr = (k: string) => this.translate.instant(k);
     // A seed read once by the table — tracking it would rebuild the config on every header click.
     const sort = untracked(this.sort);
@@ -247,7 +249,14 @@ export class RegimeRoleAssignmentComponent implements OnChanges {
       // Rows are one client-side page; this component sorts the whole list (sortByColumn).
       manualSort:        true,
       ...(sort ? { defaultSort: sort } : {}),
-      actions: [
+    };
+  });
+
+  /** Actions de ligne, regroupées dans le menu ⋮ de la colonne `_actions`. */
+  readonly rowActions = computed<TableAction[]>(() => {
+    this.translate.currentLang();
+    const hasPerm = () => this.perms.has('ADMIN_REGIMES');
+    return [
         {
           id: 'assign', icon: 'add',
           tooltip: this.translate.instant('ADMIN.regimes.roleAssign.assign'),
@@ -266,8 +275,7 @@ export class RegimeRoleAssignmentComponent implements OnChanges {
           hidden: (row: TableRow) => !hasPerm() || !(row['_source'] as RoleRow).assignment,
           onClick: (row: TableRow) => this.openRemoveModal(row['_source'] as RoleRow),
         },
-      ],
-    };
+    ];
   });
 
   onPageChange(page: number): void {

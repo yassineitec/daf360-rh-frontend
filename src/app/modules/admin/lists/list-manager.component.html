@@ -20,17 +20,16 @@
   } @else {
     <!-- Lib tab strip: one line that scrolls horizontally (chevrons, wheel, active tab kept in
          view) instead of the old hand-made bar that wrapped onto several lines. A system list
-         carries the lock icon. -->
-    @if (listTypes().length) {
-      <daf-tabs
-        class="lm-type-strip"
-        data-guide="lists-tabs"
-        variant="underline"
-        [tabs]="listTypeTabs()"
-        [active]="selectedType() ? '' + selectedType()!.id : ''"
-        (activeChange)="onListTypeTab($any($event))"
-        [tabsLabel]="'ADMIN.data.lists.TITLE' | translate" />
-    } @else {
+         carries the lock icon. Last tab = « Solde congé » (acquisition mensuelle par pays, V166). -->
+    <daf-tabs
+      class="lm-type-strip"
+      data-guide="lists-tabs"
+      variant="underline"
+      [tabs]="listTypeTabs()"
+      [active]="activeListTab()"
+      (activeChange)="onListTypeTab($any($event))"
+      [tabsLabel]="'ADMIN.data.lists.TITLE' | translate" />
+    @if (listTypes().length === 0) {
       <span class="lm-type-empty">{{ 'ADMIN.data.lists.NO_LISTS' | translate }}</span>
     }
   }
@@ -38,7 +37,14 @@
   <!-- Values -->
   <main class="lm-content">
 
-    @if (!selectedType()) {
+    @if (soldeOpen()) {
+      <div class="lm-content-header">
+        <div>
+          <h3 class="lm-content-title">{{ 'ADMIN.soldeConge.TAB' | translate }}</h3>
+        </div>
+      </div>
+      <app-solde-conge-admin />
+    } @else if (!selectedType()) {
       <div class="lm-placeholder"><p>{{ 'ADMIN.data.lists.SELECT_PROMPT' | translate }}</p></div>
 
     } @else {
@@ -185,6 +191,10 @@
             } @else {
               <daf-badge [label]="'ADMIN.data.lists.SCOPE_PAYS' | translate" [options]="{ variant: 'info' }" />
             }
+          </ng-template>
+
+          <ng-template dafCell="_actions" let-row>
+            <rh-row-actions [actions]="rowActions()" [row]="row" />
           </ng-template>
 
         </daf-data-table>

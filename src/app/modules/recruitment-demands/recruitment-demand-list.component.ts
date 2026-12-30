@@ -22,10 +22,10 @@ import {
 } from '@khalilrebhiitec/daf360';
 
 import { UserStore } from '../../core/user.store';
-import { RecruitmentDemandService } from './recruitment-demand.service';
+import { RecruitmentDemandListFilter, RecruitmentDemandService } from './recruitment-demand.service';
 import { RECRUITMENT_REASONS, RecruitmentDemandSummary, RecruitmentDemandStatus } from './recruitment-demand.model';
 import { RequestsService } from '../requests/requests.service';
-import { EmployeeRequest, RequestStatus, RequestType, requestTypeName } from '../requests/models/request.model';
+import { EmployeeRequest, RequestCounts, RequestFilter, RequestStatus, RequestType, requestTypeName } from '../requests/models/request.model';
 import { statusBadge } from '../../shared/status-badge.utils';
 import { ListViewMode } from '../../shared/view-toggle.component';
 import { RequestCardItem, RequestCardsSectionComponent, requestRef } from '../requests/request-cards-section.component';
@@ -39,34 +39,36 @@ import { REQUESTS_ACCESS } from '../requests/requests-access';
  *  the historique, so every other (decided) status shows here instead. */
 const OTHER_ACTIVE_STATUSES: RequestStatus[] = ['SUBMITTED', 'IN_REVIEW', 'PENDING_L2'];
 
-/** Local-time YYYY-MM-DD — never `toISOString()`, which shifts the day across time zones. */
-function toIsoDay(d: Date): string {
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+/** Bornes serveur d'une plage de jours : minuit LOCAL du 1er jour (inclus) → du lendemain du dernier (exclu). */
+function instantBounds(range: Date[] | null): { from: string | null; before: string | null } {
+  if (!range?.[0]) return { from: null, before: null };
+  const end = range[1] ?? range[0];
+  return {
+    from: new Date(range[0].getFullYear(), range[0].getMonth(), range[0].getDate()).toISOString(),
+    before: new Date(end.getFullYear(), end.getMonth(), end.getDate() + 1).toISOString(),
+  };
 }
 
-/** Inclusive [from, to] ISO-day bounds of a daterange value — one day = one-day range. */
-function dayBounds(range: Date[] | null): { from: string; to: string } | null {
-  if (!range?.[0]) return null;
-  return { from: toIsoDay(range[0]), to: toIsoDay(range[1] ?? range[0]) };
+/**
+ * Valeurs d'un filtre à choix multiple : `daf-filter` renvoie un tableau, parfois une chaîne,
+ * et un état mémorisé avant le choix multiple tient une seule chaîne ('' = tout).
+ */
+function many(v: unknown): string[] {
+  if (Array.isArray(v)) return v.filter((x): x is string => typeof x === 'string' && x !== '');
+  return typeof v === 'string' && v !== '' ? [v] : [];
 }
 
-/** Whether an ISO datetime's local day falls inside `bounds` (no bounds = always true). */
-function inDayBounds(iso: string | null | undefined, bounds: { from: string; to: string } | null): boolean {
-  if (!bounds) return true;
-  if (!iso) return false;
-  const day = toIsoDay(new Date(iso));
-  return day >= bounds.from && day <= bounds.to;
-}
+/** Signaux mémorisés devenus des tableaux (choix multiple) : normalisés à la restauration. */
+const MULTI_KEYS = new Set(['filterStatut', 'filterDepartment', 'filterReason', 'otherStatusFilter', 'otherTypeFilter']);
 
 
 /** "En cours" (no decision yet) belongs to the /rh/requests validation queue — this tab is
  *  the historique, so EN_ATTENTE is excluded from every filter/KPI/fetch below. */
 type DecidedStatus = Exclude<RecruitmentDemandStatus, 'EN_ATTENTE'>;
 
-const STATUS_FILTER_OPTS: { value: string; labelKey: string }[] = [
-  { value: '',           labelKey: 'RECRUITMENT_DEMANDS.FILTER.ALL' },
-  { value: 'APPROUVEE',  labelKey: 'RECRUITMENT_DEMANDS.FILTER.APPROUVEE' },
+/** Choix multiple : rien de coché = tous les statuts décidés (« Tout » sert de placeholder). */
+const STATUS_FILTER_OPTS: { value: DecidedStatus; labelKey: string }[] = [
+  { value: 'APPROUVEE', labelKey: 'RECRUITMENT_DEMANDS.FILTER.APPROUVEE' },
   { value: 'REJETEE',    labelKey: 'RECRUITMENT_DEMANDS.FILTER.REJETEE' },
   { value: 'ANNULEE',    labelKey: 'RECRUITMENT_DEMANDS.FILTER.ANNULEE' },
   { value: 'CLOTUREE',   labelKey: 'RECRUITMENT_DEMANDS.FILTER.CLOTUREE' },
@@ -176,7 +178,8 @@ const STATUS_KPI_ORDER: DecidedStatus[] = ['APPROUVEE', 'REJETEE', 'ANNULEE', 'C
              page — search on the left, the cards/table switch then "Filtres" on the right. -->
         <daf-search-toolbar data-guide="toolbar"
           [placeholder]="'RECRUITMENT_DEMANDS.LIST.SEARCH_PLACEHOLDER' | translate"
-          [(value)]="searchQuery"
+          [value]="searchQuery()"
+          (valueChange)="onSearch($event)"
           [debounce]="200"
           [filterFields]="filterFields()"
           [filterConfig]="filterConfig()"
@@ -227,8 +230,9 @@ const STATUS_KPI_ORDER: DecidedStatus[] = ['APPROUVEE', 'REJETEE', 'ANNULEE', 'C
              (and on the Demandes page's own "Demande" tab), with the same view switch. -->
         <daf-search-toolbar data-guide="toolbar"
           [placeholder]="'RECRUITMENT_DEMANDS.LIST.OTHER_SEARCH_PLACEHOLDER' | translate"
-          [(value)]="otherSearchQuery"
-          [debounce]="200"
+          [value]="otherSearchQuery()"
+          (valueChange)="onOtherSearch($event)"
+          [debounce]="300"
           [filterFields]="otherFilterFields()"
           [filterConfig]="otherFilterConfig()"
           (filterApply)="onOtherFilterApply($event)"
@@ -266,7 +270,7 @@ const STATUS_KPI_ORDER: DecidedStatus[] = ['APPROUVEE', 'REJETEE', 'ANNULEE', 'C
         <daf-pagination
           [currentPage]="otherPage()"
           [totalPages]="otherTotalPages()"
-          [totalElements]="otherDecidedCount()"
+          [totalElements]="otherTotal()"
           [pageSize]="otherPageSize()"
           [pageSizeOptions]="pageSizeOptions"
           [perPageLabel]="'PROFILES.LIST.PER_PAGE' | translate"
@@ -391,13 +395,14 @@ export class RecruitmentDemandListComponent implements OnInit {
   readonly pageSizeOptions = [10, 20, 50, 100];
   firstLoad   = signal(true);
   loading     = signal(false);
-  filterStatut = signal('');
+  /** Statuts cochés ([] = tous les statuts décidés) — côté serveur (`statuts` répété). */
+  filterStatut = signal<string[]>([]);
   searchQuery  = signal('');
-  /** Department label ('' = all) — client-side, on the current page only (backend takes `statut` only). */
-  filterDepartment = signal('');
-  /** Recruitment reason code ('' = all) — client-side, on the current page only. */
-  filterReason = signal('');
-  /** Submission date range: one day or [from, to]; null = no bound — client-side, current page only. */
+  /** Libellés de département cochés ([] = tous) — côté serveur, sur toutes les demandes décidées. */
+  filterDepartment = signal<string[]>([]);
+  /** Codes de motif cochés ([] = tous) — côté serveur. */
+  filterReason = signal<string[]>([]);
+  /** Submission date range: one day or [from, to]; null = no bound — server-side. */
   filterSubmitted = signal<Date[] | null>(null);
 
   /** One count per decided status, independent of the current filter — feeds the KPI row. */
@@ -408,15 +413,11 @@ export class RecruitmentDemandListComponent implements OnInit {
   readonly kpiGrandTotal = computed(() =>
     Object.values(this.statusCounts()).reduce((sum, n) => sum + n, 0));
 
-  /**
-   * `total()` mirrors the raw backend page — exact when a specific status is selected
-   * (the backend already filtered to it), but inflated by EN_ATTENTE when "Tous" fetches
-   * every status at once. `kpiGrandTotal` (summed from the dedicated per-status counts
-   * fetched for the KPI row) is the true historique total in that case, so the header
-   * badge and the pagination summary use it instead of the raw backend figure.
-   */
-  readonly recruitmentDisplayTotal = computed(() =>
-    this.filterStatut() ? this.total() : this.kpiGrandTotal());
+  /** The server already excludes EN_ATTENTE (`decided`) and applies every filter: exact. */
+  readonly recruitmentDisplayTotal = computed(() => this.total());
+
+  /** Départements de tout l'historique (pas de la page chargée), pour le filtre. */
+  private readonly recruitmentDepartments = signal<{ labelFr: string; labelEn: string | null }[]>([]);
 
   readonly statusKpis = computed(() => {
     this.translate.currentLang();
@@ -431,21 +432,20 @@ export class RecruitmentDemandListComponent implements OnInit {
     }));
   });
 
-  /** Departments present in the fetched page (plus the selected one, so it never vanishes). */
   /**
+   * Departments of the whole historique (plus the selected one, so it never vanishes).
    * `value` is the stored (French) label — the filter matches on it — while the shown
    * label follows the UI language, using the English name from the admin when there is one.
    */
   private readonly departmentOptions = computed(() => {
     const isEn = (this.translate.currentLang() ?? '').startsWith('en');
     const byValue = new Map<string, string>();
-    for (const d of this.items()) {
-      if (d.department && !byValue.has(d.department)) {
-        byValue.set(d.department, (isEn && d.departmentLabelEn) || d.department);
-      }
+    for (const d of this.recruitmentDepartments()) {
+      if (!byValue.has(d.labelFr)) byValue.set(d.labelFr, (isEn && d.labelEn) || d.labelFr);
     }
-    const current = this.filterDepartment();
-    if (current && !byValue.has(current)) byValue.set(current, current);
+    for (const current of this.filterDepartment()) {
+      if (!byValue.has(current)) byValue.set(current, current);
+    }
     return [...byValue]
       .map(([value, label]) => ({ value, label }))
       .sort((a, b) => a.label.localeCompare(b.label));
@@ -458,13 +458,14 @@ export class RecruitmentDemandListComponent implements OnInit {
       {
         name: 'status',
         label: t('RECRUITMENT_DEMANDS.LIST.FILTERS.STATUS_LABEL'),
-        type: 'select',
+        type: 'multiselect',
+        placeholder: t('RECRUITMENT_DEMANDS.FILTER.ALL'),
         options: STATUS_FILTER_OPTS.map((o) => ({ value: o.value, label: t(o.labelKey) })),
       },
       {
         name: 'department',
         label: t('RECRUITMENT_DEMANDS.FORM.DEPARTMENT'),
-        type: 'select',
+        type: 'multiselect',
         searchable: true,
         placeholder: t('RECRUITMENT_DEMANDS.LIST.FILTERS.DEPARTMENT_ALL'),
         options: this.departmentOptions(),
@@ -472,7 +473,7 @@ export class RecruitmentDemandListComponent implements OnInit {
       {
         name: 'reason',
         label: t('RECRUITMENT_DEMANDS.LIST.COL_REASON'),
-        type: 'select',
+        type: 'multiselect',
         placeholder: t('RECRUITMENT_DEMANDS.LIST.FILTERS.REASON_ALL'),
         options: RECRUITMENT_REASONS.map((r) => ({
           value: r.value,
@@ -498,9 +499,9 @@ export class RecruitmentDemandListComponent implements OnInit {
       resetLabel:   t('RESET'),
       align:        'right',
       initialValues: {
-        status:     [this.filterStatut()],
-        department: this.filterDepartment() ? [this.filterDepartment()] : [],
-        reason:     this.filterReason() ? [this.filterReason()] : [],
+        status:     this.filterStatut(),
+        department: this.filterDepartment(),
+        reason:     this.filterReason(),
         submitted:  this.filterSubmitted(),
       },
     };
@@ -508,27 +509,33 @@ export class RecruitmentDemandListComponent implements OnInit {
 
   readonly statusVariant = (s: RecruitmentDemandStatus) => STATUS_VARIANT[s];
 
-  /** Search is scoped to the current (server-paginated) page, like typing to narrow what's
-   *  already on screen — it does not reach into pages not yet fetched. EN_ATTENTE is always
-   *  excluded here too: the "Tous" filter option fetches every status from the backend (it
-   *  has no "everything decided" filter of its own), so this is what actually keeps the
-   *  "en cours" ones out of the historique when no more specific status is selected. */
-  /** Department / reason / submission-date filters work the same way — on the fetched page
-   *  only, since the backend list endpoints accept no parameter besides `statut`. */
-  readonly visibleItems = computed(() => {
-    const q = this.searchQuery().trim().toLowerCase();
-    const department = this.filterDepartment();
-    const reason = this.filterReason();
-    const submitted = dayBounds(this.filterSubmitted());
-    return this.items().filter((d) =>
-      d.statut !== 'EN_ATTENTE'
-      && (!department || d.department === department)
-      && (!reason || d.recruitmentReason === reason)
-      && inDayBounds(d.submittedAt, submitted)
-      && (!q
-        || (d.jobExactTitle ?? d.jobTitle).toLowerCase().includes(q)
-        || (d.department ?? '').toLowerCase().includes(q)));
-  });
+  /**
+   * The page as the server filtered it: `decided` keeps EN_ATTENTE out (it belongs to
+   * /rh/requests), and search, department, reason and submission date cover the WHOLE
+   * historique, not just the loaded page.
+   */
+  readonly visibleItems = computed(() => this.items());
+
+  /** Recherche + panneau Filtres de l'onglet « Recrutement », envoyés au serveur. */
+  private recruitmentFilter(): RecruitmentDemandListFilter {
+    const submitted = instantBounds(this.filterSubmitted());
+    return {
+      decided: true,
+      search: this.searchQuery().trim() || null,
+      statuts: this.filterStatut() as DecidedStatus[],
+      departments: this.filterDepartment(),
+      reasons: this.filterReason(),
+      submittedFrom: submitted.from,
+      submittedBefore: submitted.before,
+    };
+  }
+
+  /** Recherche (intitulé, département) : appliquée par le serveur sur tout l'historique. */
+  onSearch(value: string): void {
+    if (value === this.searchQuery()) return;
+    this.searchQuery.set(value);
+    this.reload();
+  }
 
   // ── "Autres demandes" tab (employee_requests history) ─────────────────────
   otherItems      = signal<EmployeeRequest[]>([]);
@@ -538,12 +545,13 @@ export class RecruitmentDemandListComponent implements OnInit {
   otherPageSize   = signal(100);
   otherLoading    = signal(false);
   otherSearchQuery = signal('');
-  otherStatusFilter = signal<'all' | 'approved' | 'rejected' | 'cancelled'>('all');
-  /** Request type id as a string ('' = all) — server-side, sent as `typeId`. */
-  otherTypeFilter = signal('');
-  /** Submission date range: one day or [from, to]; null = no bound — client-side, on the fetched batch. */
+  /** Statuts cochés parmi approved / rejected / cancelled ([] = toutes les demandes décidées). */
+  otherStatusFilter = signal<string[]>([]);
+  /** Ids des types cochés, en chaînes ([] = tous) — côté serveur, `typeId` répété. */
+  otherTypeFilter = signal<string[]>([]);
+  /** Submission date range: one day or [from, to]; null = no bound — server-side (submittedFrom / submittedBefore). */
   otherSubmittedFilter = signal<Date[] | null>(null);
-  /** Decision date range (resolution date, or last update for cancelled ones) — client-side, fetched batch. */
+  /** Decision date range (resolution date, or last update for cancelled ones) — server-side (decidedFrom / decidedBefore). */
   otherDecidedFilter = signal<Date[] | null>(null);
   /** Server-side sort of the "Demande" table (Spring `sort`, e.g. `resolutionDate,desc`) — test of `manualSort`. */
   otherSort = signal<string | null>(null);
@@ -593,8 +601,10 @@ export class RecruitmentDemandListComponent implements OnInit {
     const s = this.pageState.restore();
     if (!s) return;
     for (const [key, sig] of Object.entries(this.persisted)) {
-      if (key in s) sig.set(s[key]);
+      if (key in s) sig.set(MULTI_KEYS.has(key) ? many(s[key]) : s[key]);
     }
+    // Ancien état mémorisé : « all » était la valeur « tous les statuts ».
+    this.otherStatusFilter.update(v => v.filter(x => x !== 'all'));
   }
 
   /** "En cours" never appears in this filter — that status lives on /rh/requests only.
@@ -605,17 +615,18 @@ export class RecruitmentDemandListComponent implements OnInit {
     return [{
       name: 'status',
       label: this.translate.instant('REQUESTS.LIST.FILTERS.STATUS_LABEL'),
-      type: 'select',
+      type: 'multiselect',
+      // Rien de coché = toutes les demandes décidées.
+      placeholder: this.translate.instant('RECRUITMENT_DEMANDS.LIST.OTHER_FILTER_ALL', { count: this.otherDecidedCount() }),
       options: [
-        { value: 'all',       label: this.translate.instant('RECRUITMENT_DEMANDS.LIST.OTHER_FILTER_ALL', { count: this.otherDecidedCount() }) },
-        { value: 'approved',  label: this.translate.instant('RECRUITMENT_DEMANDS.LIST.OTHER_FILTER_APPROVED', { count: this.otherApprovedCount() }) },
+        { value: 'approved', label: this.translate.instant('RECRUITMENT_DEMANDS.LIST.OTHER_FILTER_APPROVED', { count: this.otherApprovedCount() }) },
         { value: 'rejected',  label: this.translate.instant('RECRUITMENT_DEMANDS.LIST.OTHER_FILTER_REJECTED', { count: this.otherRejectedCount() }) },
         { value: 'cancelled', label: this.translate.instant('RECRUITMENT_DEMANDS.LIST.OTHER_FILTER_CANCELLED', { count: this.otherCancelledCount() }) },
       ],
     }, {
       name: 'type',
       label: t('REQUESTS.LIST.COL_TYPE'),
-      type: 'select',
+      type: 'multiselect',
       searchable: true,
       placeholder: t('REQUESTS.LIST.FILTERS.TYPE_ALL'),
       options: this.requestTypes().map((rt) => ({
@@ -644,8 +655,8 @@ export class RecruitmentDemandListComponent implements OnInit {
       resetLabel:   t('RESET'),
       align:        'right',
       initialValues: {
-        status:    [this.otherStatusFilter()],
-        type:      this.otherTypeFilter() ? [this.otherTypeFilter()] : [],
+        status:    this.otherStatusFilter(),
+        type:      this.otherTypeFilter(),
         submitted: this.otherSubmittedFilter(),
         decided:   this.otherDecidedFilter(),
       },
@@ -653,17 +664,23 @@ export class RecruitmentDemandListComponent implements OnInit {
   });
 
   onOtherFilterApply(result: FilterResult): void {
-    const value = result['status'];
-    // A reset clears the select — fall back to "all" rather than keeping the old status.
-    this.otherStatusFilter.set(
-      value === 'approved' || value === 'rejected' || value === 'cancelled' ? value : 'all');
-    const type = result['type'];
-    this.otherTypeFilter.set(typeof type === 'string' ? type : '');
+    // Une réinitialisation vide la sélection : [] = toutes les demandes décidées.
+    this.otherStatusFilter.set(many(result['status'])
+      .filter(v => v === 'approved' || v === 'rejected' || v === 'cancelled'));
+    this.otherTypeFilter.set(many(result['type']));
     const submitted = result['submitted'];
     this.otherSubmittedFilter.set(Array.isArray(submitted) && submitted.length ? submitted as Date[] : null);
     const decided = result['decided'];
     this.otherDecidedFilter.set(Array.isArray(decided) && decided.length ? decided as Date[] : null);
-    // `typeId` is a real backend filter, so the batch itself changes — back to page 0.
+    // Tous ces filtres sont appliqués par le serveur — retour à la page 1.
+    this.otherPage.set(0);
+    this.loadOther();
+  }
+
+  /** Recherche par nom : appliquée par le serveur sur tout l'historique. */
+  onOtherSearch(value: string): void {
+    if (value === this.otherSearchQuery()) return;
+    this.otherSearchQuery.set(value);
     this.otherPage.set(0);
     this.loadOther();
   }
@@ -673,39 +690,19 @@ export class RecruitmentDemandListComponent implements OnInit {
   private readonly otherDecidedItems = computed(() =>
     this.otherItems().filter((r) => !OTHER_ACTIVE_STATUSES.includes(r.status)));
 
-  private readonly otherStatusFilteredItems = computed(() => {
-    switch (this.otherStatusFilter()) {
-      case 'approved':  return this.otherDecidedItems().filter((r) => r.status === 'APPROVED');
-      case 'rejected':  return this.otherDecidedItems().filter((r) => r.status === 'REJECTED');
-      case 'cancelled': return this.otherDecidedItems().filter((r) => r.status === 'CANCELLED');
-      default:          return this.otherDecidedItems();
-    }
-  });
-
-  /** Client-side, like the recruitment table's own search — narrows what this page
-   *  already fetched rather than reaching into pages not yet loaded. */
-  readonly otherVisibleItems = computed(() => {
-    const q = this.otherSearchQuery().trim().toLowerCase();
-    const submitted = dayBounds(this.otherSubmittedFilter());
-    const decided = dayBounds(this.otherDecidedFilter());
-    return this.otherStatusFilteredItems().filter((r) =>
-      inDayBounds(r.submissionDate, submitted)
-      // Cancelling never sets `resolutionDate` backend-side — `updatedAt` is when it happened.
-      && inDayBounds(r.resolutionDate ?? r.updatedAt, decided)
-      && (!q || (r.employeeName ?? '').toLowerCase().includes(q)));
-  });
-
   /**
-   * Counted from the fetched batch (like the Demandes page's own tab counts) rather than
-   * with a separate count-per-status call: `loadOther` already pulls up to 100 at once.
+   * La page déjà filtrée par le serveur (statut, type, dates de dépôt et de décision, nom) :
+   * les filtres portent sur TOUT l'historique, pas seulement la page chargée.
    */
-  readonly otherDecidedCount = computed(() => this.otherDecidedItems().length);
-  readonly otherApprovedCount = computed(
-    () => this.otherDecidedItems().filter((r) => r.status === 'APPROVED').length);
-  readonly otherRejectedCount = computed(
-    () => this.otherDecidedItems().filter((r) => r.status === 'REJECTED').length);
-  readonly otherCancelledCount = computed(
-    () => this.otherDecidedItems().filter((r) => r.status === 'CANCELLED').length);
+  readonly otherVisibleItems = computed(() => this.otherDecidedItems());
+
+  /** Compteurs serveur de tout l'historique décidé (drapeaux de la navbar), hors filtres. */
+  private readonly otherCounts = signal<RequestCounts | null>(null);
+
+  readonly otherDecidedCount = computed(() => this.otherCounts()?.['total'] ?? 0);
+  readonly otherApprovedCount = computed(() => this.otherCounts()?.['APPROVED'] ?? 0);
+  readonly otherRejectedCount = computed(() => this.otherCounts()?.['REJECTED'] ?? 0);
+  readonly otherCancelledCount = computed(() => this.otherCounts()?.['CANCELLED'] ?? 0);
 
   readonly otherStatusKpis = computed(() => {
     this.translate.currentLang();
@@ -807,13 +804,26 @@ export class RecruitmentDemandListComponent implements OnInit {
     this.otherLoading.set(true);
     // Size 100, same as the Demandes page's own "Demande" tab: large enough that the KPI
     // tiles above can be counted straight from this batch, no separate count-per-status call.
-    const typeId = this.otherTypeFilter() ? Number(this.otherTypeFilter()) : undefined;
+    const typeIds = this.otherTypeFilter().map(Number).filter(n => Number.isFinite(n));
     // Vue RH : les drapeaux de la navbar, au lieu du pays de l'utilisateur.
     // Review RH-020: the RH view only (GET /api/hr/requests = HR_UPDATE_PROFILE) — the « mine »
     // branch is gone, the employee has his history in the shell's Self-service.
-    const filter = { paysId: this.pays(), typeId, page: this.otherPage(), size: this.otherPageSize() };
+    const submitted = instantBounds(this.otherSubmittedFilter());
+    const decided = instantBounds(this.otherDecidedFilter());
+    const filter: RequestFilter = {
+      paysId: this.pays(), typeIds, page: this.otherPage(), size: this.otherPageSize(),
+      decided: true,
+      // Statuts cochés, `statuses` répété ; aucun = toutes les décidées (`decided`).
+      statuses: this.otherStatusFilter().map(s => s.toUpperCase() as RequestStatus),
+      search: this.otherSearchQuery().trim() || null,
+      submittedFrom: submitted.from, submittedBefore: submitted.before,
+      // Décision = resolutionDate, ou updatedAt pour une annulation (côté serveur aussi).
+      decidedFrom: decided.from, decidedBefore: decided.before,
+    };
     const sort = this.otherSort() ?? undefined;
     const seq = ++this.otherSeq;
+    // Les cartes KPI : un appel de compteurs à chaque rechargement de l'historique (léger).
+    this.loadOtherCounts();
 
     this.requestsSvc.listRequests({ ...filter, sort })
       .pipe(catchError(() => of(null)))
@@ -836,6 +846,13 @@ export class RecruitmentDemandListComponent implements OnInit {
           this.otherTotalPages.set(res.totalPages);
         }
       });
+  }
+
+  /** Cartes KPI de l'onglet « Demande » : tout l'historique décidé des pays cochés. */
+  private loadOtherCounts(): void {
+    this.requestsSvc.countRequests({ paysId: this.pays(), decided: true })
+      .pipe(catchError(() => of(null)))
+      .subscribe(c => { if (c) this.otherCounts.set(c); });
   }
 
   ngOnInit(): void {
@@ -865,12 +882,9 @@ export class RecruitmentDemandListComponent implements OnInit {
   }
 
   onFilterApply(result: FilterResult): void {
-    const value = result['status'];
-    this.filterStatut.set(typeof value === 'string' ? value : '');
-    const department = result['department'];
-    this.filterDepartment.set(typeof department === 'string' ? department : '');
-    const reason = result['reason'];
-    this.filterReason.set(typeof reason === 'string' ? reason : '');
+    this.filterStatut.set(many(result['status']));
+    this.filterDepartment.set(many(result['department']));
+    this.filterReason.set(many(result['reason']));
     const submitted = result['submitted'];
     this.filterSubmitted.set(Array.isArray(submitted) && submitted.length ? submitted as Date[] : null);
     this.reload();
@@ -901,14 +915,15 @@ export class RecruitmentDemandListComponent implements OnInit {
 
   private load(): void {
     this.loading.set(true);
-    const statut = this.filterStatut() as RecruitmentDemandStatus | '';
     const seq = ++this.loadSeq;
 
     // Vue RH : les drapeaux de la navbar (absent = tout le périmètre du rôle). Le test
     // `paysId &&` d'avant renvoyait un administrateur sans entité vers « mes demandes ».
+    // Les statuts cochés partent dans le filtre (`statuts` répété), plus dans `statut` unique.
+    const filter = this.recruitmentFilter();
     const obs$ = this.canViewAll()
-      ? this.svc.listByPays(this.pays(), statut, this.page(), this.pageSize(), this.sort())
-      : this.svc.listMine(statut, this.page(), this.pageSize(), this.sort());
+      ? this.svc.listByPays(this.pays(), '', this.page(), this.pageSize(), this.sort(), filter)
+      : this.svc.listMine('', this.page(), this.pageSize(), this.sort(), filter);
 
     obs$.pipe(catchError(() => of({ content: [], totalElements: 0, totalPages: 0, number: 0, size: this.pageSize() })))
       .subscribe((r) => {
@@ -935,6 +950,12 @@ export class RecruitmentDemandListComponent implements OnInit {
   private loadCounts(): void {
     const pays = this.pays();
     const seq = ++this.countsSeq;
+    // Options du filtre Département : tout l'historique décidé, pas la page chargée.
+    (this.canViewAll()
+      ? this.svc.summaryByPays(pays, '', { decided: true })
+      : this.svc.summaryMine('', { decided: true })
+    ).pipe(catchError(() => of(null)))
+      .subscribe((s) => { if (s && seq === this.countsSeq) this.recruitmentDepartments.set(s.departments); });
     const countFor = (statut: RecruitmentDemandStatus) =>
       (this.canViewAll()
         ? this.svc.listByPays(pays, statut, 0, 1)

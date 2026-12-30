@@ -61,7 +61,7 @@ interface CongeCard {
             [options]="card.options"
             (cardClick)="open.emit(card.row)"
             (viewClick)="open.emit(card.row)"
-            (actionClick)="act.emit({ row: card.row, action: $any($event.id) })" />
+            (actionClick)="onAction(card.row, $event.id)" />
         } @empty {
           <div class="col-span-full flex flex-col items-center gap-2 rounded-xl
                       border border-dashed border-outline-variant/50 px-6 py-14
@@ -84,6 +84,8 @@ export class CongesCardsSectionComponent {
   readonly allowDecide   = input(false);
   readonly allowArchive  = input(false);
   readonly showFiledBy   = input(false);
+  /** Une action est en cours (même signal que le tableau) : icônes en sablier, clics ignorés. */
+  readonly busy          = input(false);
 
   readonly open = output<CongeRow>();
   readonly act  = output<{ row: CongeRow; action: CongeRowAction }>();
@@ -141,6 +143,11 @@ export class CongesCardsSectionComponent {
     });
   });
 
+  protected onAction(row: CongeRow, id: string): void {
+    if (this.busy()) return;
+    this.act.emit({ row, action: id as CongeRowAction });
+  }
+
   /** Deciding is offered on a pending row only — the same test the table and server apply. */
   private actionsFor(r: CongeRow, t: (k: string) => string): EntityCardAction[] {
     const actions: EntityCardAction[] = [];
@@ -153,6 +160,6 @@ export class CongesCardsSectionComponent {
     if (this.allowArchive() && r.etatDemande !== 'ARCHIVE') {
       actions.push({ id: 'archive', icon: 'archive', tooltip: t('CONGES.ARCHIVE'), variant: 'danger' });
     }
-    return actions;
+    return this.busy() ? actions.map((a) => ({ ...a, icon: 'hourglass_top' })) : actions;
   }
 }

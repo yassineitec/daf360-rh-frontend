@@ -4,9 +4,10 @@ import {
 import { debounceTime, distinctUntilChanged, Subject, switchMap } from 'rxjs';
 import {
   ButtonComponent, FormFieldComponent, StatusBadgeComponent, PaginationComponent,
-  DataTableComponent, SortDirection, TableColumn, TableConfig, TableRow, AvatarCell,
+  DataTableComponent, DafCellDirective, SortDirection, TableColumn, TableAction, TableConfig, TableRow, AvatarCell,
   SearchToolbarComponent,
 } from '@khalilrebhiitec/daf360';
+import { RowActionsMenuComponent, rowMenuColumn } from '../../../../shared/row-actions-menu.component';
 import { searchRows } from '../../../../shared/table-sort.utils';
 import { RoleListItem, RoleUserItem } from '../role.model';
 import { RoleManagementService } from '../role-management.service';
@@ -46,7 +47,7 @@ function sortRoleUsers(items: RoleUserItem[], sort: RoleUserSort | null, values:
   standalone: true,
   imports: [
     ButtonComponent, FormFieldComponent, StatusBadgeComponent, PaginationComponent,
-    DataTableComponent, SearchToolbarComponent, TranslatePipe,
+    DataTableComponent, SearchToolbarComponent, TranslatePipe, DafCellDirective, RowActionsMenuComponent,
   ],
   templateUrl: './role-users-tab.component.html',
   styleUrl:    './role-users-tab.component.scss',
@@ -130,6 +131,8 @@ export class RoleUsersTabComponent {
     return [
       { key: 'user', label: this.translate.instant('ADMIN.roles.users.COL_USER'), type: 'avatar', sortable: true },
       { key: 'pays', label: this.translate.instant('ADMIN.roles.users.COL_PAYS'), sortable: true },
+      // Menu ⋮ des actions de ligne (rowActions).
+      rowMenuColumn(),
     ];
   });
 
@@ -162,12 +165,18 @@ export class RoleUsersTabComponent {
       sortLabel:         t('REQUESTS.TABLE.SORT_BY'),
       manualSort:        true,
       ...(sort ? { defaultSort: sort } : {}),
-      actions: !this.canManage() ? [] : [{
-        id: 'remove', icon: 'close',
-        tooltip: t('ADMIN.roles.users.REMOVE_TOOLTIP'),
-        onClick: (row: TableRow) => this.removeUser(row['_source'] as RoleUserItem),
-      }],
     };
+  });
+
+  /** Actions de ligne, dans le menu ⋮ de la dernière colonne (`rh-row-actions`). */
+  readonly rowActions = computed<TableAction[]>(() => {
+    this.translate.currentLang();
+    const t = (k: string) => this.translate.instant(k);
+    return !this.canManage() ? [] : [{
+      id: 'remove', icon: 'close',
+      tooltip: t('ADMIN.roles.users.REMOVE_TOOLTIP'),
+      onClick: (row: TableRow) => this.removeUser(row['_source'] as RoleUserItem),
+    }];
   });
 
   /** Header click (or the reset icon): a new order makes the current page meaningless. */

@@ -11,7 +11,7 @@ import {
 import { DafModalComponent } from '../../shared/daf-modal.component';
 import { NotificationService } from '../../core/notification.service';
 import { UserStore } from '../../core/user.store';
-import { RecruitmentDemandService } from './recruitment-demand.service';
+import { RecruitmentDemandListFilter, RecruitmentDemandListSummary, RecruitmentDemandService } from './recruitment-demand.service';
 import { RecruitmentDemandSummary, RecruitmentDemandStatus } from './recruitment-demand.model';
 import {
   RecruitmentDemandAction, RecruitmentDemandCardsSectionComponent,
@@ -37,9 +37,9 @@ const STATUS_VARIANT: Record<RecruitmentDemandStatus, 'success' | 'warning' | 'd
 };
 
 /** Local-time YYYY-MM-DD — never `toISOString()`, which shifts the day across time zones. */
-function toIsoDay(d: Date): string {
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+/** Minuit LOCAL du jour `d` (+ `plusDays`), en instant ISO — borne envoyée au serveur. */
+function localMidnightIso(d: Date, plusDays = 0): string {
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate() + plusDays).toISOString();
 }
 
 /** Sorted distinct non-empty labels as select options; `keep` stays listed even if absent. */
@@ -48,14 +48,26 @@ function toIsoDay(d: Date): string {
  * the label shown, so only the text follows the UI language.
  */
 function distinctOptions(
-  labels: (string | null)[], keep: string, display: (fr: string) => string = l => l,
+  labels: (string | null)[], keep: string[], display: (fr: string) => string = l => l,
 ): { value: string; label: string }[] {
   const set = new Set(labels.filter((l): l is string => !!l));
-  if (keep) set.add(keep);
+  for (const k of keep) set.add(k);
   return [...set]
     .map(l => ({ value: l, label: display(l) }))
     .sort((a, b) => a.label.localeCompare(b.label));
 }
+
+/**
+ * Valeurs d'un filtre à choix multiple : `daf-filter` renvoie un tableau, parfois une chaîne,
+ * et un état mémorisé avant le choix multiple tient une seule chaîne ('' = tout).
+ */
+function many(v: unknown): string[] {
+  if (Array.isArray(v)) return v.filter((x): x is string => typeof x === 'string' && x !== '');
+  return typeof v === 'string' && v !== '' ? [v] : [];
+}
+
+/** Signaux mémorisés devenus des tableaux (choix multiple) : normalisés à la restauration. */
+const MULTI_KEYS = new Set(['departmentFilter', 'urgencyFilter']);
 
 
 /**
@@ -106,12 +118,13 @@ function distinctOptions(
 
     <!-- No status filter: every card here is already EN_ATTENTE by construction. The
          "Filtres" panel narrows by the same two signals as the KPI row instead — sourcing
-         progress and age — plus department, urgency and submission date. All client-side
-         on the fetched batch (up to 100 by default): the endpoint only takes a status. -->
+         progress and age — plus department, urgency and submission date. All applied by the
+         server before pagination: they cover the whole queue, not the loaded page. -->
     <daf-search-toolbar
       [placeholder]="'RECRUITMENT_VALIDATION.SEARCH_PLACEHOLDER' | translate"
-      [(value)]="searchQuery"
-      [debounce]="200"
+      [value]="searchQuery()"
+      (valueChange)="onSearch($event)"
+      [debounce]="300"
       [filterFields]="filterFields()"
       [filterConfig]="filterConfig()"
       (filterApply)="onFilterApply($event)"
@@ -259,10 +272,10 @@ export class RecruitmentValidationSectionComponent implements OnInit {
    *  break down since every card here is already EN_ATTENTE. */
   readonly candidateFilter = signal<'all' | 'none' | 'some'>('all');
   readonly ageFilter       = signal<'all' | 'old'>('all');
-  /** Department label ('' = all) — client-side on the fetched batch, like the two above. */
-  readonly departmentFilter = signal('');
-  /** Urgency level label ('' = all) — the summary carries only the label, no id. */
-  readonly urgencyFilter    = signal('');
+  /** Libellés de département cochés ([] = tous) — côté serveur, `department` répété. */
+  readonly departmentFilter = signal<string[]>([]);
+  /** Libellés d'urgence cochés ([] = tous) — le résumé ne porte que le libellé, pas l'id. */
+  readonly urgencyFilter    = signal<string[]>([]);
   /** Submission date range: one day or [from, to]; null = no bound. */
   readonly submittedFilter  = signal<Date[] | null>(null);
 
@@ -301,23 +314,27 @@ export class RecruitmentValidationSectionComponent implements OnInit {
     const s = this.pageState.restore('validation');
     if (!s) return;
     for (const [key, sig] of Object.entries(this.persisted)) {
-      if (key in s) sig.set(s[key]);
+      if (key in s) sig.set(MULTI_KEYS.has(key) ? many(s[key]) : s[key]);
     }
   }
 
-  /** Departments present in the fetched batch (plus the selected one, so it never vanishes). */
+  /** KPI + options des filtres de toute la file EN_ATTENTE (pays cochés), comptés par le serveur. */
+  private readonly summary = signal<RecruitmentDemandListSummary | null>(null);
+
+  /** Departments of the whole queue (plus the selected one, so it never vanishes). */
   private readonly departmentOptions = computed(() => {
     const en = this.translate.currentLang() === 'en';
-    const enByFr = new Map(this.demands().map(d => [d.department, d.departmentLabelEn] as const));
-    return distinctOptions(this.demands().map(d => d.department), this.departmentFilter(),
+    const depts = this.summary()?.departments ?? [];
+    const enByFr = new Map(depts.map(d => [d.labelFr, d.labelEn] as const));
+    return distinctOptions(depts.map(d => d.labelFr), this.departmentFilter(),
       fr => (en && enByFr.get(fr)) || fr);
   });
 
-  /** Urgency levels present in the fetched batch (plus the selected one). */
+  /** Urgency levels of the whole queue (plus the selected one). */
   private readonly urgencyOptions = computed(() => {
     this.translate.currentLang();
     const levels = this.urgencyLevels();
-    return distinctOptions(this.demands().map(d => d.urgencyLevelLabel), this.urgencyFilter(),
+    return distinctOptions(this.summary()?.urgencies ?? [], this.urgencyFilter(),
       fr => { const v = levels.find(l => l.labelFr === fr); return v ? adminLabel(v, this.translate) : fr; });
   });
 
@@ -349,7 +366,7 @@ export class RecruitmentValidationSectionComponent implements OnInit {
       {
         name: 'department',
         label: this.translate.instant('RECRUITMENT_DEMANDS.FORM.DEPARTMENT'),
-        type: 'select',
+        type: 'multiselect',
         searchable: true,
         placeholder: t('DEPARTMENT_ALL'),
         options: this.departmentOptions(),
@@ -357,7 +374,7 @@ export class RecruitmentValidationSectionComponent implements OnInit {
       {
         name: 'urgency',
         label: this.translate.instant('RECRUITMENT_DEMANDS.LIST.COL_URGENCY'),
-        type: 'select',
+        type: 'multiselect',
         placeholder: this.translate.instant('REQUESTS.LIST.FILTERS.URGENCY_ALL'),
         options: this.urgencyOptions(),
       },
@@ -382,8 +399,8 @@ export class RecruitmentValidationSectionComponent implements OnInit {
       initialValues: {
         candidates: [this.candidateFilter()],
         age:        [this.ageFilter()],
-        department: this.departmentFilter() ? [this.departmentFilter()] : [],
-        urgency:    this.urgencyFilter() ? [this.urgencyFilter()] : [],
+        department: this.departmentFilter(),
+        urgency:    this.urgencyFilter(),
         submitted:  this.submittedFilter(),
       },
     };
@@ -398,12 +415,36 @@ export class RecruitmentValidationSectionComponent implements OnInit {
     if (age === 'all' || age === 'old') {
       this.ageFilter.set(age);
     }
-    const department = result['department'];
-    this.departmentFilter.set(typeof department === 'string' ? department : '');
-    const urgency = result['urgency'];
-    this.urgencyFilter.set(typeof urgency === 'string' ? urgency : '');
+    this.departmentFilter.set(many(result['department']));
+    this.urgencyFilter.set(many(result['urgency']));
     const submitted = result['submitted'];
     this.submittedFilter.set(Array.isArray(submitted) && submitted.length ? submitted as Date[] : null);
+    this.page.set(0);
+    this.load();
+  }
+
+  /** Recherche (intitulé, département) : appliquée par le serveur sur toute la file. */
+  onSearch(value: string): void {
+    if (value === this.searchQuery()) return;
+    this.searchQuery.set(value);
+    this.page.set(0);
+    this.load();
+  }
+
+  /** Recherche + panneau Filtres, envoyés au serveur. */
+  private listFilter(): RecruitmentDemandListFilter {
+    const range = this.submittedFilter();
+    const candidates = this.candidateFilter();
+    return {
+      search: this.searchQuery().trim() || null,
+      candidates: candidates === 'all' ? null : candidates,
+      olderThanDays: this.ageFilter() === 'old' ? 7 : null,
+      departments: this.departmentFilter(),
+      urgencies: this.urgencyFilter(),
+      submittedFrom: range?.[0] ? localMidnightIso(range[0]) : null,
+      // One day = one-day range; end bound exclusive (next local midnight).
+      submittedBefore: range?.[0] ? localMidnightIso(range[1] ?? range[0], 1) : null,
+    };
   }
 
   readonly target     = signal<RecruitmentDemandSummary | null>(null);
@@ -412,55 +453,36 @@ export class RecruitmentValidationSectionComponent implements OnInit {
   comment = '';
   readonly commentError = signal('');
 
-  /** Candidate/age filters, then the search — the fetch itself is already scoped to
-   *  EN_ATTENTE (see `load`), so status never needs a pass here. */
-  readonly visibleDemands = computed(() => {
-    const q = this.searchQuery().trim().toLowerCase();
-    const candidates = this.candidateFilter();
-    const age = this.ageFilter();
-    const department = this.departmentFilter();
-    const urgency = this.urgencyFilter();
-    const range = this.submittedFilter();
-    const from = range?.[0] ? toIsoDay(range[0]) : null;
-    const to   = range?.[0] ? toIsoDay(range[1] ?? range[0]) : null; // one day = one-day range
-    const now = Date.now();
-    return this.demands().filter(d => {
-      if (candidates === 'none' && (d.candidateCount || 0) !== 0) return false;
-      if (candidates === 'some' && (d.candidateCount || 0) === 0) return false;
-      if (age === 'old' && !((now - new Date(d.submittedAt).getTime()) / 86400000 > 7)) return false;
-      if (department && d.department !== department) return false;
-      if (urgency && d.urgencyLevelLabel !== urgency) return false;
-      if (from) {
-        const day = d.submittedAt ? toIsoDay(new Date(d.submittedAt)) : null;
-        if (!day || day < from || day > to!) return false;
-      }
-      if (!q) return true;
-      return (d.jobExactTitle ?? d.jobTitle).toLowerCase().includes(q)
-        || (d.department ?? '').toLowerCase().includes(q);
-    });
-  });
+  /** The page as the server filtered it (EN_ATTENTE + search + panel), nothing left to do here. */
+  readonly visibleDemands = computed(() => this.demands());
 
   /**
-   * Counted from the fetched batch (like the Historique page's own KPI tiles), not the
-   * search-narrowed `visibleDemands` — the row describes the whole pending queue.
-   * "Sans candidat" and "> 7 jours" stand in for a status/SLA breakdown: every demand here
-   * is already EN_ATTENTE, so those don't apply, but sourcing progress and age do say
-   * which ones need attention first.
+   * Counted by the server on the WHOLE pending queue (not the loaded page, not narrowed by
+   * the search or the panel) — the row describes the queue. "Sans candidat" and "> 7 jours"
+   * stand in for a status/SLA breakdown: every demand here is already EN_ATTENTE.
    */
   readonly demandKpis = computed(() => {
-    const items = this.demands();
-    const now = Date.now();
+    const s = this.summary();
     return {
-      headcount:    items.reduce((sum, d) => sum + (d.headcount || 0), 0),
-      noCandidates: items.filter(d => (d.candidateCount || 0) === 0).length,
-      old:          items.filter(d => (now - new Date(d.submittedAt).getTime()) / 86400000 > 7).length,
+      total:        s?.total ?? 0,
+      headcount:    s?.headcount ?? 0,
+      noCandidates: s?.noCandidates ?? 0,
+      old:          s?.older ?? 0,
     };
   });
+
+  /** Cartes KPI + options des filtres : toute la file EN_ATTENTE des pays cochés. */
+  private loadSummary(): void {
+    this.svc.summaryByPays(this.pays(), 'EN_ATTENTE')
+      .pipe(catchError(() => of(null)))
+      .subscribe(s => { if (s) this.summary.set(s); });
+  }
 
   ngOnInit(): void {
     this.restoreState();
     this.loadedPays = this.pays();
     this.load();
+    this.loadSummary();
   }
 
   // ── Pays : les drapeaux cochés dans la navbar du shell ─────────────────────
@@ -482,6 +504,7 @@ export class RecruitmentValidationSectionComponent implements OnInit {
       this.loadedPays = pays;
       this.page.set(0);
       this.load();
+      this.loadSummary();
     });
   });
 
@@ -493,7 +516,7 @@ export class RecruitmentValidationSectionComponent implements OnInit {
     // Filtered server-side to EN_ATTENTE — the backend takes one exact status, and that's
     // exactly what this queue needs, so page/total/totalPages are all real counts here,
     // unlike the client-side approximation the multi-status "Demande" tabs fall back to.
-    this.svc.listByPays(this.pays(), 'EN_ATTENTE', this.page(), this.pageSize(), this.sort())
+    this.svc.listByPays(this.pays(), 'EN_ATTENTE', this.page(), this.pageSize(), this.sort(), this.listFilter())
       .pipe(catchError(() => of(null)))
       .subscribe(res => {
         if (seq !== this.loadSeq) return;
@@ -569,6 +592,7 @@ export class RecruitmentValidationSectionComponent implements OnInit {
         // "en cours" queue — it moves to the /rh/requests-history historique instead.
         this.demands.update(list => list.filter(x => x.id !== d.id));
         this.total.update(n => Math.max(0, n - 1));
+        this.loadSummary();
         this.notification.success(
           this.translate.instant(this.approving()
             ? 'RECRUITMENT_VALIDATION.APPROVE_SUCCESS'

@@ -1,4 +1,4 @@
-import { Component, Injector, Input, OnInit, TemplateRef, effect, inject, signal, untracked, viewChild } from '@angular/core';
+import { Component, Injector, Input, OnInit, TemplateRef, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { rememberPageState } from '../../core/page-state';
 import { injectHeaderPays } from '../../core/header-pays';
 import { ActivatedRoute } from '@angular/router';
@@ -11,6 +11,7 @@ import {
   PageHeaderComponent, PaginationComponent, SearchToolbarComponent, SearchToolbarFilterConfig,
   SortDirection, StatusBadgeComponent, TableAction, TableColumn, TableConfig, TableRow,
 } from '@khalilrebhiitec/daf360';
+import { AbsenceTabsComponent, absenceBreadcrumbs, absencePageMotion } from '../../shared/absence-tabs/absence-tabs';
 
 import { NotificationService } from '../../core/notification.service';
 import { UserStore } from '../../core/user.store';
@@ -23,6 +24,13 @@ import {
 import { errorMessage, etatVariant, formatMinutes, hhmm } from './autorisation-display';
 import { RequestHistoryComponent } from '../../shared/history/request-history.component';
 import { ExcelExportButtonComponent } from '../../shared/excel-export-button.component';
+import { RowActionsMenuComponent, rowMenuColumn } from '../../shared/row-actions-menu.component';
+
+/** A multi-select value as a clean array — also reads a single string (older saved state). */
+function many(v: unknown): string[] {
+  if (Array.isArray(v)) return v.filter((x): x is string => typeof x === 'string' && x !== '');
+  return typeof v === 'string' && v !== '' ? [v] : [];
+}
 
 /** Which queue this page is showing. */
 export type AutorisationScope = 'queue' | 'mine' | 'team' | 'global';
@@ -54,14 +62,16 @@ export type AutorisationScope = 'queue' | 'mine' | 'team' | 'global';
     PageComponent, PageHeaderComponent, MetricCardComponent, SearchToolbarComponent,
     PaginationComponent, DataTableComponent, DafCellDirective, StatusBadgeComponent,
     AvatarComponent, FormFieldComponent, TranslatePipe, DatePipe, NgTemplateOutlet,
+    AbsenceTabsComponent, RowActionsMenuComponent,
   ],
   template: `
-    <daf-page [loading]="firstLoad()" [kpis]="4">
+    <daf-page [loading]="firstLoad() && pageMotion() === 'slide'" [kpis]="4" [breadcrumbs]="true" [motion]="pageMotion()">
 
-      <!-- No icon on the page header: platform convention. -->
+      <!-- No icon on the page header: platform convention. Title = the family, the scope is the tab. -->
       <daf-page-header
-        [title]="titleKey() | translate"
-        [subtitle]="subtitleKey() | translate">
+        [title]="'NAV.AUTORISATIONS' | translate"
+        [subtitle]="subtitleKey() | translate"
+        [breadcrumbs]="breadcrumbs()">
       </daf-page-header>
 
       <!-- Counted over the whole scope by its own endpoint, never over the current page. -->
@@ -79,6 +89,9 @@ export type AutorisationScope = 'queue' | 'mine' | 'team' | 'global';
           [label]="'AUTORISATIONS.KPI.REFUSED' | translate" [value]="kpi()['REFUSE'] "
           [options]="{ icon: 'cancel', iconColor: 'text-danger', iconBg: 'bg-danger/10' }" />
       </section>
+
+      <!-- Les onglets de la page, sous les KPI de l'onglet ouvert. -->
+      <rh-absence-tabs />
 
       <daf-search-toolbar
         [placeholder]="'AUTORISATIONS.SEARCH' | translate"
@@ -136,6 +149,10 @@ export type AutorisationScope = 'queue' | 'mine' | 'team' | 'global';
                          [options]="{ variant: 'info', size: 'sm' }" />
             }
           </div>
+        </ng-template>
+
+        <ng-template dafCell="_actions" let-row>
+          <rh-row-actions [actions]="rowActions()" [row]="row" />
         </ng-template>
       </daf-data-table>
 
@@ -281,6 +298,10 @@ export type AutorisationScope = 'queue' | 'mine' | 'team' | 'global';
   `,
 })
 export class AutorisationListComponent implements OnInit {
+  /** « Autorisations › onglet actif » — the screens of the family are tabs of one page. */
+  readonly breadcrumbs = absenceBreadcrumbs();
+  readonly pageMotion = absencePageMotion();
+
   /**
    * Read from the route's `data.scope`, not bound as an @Input: rh-frontend calls
    * provideRouter(routes) WITHOUT withComponentInputBinding(), so a route-data binding would
@@ -304,7 +325,7 @@ export class AutorisationListComponent implements OnInit {
   readonly kpi = signal<AutorisationCounts>({});
 
   readonly search = signal('');
-  readonly etatFilter = signal<AutorisationEtat | null>(null);
+  readonly etatFilter = signal<AutorisationEtat[]>([]);   // multi-sélection (2026-12-29) ; vide = tous
   readonly fromFilter = signal<string | null>(null);
   readonly toFilter = signal<string | null>(null);
 
@@ -340,6 +361,8 @@ export class AutorisationListComponent implements OnInit {
       toFilter: this.toFilter, currentPage: this.currentPage, pageSize: this.pageSize,
       sortKey: this.sortKey, sortDir: this.sortDir,
     }, this.injector);
+    // Un état mémorisé avant la multi-sélection porte une chaîne : remis en tableau.
+    this.etatFilter.set(many(this.etatFilter()) as AutorisationEtat[]);
     this.refreshAll();
   }
 
@@ -374,7 +397,7 @@ export class AutorisationListComponent implements OnInit {
   exportExcel(): void {
     this.exporting.set(true);
     const f: AutorisationFilter = {
-      etat: this.etatFilter(), from: this.fromFilter(), to: this.toFilter(),
+      etat: this.etatFilter(), from: this.fromFilter(), to: this.toFilter(), search: this.search(),
       sort: this.sortKey(), dir: this.sortDir(), paysId: this.pays(),
     };
     this.svc.exportGlobal(f, this.translate.currentLang() ?? 'fr').subscribe({
@@ -389,7 +412,7 @@ export class AutorisationListComponent implements OnInit {
   private fetch(): Observable<AutorisationPage> {
     const lang = this.translate.currentLang() ?? 'fr';
     const f: AutorisationFilter = {
-      etat: this.etatFilter(), from: this.fromFilter(), to: this.toFilter(),
+      etat: this.etatFilter(), from: this.fromFilter(), to: this.toFilter(), search: this.search(),
       page: this.currentPage(), size: this.pageSize(),
       sort: this.sortKey(), dir: this.sortDir(),
       // Les drapeaux de la navbar ne bornent que la vue globale.
@@ -473,6 +496,7 @@ export class AutorisationListComponent implements OnInit {
       { key: 'etat', label: this.translate.instant('AUTORISATIONS.COL.STATE'),
         sortable: true, width: '190px' },
       { key: 'motifRefus', label: this.translate.instant('AUTORISATIONS.COL.MOTIF') },
+      rowMenuColumn(),
     );
     return cols;
   }
@@ -497,9 +521,11 @@ export class AutorisationListComponent implements OnInit {
       loading: this.loading(),
       skeletonRows: this.pageSize(),
       emptyMessage: this.translate.instant('AUTORISATIONS.EMPTY'),
-      actions: this.actions(),
     } as TableConfig;
   }
+
+  /** Actions de ligne, regroupées dans le menu ⋮ de la colonne `_actions`. */
+  protected readonly rowActions = computed(() => this.actions());
 
   /**
    * Row actions, by scope and by state.
@@ -580,7 +606,7 @@ export class AutorisationListComponent implements OnInit {
     const fields: FilterField[] = [{
       name: 'etat',
       label: this.translate.instant('AUTORISATIONS.COL.STATE'),
-      type: 'select',
+      type: 'multiselect',
       placeholder: this.translate.instant('AUTORISATIONS.FILTER.ALL'),
       options: (['EN_ATTENTE', 'VALIDE', 'REFUSE', 'ARCHIVE'] as AutorisationEtat[])
         .map(e => ({ value: e, label: this.translate.instant('AUTORISATIONS.ETAT.' + e) })),
@@ -602,9 +628,9 @@ export class AutorisationListComponent implements OnInit {
       applyLabel: this.translate.instant('AUTORISATIONS.FILTER.APPLY'),
       resetLabel: this.translate.instant('AUTORISATIONS.FILTER.RESET'),
       // Le panneau se remplit UNE fois (seed) : il doit naître avec les filtres restaurés
-      // (voir rememberPageState dans ngOnInit). Un `select` attend un `string[]`.
+      // (voir rememberPageState dans ngOnInit). Un `multiselect` attend un `string[]`.
       initialValues: {
-        etat: this.etatFilter() ? [this.etatFilter() as string] : [],
+        etat: [...this.etatFilter()],
         from: this.dateOf(this.fromFilter()),
         to:   this.dateOf(this.toFilter()),
       },
@@ -620,7 +646,7 @@ export class AutorisationListComponent implements OnInit {
 
   applyFilters(result: FilterResult): void {
     const one = (v: unknown) => Array.isArray(v) ? (v[0] ?? null) : (v ?? null);
-    this.etatFilter.set(one(result['etat']) as AutorisationEtat | null);
+    this.etatFilter.set(many(result['etat']) as AutorisationEtat[]);
     this.fromFilter.set(this.iso(one(result['from'])));
     this.toFilter.set(this.iso(one(result['to'])));
     this.currentPage.set(0);

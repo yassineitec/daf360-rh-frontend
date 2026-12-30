@@ -52,7 +52,7 @@
     @if (activeTab() === 'history') {
       <!-- Every step of every visible request, and who took it; a line opens the request. -->
       <rh-lifecycle-history-table
-        [source]="historySource"
+        [source]="historySource()"
         [labels]="historyLabels"
         [avatar]="historyAvatar"
         [cardView]="true"
@@ -93,7 +93,13 @@
             [columns]="columns()"
             [rows]="rows()"
             [config]="config()"
-            (rowClick)="onRowClick($event)" />
+            (sortChange)="onTableSort($event.key, $event.dir)"
+            (resetClick)="onTableSort('', null)"
+            (rowClick)="onRowClick($event)">
+            <ng-template dafCell="_actions" let-row>
+              <rh-row-actions [actions]="rowActions()" [row]="row" />
+            </ng-template>
+          </daf-data-table>
         }
       </div>
     }

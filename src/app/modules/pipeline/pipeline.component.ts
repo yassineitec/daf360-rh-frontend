@@ -38,6 +38,15 @@ type ViewMode = 'kanban' | 'list';
 /** Demand filter value for "no recruitment demand" — never a real demand id. */
 const SPONTANEOUS = 'SPONTANEOUS';
 
+/**
+ * Valeur d'un filtre multi-sélection : `daf-filter` rend un tableau, parfois une chaîne ;
+ * un état mémorisé avant le passage en multi peut encore tenir une chaîne seule.
+ */
+function many(v: unknown): string[] {
+  if (Array.isArray(v)) return v.filter((x): x is string => typeof x === 'string' && x !== '');
+  return typeof v === 'string' && v !== '' ? [v] : [];
+}
+
 /** Minimum fit-score choices of the filter panel (percent). */
 const MIN_FIT_OPTIONS = [50, 70, 85];
 
@@ -135,9 +144,10 @@ export class PipelineComponent implements OnInit {
   // ── View state (survives a view-mode switch) ───────────────────────────────
   readonly viewMode          = signal<ViewMode>('kanban');
   readonly search            = signal('');
-  readonly stageFilter       = signal('');
-  /** Demand id as a string, `SPONTANEOUS`, or '' = all. */
-  readonly demandFilter      = signal('');
+  /** Étapes cochées ([] = toutes). */
+  readonly stageFilter       = signal<string[]>([]);
+  /** Demand ids as strings and/or `SPONTANEOUS` ([] = all). */
+  readonly demandFilter      = signal<string[]>([]);
   /** Minimum fit score as a string ('' = no minimum) — the panel's select value. */
   readonly minFitFilter      = signal('');
   /** Only cards flagged urgent (start date inside the backend's urgent window). */
@@ -184,8 +194,8 @@ export class PipelineComponent implements OnInit {
     // A stage remembered under the old column keys (SCREENING, ENTRETIEN…) would empty the
     // board: start from « all » instead.
     const known = (k: string | null) => !!k && BOARD_STAGES.some(st => st.key === k);
-    this.stageFilter.set(known(s.stageFilter) ? s.stageFilter : '');
-    this.demandFilter.set(s.demandFilter);
+    this.stageFilter.set(many(s.stageFilter).filter(known));
+    this.demandFilter.set(many(s.demandFilter));
     this.minFitFilter.set(s.minFitFilter);
     this.urgentOnly.set(s.urgentOnly);
     this.columnSortDirs.set(s.columnSortDirs);
@@ -228,8 +238,8 @@ export class PipelineComponent implements OnInit {
       (!term ||
         [c.fullName, c.poste, c.email, c.location, ...(c.skills ?? [])]
           .some(v => (v ?? '').toString().toLowerCase().includes(term))) &&
-      (!demand ||
-        (demand === SPONTANEOUS ? c.demandId == null : String(c.demandId ?? '') === demand)) &&
+      (!demand.length ||
+        (c.demandId == null ? demand.includes(SPONTANEOUS) : demand.includes(String(c.demandId)))) &&
       (minFit == null || (c.fitScore ?? 0) >= minFit) &&
       (!urgentOnly || c.isUrgent);
 
@@ -237,7 +247,7 @@ export class PipelineComponent implements OnInit {
 
     return BOARD_STAGES.map(s => {
       const dir = dirs[s.key] ?? 'desc';
-      const candidates = stage && stage !== s.key ? [] : all.filter(c => candidatureStage(c) === s.key);
+      const candidates = stage.length && !stage.includes(s.key) ? [] : all.filter(c => candidatureStage(c) === s.key);
       const { labelKey, ...rest } = s;
       return {
         ...rest,
@@ -281,14 +291,14 @@ export class PipelineComponent implements OnInit {
       {
         name: 'stage',
         label: t('PIPELINE.COL_STAGE'),
-        type: 'select',
+        type: 'multiselect',
         placeholder: t('PIPELINE.FILTERS.ALL_STAGES'),
         options: BOARD_STAGES.map(s => ({ value: s.key, label: t(s.labelKey) })),
       },
       {
         name: 'demand',
         label: t('PIPELINE.FILTERS.DEMAND'),
-        type: 'select',
+        type: 'multiselect',
         searchable: true,
         placeholder: t('PIPELINE.FILTERS.ALL_DEMANDS'),
         options: [
@@ -340,8 +350,8 @@ export class PipelineComponent implements OnInit {
       triggerLabel: t('PIPELINE.FILTERS.TRIGGER'),
       align:        'right',
       initialValues: {
-        stage:  this.stageFilter()  ? [this.stageFilter()]  : [],
-        demand: this.demandFilter() ? [this.demandFilter()] : [],
+        stage:  this.stageFilter(),
+        demand: this.demandFilter(),
         minFit: this.minFitFilter() ? [this.minFitFilter()] : [],
         urgent: this.urgentOnly(),
       },
@@ -363,8 +373,8 @@ export class PipelineComponent implements OnInit {
 
   applyFilters(result: FilterResult): void {
     const str = (key: string) => typeof result[key] === 'string' ? result[key] as string : '';
-    this.stageFilter.set(str('stage'));
-    this.demandFilter.set(str('demand'));
+    this.stageFilter.set(many(result['stage']));
+    this.demandFilter.set(many(result['demand']));
     this.minFitFilter.set(str('minFit'));
     this.urgentOnly.set(result['urgent'] === true);
   }

@@ -4,13 +4,14 @@ import {
 import { injectAdminViewPays, loadPerPays } from '../admin-view-pays';
 import {
   ButtonComponent, FormFieldComponent, SelectComponent, SelectOption,
-  StatusBadgeComponent, DataTableComponent, DafCellDirective, TableColumn, TableConfig, TableRow,
+  StatusBadgeComponent, DataTableComponent, DafCellDirective, TableAction, TableColumn, TableConfig, TableRow,
   ModalService, PermissionService, SearchToolbarComponent,
 } from '@khalilrebhiitec/daf360';
 import { BreakService } from './break.service';
 import { BreakLegalRuleDto, CreateBreakLegalRuleRequest } from './break.model';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { rankIn, searchRows } from '../../../shared/table-sort.utils';
+import { RowActionsMenuComponent, rowMenuColumn } from '../../../shared/row-actions-menu.component';
 import { adminLabel } from '../../../shared/utils/admin-label.utils';
 import { rememberAdminState } from '../admin-section-state';
 
@@ -20,6 +21,7 @@ import { rememberAdminState } from '../admin-section-state';
   imports: [
     ButtonComponent, FormFieldComponent, SelectComponent, SearchToolbarComponent,
     StatusBadgeComponent, DataTableComponent, DafCellDirective, TranslatePipe,
+    RowActionsMenuComponent,
   ],
   template: `
 <div>
@@ -115,6 +117,9 @@ import { rememberAdminState } from '../admin-section-state';
     <ng-template dafCell="deductionMin" let-row>
       <daf-badge [label]="row['deductionMin'] + ' ' + ('ADMIN.regimes.common.minUnit' | translate)" [options]="{ variant: 'teal' }" />
     </ng-template>
+    <ng-template dafCell="_actions" let-row>
+      <rh-row-actions [actions]="rowActions()" [row]="row" />
+    </ng-template>
   </daf-data-table>
   </div>
 </div>
@@ -178,6 +183,7 @@ export class LegalRulesAdminComponent {
       // The start date (ISO — string order is date order).
       { key: 'effective', label: this.translate.instant('ADMIN.regimes.legal.columns.effective'), sortable: true,
         sortAccessor: (row) => r(row).effectiveFrom?.slice(0, 10) || null },
+      rowMenuColumn(),
     ];
   });
 
@@ -236,13 +242,18 @@ export class LegalRulesAdminComponent {
       showReset:         true,
       resetLabel:        t('REQUESTS.TABLE.RESET'),
       sortLabel:         t('REQUESTS.TABLE.SORT_BY'),
-      actions: [{
-        id: 'delete', icon: 'delete', variant: 'danger',
-        tooltip: this.translate.instant('ADMIN.regimes.common.delete'),
-        hidden: () => !this.perms.has('ADMIN_BREAKS'),
-        onClick: (row: TableRow) => this.removeRule((row['_source'] as BreakLegalRuleDto).id),
-      }],
     };
+  });
+
+  /** Actions de ligne, regroupées dans le menu ⋮ de la colonne `_actions`. */
+  readonly rowActions = computed<TableAction[]>(() => {
+    this.translate.currentLang();
+    return [{
+      id: 'delete', icon: 'delete', variant: 'danger',
+      tooltip: this.translate.instant('ADMIN.regimes.common.delete'),
+      hidden: () => !this.perms.has('ADMIN_BREAKS'),
+      onClick: (row: TableRow) => this.removeRule((row['_source'] as BreakLegalRuleDto).id),
+    }];
   });
 
   // Form fields

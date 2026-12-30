@@ -13,8 +13,9 @@ export interface OffboardingListState {
   scope:        DepartureReason | null;
   viewMode:     'kanban' | 'list';
   search:       string;
-  statusFilter: string;
-  reasonFilter: string;
+  /** Statuts et motifs cochés (multi-sélection) ; vide = tous. */
+  statusFilter: string[];
+  reasonFilter: string[];
   lastDayRange: Date[] | null;
   lateOnly:     boolean;
   tableSort:    OffboardingSort | null;

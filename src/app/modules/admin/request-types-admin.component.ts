@@ -9,14 +9,15 @@ import {
   SelectComponent, SelectOption,
   FormFieldComponent,
   ButtonComponent,
-  StatusBadgeComponent, DataTableComponent, DafCellDirective, SortDirection,
+  StatusBadgeComponent, DataTableComponent, DafCellDirective, SortDirection, TableAction,
   TableColumn, TableConfig, TableRow, PaginationComponent, ModalService, ModalRef,
   SearchToolbarComponent, SearchToolbarFilterConfig, FilterField, FilterResult,
 } from '@khalilrebhiitec/daf360';
+import { RowActionsMenuComponent, rowMenuColumn } from '../../shared/row-actions-menu.component';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { TableSort, searchRows, sortByColumn, toTableSort } from '../../shared/table-sort.utils';
 import { rememberAdminState } from './admin-section-state';
-import { activeOptions, adminFilterConfig, filterValue, matchesBool, seedSelect } from './admin-filters';
+import { activeOptions, adminFilterConfig, filterValue, filterValues, matchesBool, seedSelect } from './admin-filters';
 import { PageGuideComponent } from '../../shared/guide/page-guide.component';
 import { GuideStep } from '../../shared/guide/page-guide.types';
 
@@ -61,7 +62,7 @@ const PAGE_SIZE = 5;
   standalone: true,
   imports: [
     SpinnerComponent, SelectComponent, FormFieldComponent, ButtonComponent,
-    StatusBadgeComponent, DataTableComponent, DafCellDirective, PaginationComponent,
+    StatusBadgeComponent, DataTableComponent, DafCellDirective, PaginationComponent, RowActionsMenuComponent,
     SearchToolbarComponent, TranslatePipe, PageGuideComponent,
   ],
   template: `
@@ -129,6 +130,9 @@ const PAGE_SIZE = 5;
       <daf-data-table #typesTable [columns]="columns()" [rows]="rows()" [config]="tableConfig()"
                       (sortChange)="onSortChange($event.key, $event.dir)"
                       (resetClick)="onSortChange('', null)">
+        <ng-template dafCell="_actions" let-row>
+          <rh-row-actions [actions]="rowActions()" [row]="row" />
+        </ng-template>
         <ng-template dafCell="paysId" let-row>
           <span class="rta-pays">
             @if (paysFlag(row['paysId']); as flag) { <span [class]="flag"></span> }
@@ -443,6 +447,8 @@ export class RequestTypesAdminComponent {
       { key: 'acceptanceAction', label: this.translate.instant('ADMIN.catalog.requestTypes.colAction'), sortable: true },
       { key: 'defaultSlaDays', label: this.translate.instant('ADMIN.catalog.requestTypes.colSla'), align: 'center', sortable: true },
       { key: 'isActive', label: this.translate.instant('ADMIN.catalog.requestTypes.colActive'), align: 'center', sortable: true },
+      // Menu ⋮ des actions de ligne (rowActions).
+      rowMenuColumn(),
     ];
   });
 
@@ -466,20 +472,25 @@ export class RequestTypesAdminComponent {
       // Rows are one client-side page; this component sorts the whole list (sortByColumn).
       manualSort:        true,
       ...(sort ? { defaultSort: sort } : {}),
-      actions: !this.canEdit() ? [] : [
-        {
-          id: 'edit', icon: 'edit',
-          tooltip: this.translate.instant('ADMIN.catalog.requestTypes.actionEdit'),
-          onClick: (row: TableRow) => this.openEdit(row['_source'] as RequestTypeCatalog),
-        },
-        {
-          id: 'deactivate', icon: 'toggle_on',
-          tooltip: this.translate.instant('ADMIN.catalog.requestTypes.actionDeactivate'),
-          hidden: (row: TableRow) => !(row['_source'] as RequestTypeCatalog).isActive,
-          onClick: (row: TableRow) => this.deactivate(row['_source'] as RequestTypeCatalog),
-        },
-      ],
     };
+  });
+
+  /** Actions de ligne, dans le menu ⋮ de la dernière colonne (`rh-row-actions`). */
+  readonly rowActions = computed<TableAction[]>(() => {
+    this.translate.currentLang();
+    return !this.canEdit() ? [] : [
+      {
+        id: 'edit', icon: 'edit',
+        tooltip: this.translate.instant('ADMIN.catalog.requestTypes.actionEdit'),
+        onClick: (row: TableRow) => this.openEdit(row['_source'] as RequestTypeCatalog),
+      },
+      {
+        id: 'deactivate', icon: 'toggle_on',
+        tooltip: this.translate.instant('ADMIN.catalog.requestTypes.actionDeactivate'),
+        hidden: (row: TableRow) => !(row['_source'] as RequestTypeCatalog).isActive,
+        onClick: (row: TableRow) => this.deactivate(row['_source'] as RequestTypeCatalog),
+      },
+    ];
   });
 
   // Pagination — 5 per page
@@ -488,8 +499,8 @@ export class RequestTypesAdminComponent {
   readonly sort = signal<TableSort | null>(null);
   /** Toolbar search — filters the whole list, before sort and paging. */
   readonly searchQuery = signal('');
-  /** Filtres du panneau « Filtrer » ('' = pas de filtre) — appliqués avec la recherche, avant tri et pagination. */
-  readonly categoryFilter = signal('');
+  /** Filtres du panneau « Filtrer » ('' ou liste vide = pas de filtre) — appliqués avec la recherche, avant tri et pagination. */
+  readonly categoryFilter = signal<string[]>([]);
   readonly approvalFilter = signal('');
   readonly activeFilter   = signal('');
 
@@ -506,7 +517,7 @@ export class RequestTypesAdminComponent {
     // Les catégories connues, plus toute autre présente dans les données (code inconnu → lui-même).
     const cats = [...new Set([...CATEGORIES, ...this.types().map(x => x.category).filter(Boolean)])];
     return [
-      { name: 'category', label: t('ADMIN.catalog.requestTypes.colCategory'), type: 'select',
+      { name: 'category', label: t('ADMIN.catalog.requestTypes.colCategory'), type: 'multiselect',
         placeholder: t('ADMIN.filters.allFem'),
         options: cats.map(c => ({ value: c, label: this.categoryLabel(c) })) },
       { name: 'approvalLevel', label: t('ADMIN.catalog.requestTypes.colApproval'), type: 'select',
@@ -519,14 +530,14 @@ export class RequestTypesAdminComponent {
   readonly filterConfig = computed<SearchToolbarFilterConfig>(() => {
     this.translate.currentLang();
     return adminFilterConfig(this.translate, {
-      category:      seedSelect(this.categoryFilter()),
+      category:      filterValues(this.categoryFilter()),
       approvalLevel: seedSelect(this.approvalFilter()),
       active:        seedSelect(this.activeFilter()),
     });
   });
 
   applyFilters(r: FilterResult): void {
-    this.categoryFilter.set(filterValue(r['category']));
+    this.categoryFilter.set(filterValues(r['category']));
     this.approvalFilter.set(filterValue(r['approvalLevel']));
     this.activeFilter.set(filterValue(r['active']));
     this.currentPage.set(0);
@@ -536,9 +547,10 @@ export class RequestTypesAdminComponent {
   readonly filteredTypes = computed(() => {
     this.translate.currentLang();
     const suffix = this.translate.instant('ADMIN.catalog.requestTypes.slaSuffix');
-    const cat = this.categoryFilter(), lvl = this.approvalFilter(), act = this.activeFilter();
+    // filterValues : l'état mémorisé peut encore être une valeur unique.
+    const cats = filterValues(this.categoryFilter()), lvl = this.approvalFilter(), act = this.activeFilter();
     const list = this.types().filter(t =>
-      (!cat || t.category === cat) && (!lvl || t.approvalLevel === lvl) && matchesBool(t.isActive, act));
+      (!cats.length || cats.includes(t.category)) && (!lvl || t.approvalLevel === lvl) && matchesBool(t.isActive, act));
     return searchRows(list, this.searchQuery(), t => [
       t.typeCode, this.typeName(t), this.categoryLabel(t.category), t.approvalLevel, t.defaultSlaDays + suffix,
       this.multiPays() ? this.paysLabel(t.paysId) : null,

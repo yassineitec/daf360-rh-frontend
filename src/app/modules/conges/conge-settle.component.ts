@@ -11,6 +11,7 @@ import {
   PageHeaderComponent, PaginationComponent, SearchToolbarComponent, SelectComponent,
   SelectOption, ToolbarAction,
 } from '@khalilrebhiitec/daf360';
+import { AbsenceTabsComponent, absenceBreadcrumbs, absencePageMotion } from '../../shared/absence-tabs/absence-tabs';
 
 import { NotificationService } from '../../core/notification.service';
 import { ProfileService } from '../profiles/profile.service';
@@ -74,21 +75,22 @@ const GUIDE_STEPS: GuideStep[] = [
     MultiDatePickerComponent, ButtonComponent, FileUploadComponent,
     CongesTableSectionComponent, CongesCardsSectionComponent, CongeDetailComponent,
     TranslatePipe,
-    PageGuideComponent,
+    PageGuideComponent, AbsenceTabsComponent,
   ],
   template: `
-    <daf-page [loading]="firstLoad()" [kpis]="4">
+    <daf-page [loading]="firstLoad() && pageMotion() === 'slide'" [kpis]="4" [breadcrumbs]="true" [motion]="pageMotion()">
 
       <!-- No icon on the page header: platform convention.
            The primary action lives in the header's own pageActions slot — the page's one
            creating act belongs beside its title, not among the filters that only narrow what
            is already there. -->
       <daf-page-header data-guide="header"
-        [title]="'CONGES.SETTLE.TITLE' | translate"
-        [subtitle]="'CONGES.SETTLE.SUBTITLE' | translate">
+        [title]="'NAV.REGULARISATIONS' | translate"
+        [subtitle]="'CONGES.SETTLE.SUBTITLE' | translate"
+        [breadcrumbs]="breadcrumbs()">
         <ng-container pageActions>
           <daf-button
-            [options]="{ variant: 'primary', iconStart: 'post_add',
+            [options]="{ variant: 'teal', iconStart: 'post_add',
                          label: ('CONGES.SETTLE.NEW' | translate),
                          disabled: working() }"
             (onClick)="openForm()" />
@@ -110,6 +112,9 @@ const GUIDE_STEPS: GuideStep[] = [
           [label]="'CONGES.KPI.REFUSED' | translate" [value]="kpi().refused"
           [options]="{ icon: 'cancel', iconColor: 'text-danger', iconBg: 'bg-danger/10' }" />
       </section>
+
+      <!-- Les onglets de la page, sous les KPI de l'onglet ouvert. -->
+      <rh-absence-tabs />
 
       <div data-guide="toolbar">
       <daf-search-toolbar
@@ -282,6 +287,10 @@ const GUIDE_STEPS: GuideStep[] = [
   `,
 })
 export class CongeSettleComponent extends CongeListBase implements OnInit {
+  /** « Congés › onglet actif » — the screens of the family are tabs of one page. */
+  readonly breadcrumbs = absenceBreadcrumbs();
+  readonly pageMotion = absencePageMotion();
+
   readonly guideSteps = GUIDE_STEPS;
 
   /** Table view only (undefined in cards view) — its `daf-data-table` goes to the toolbar's `[table]`. */

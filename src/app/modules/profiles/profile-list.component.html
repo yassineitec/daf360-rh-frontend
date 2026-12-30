@@ -16,8 +16,8 @@
     [title]="'PROFILES.LIST.TITLE' | translate"
     [subtitle]="'PROFILES.LIST.SUBTITLE' | translate" />
 
-  <!-- All four come from /employees/stats and follow the pays filter only: the search
-       and the other filters leave them alone. -->
+  <!-- All four come from /employees/stats, with the list's criteria (pays, search, panel
+       filters): they count the whole filtered result, every page included. -->
   <section class="grid grid-cols-4 gap-2 sm:gap-6" data-guide="kpis">
     <daf-metric-card
       [label]="'PROFILES.KPI.TOTAL' | translate"

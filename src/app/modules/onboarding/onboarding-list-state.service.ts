@@ -6,7 +6,8 @@ import { OnboardingSort } from './sections/onboarding-table-section.component';
 export interface OnboardingListState {
   viewMode:        'grid' | 'list';
   search:          string;
-  statusFilter:    string;
+  /** Statuts cochés (multi-sélection) ; vide = tous. */
+  statusFilter:    string[];
   draftFilter:     '' | 'WITH_DRAFT' | 'NO_DRAFT';
   startRange:      Date[] | null;
   // Plus d'`entityFilter` : le pays vient des drapeaux de la navbar (2026-11-23).

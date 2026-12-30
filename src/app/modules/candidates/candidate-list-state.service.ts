@@ -4,9 +4,9 @@ import { clearOnModuleExit } from '../../core/module-zone';
 /** Tout ce qui décrit la liste des candidats (`/rh/candidates/list`) telle que l'utilisateur l'a laissée. */
 export interface CandidateListState {
   search:           string;
-  statusFilter:     string;
-  departmentFilter: string;
-  demandFilter:     string;
+  statusFilter:     string[];
+  departmentFilter: string[];
+  demandFilter:     string[];
   createdRange:     Date[] | null;
   sort:             string | null;
   page:             number;

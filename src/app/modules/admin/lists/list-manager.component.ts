@@ -1,6 +1,7 @@
 import { BodyPortalDirective } from '../../../shared/body-portal.directive';
 import { NgTemplateOutlet } from '@angular/common';
 import { Component, TemplateRef, computed, effect, inject, input, OnInit, signal, untracked, viewChild } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { forkJoin, of, catchError, map } from 'rxjs';
 import { CountryPickerService } from '../../../core/country-picker.service';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -8,7 +9,7 @@ import { FormsModule } from '@angular/forms';
 import { injectHeaderPays } from '../../../core/header-pays';
 import {
   ButtonComponent, CheckboxComponent, DafCellDirective, DataTableComponent,
-  FormFieldComponent, SortDirection, TableColumn, TableConfig, TableRow, StatusBadgeComponent,
+  FormFieldComponent, SortDirection, TableAction, TableColumn, TableConfig, TableRow, StatusBadgeComponent,
   PaginationComponent, PaginationConfig, ModalService, ModalRef,
   SearchToolbarComponent, SelectComponent, type SelectOption, TabsComponent, type TabItem,
   type FilterField, type FilterResult, type SearchToolbarFilterConfig,
@@ -26,13 +27,17 @@ import {
 import { UserStore } from '../../../core/user.store';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { TableSort, searchRows, sortByColumn, toTableSort } from '../../../shared/table-sort.utils';
+import { RowActionsMenuComponent, rowMenuColumn } from '../../../shared/row-actions-menu.component';
 import { adminLabel } from '../../../shared/utils/admin-label.utils';
 import { rememberAdminState } from '../admin-section-state';
 import { activeOptions, adminFilterConfig, filterValue, matchesBool, seedSelect, yesNoOptions } from '../admin-filters';
 import { PageGuideComponent } from '../../../shared/guide/page-guide.component';
+import { SoldeCongeAdminComponent } from './solde-conge-admin.component';
 import { GuideStep } from '../../../shared/guide/page-guide.types';
 
 const PAGE_SIZE = 10;
+/** Id de l'onglet « Solde congé » dans la barre daf-tabs (aucun id de liste n'est non numérique). */
+const SOLDE_TAB_ID = 'solde-conge';
 
 /** Guide of the « Listes configurables » card, started from « Aide & guides ». */
 const GUIDE_STEPS: GuideStep[] = [
@@ -108,6 +113,7 @@ const LIST_VALUE_SORT: Record<string, (v: ListValue) => string | number | null> 
     ButtonComponent, FormFieldComponent, CheckboxComponent, StatusBadgeComponent,
     PaginationComponent, SearchToolbarComponent, SelectComponent, TabsComponent, TranslatePipe, PageGuideComponent,
     NgTemplateOutlet, DrawerComponent, ActivityFeedComponent, ContractTypeConfigFormComponent,
+    RowActionsMenuComponent, SoldeCongeAdminComponent,
   ],
   templateUrl: './list-manager.component.html',
   styleUrl: './list-manager.component.scss',
@@ -208,6 +214,8 @@ export class ListManagerComponent implements OnInit {
 
   listTypes       = signal<ListType[]>([]);
   selectedType    = signal<ListType | null>(null);
+  /** Onglet « Solde congé » ouvert (acquisition mensuelle par pays) à la place d'une liste. */
+  readonly soldeOpen = signal(false);
 
   /** Panneau « Activité » de la liste ouverte. */
   readonly activityLogOpen = signal(false);
@@ -247,16 +255,26 @@ export class ListManagerComponent implements OnInit {
   /** The list strip (lib daf-tabs: one scrollable line). A system list carries the lock icon. */
   readonly listTypeTabs = computed<TabItem[]>(() => {
     this.translate.currentLang();
-    return this.listTypes().map(t => ({
-      id: String(t.id),
-      label: this.typeLabel(t),
-      ...(t.isSystem ? { icon: 'lock' } : {}),
-    }));
+    return [
+      ...this.listTypes().map(t => ({
+        id: String(t.id),
+        label: this.typeLabel(t),
+        ...(t.isSystem ? { icon: 'lock' } : {}),
+      })),
+      // « Solde congé » : pas une liste de valeurs, l'acquisition mensuelle par pays (V166).
+      { id: SOLDE_TAB_ID, label: this.translate.instant('ADMIN.soldeConge.TAB') },
+    ];
   });
 
+  /** Onglet actif de la barre : « Solde congé » prime sur la liste restée sélectionnée. */
+  readonly activeListTab = computed(() =>
+    this.soldeOpen() ? SOLDE_TAB_ID : (this.selectedType() ? String(this.selectedType()!.id) : ''));
+
   onListTypeTab(id: string): void {
+    if (id === SOLDE_TAB_ID) { this.openSolde(); return; }
     const type = this.listTypes().find(t => String(t.id) === id);
-    if (type && type.id !== this.selectedType()?.id) this.selectType(type);
+    // Retour depuis « Solde congé » sur la même liste : selectType referme l'onglet solde.
+    if (type && (this.soldeOpen() || type.id !== this.selectedType()?.id)) this.selectType(type);
   }
 
   /**
@@ -370,6 +388,7 @@ export class ListManagerComponent implements OnInit {
       ...(this.isPerPaysView()
         ? [{ key: 'scope', label: this.translate.instant('ADMIN.data.lists.COL_SCOPE'), sortable: false }]
         : []),
+      rowMenuColumn(),
     ];
   });
 
@@ -382,6 +401,7 @@ export class ListManagerComponent implements OnInit {
   private readonly memory = rememberAdminState('lists', {
     selectedType: this.selectedType, searchQuery: this.searchQuery, currentPage: this.currentPage, sort: this.sort,
     activeFilter: this.activeFilter, systemFilter: this.systemFilter, scopeFilter: this.scopeFilter,
+    soldeOpen: this.soldeOpen,
   });
 
   readonly totalPages = computed(() => Math.max(1, Math.ceil(this.filteredValues().length / PAGE_SIZE)));
@@ -427,38 +447,46 @@ export class ListManagerComponent implements OnInit {
       // Rows are one client-side page; this component sorts the whole list (sortByColumn).
       manualSort:        true,
       ...(sort ? { defaultSort: sort } : {}),
-      actions: [
-        {
-          id: 'save', icon: 'check', variant: 'default',
-          tooltip: this.translate.instant('ADMIN.data.lists.SAVE'),
-          hidden: (row: TableRow) => this.editingId() !== (row['_source'] as ListValue).id,
-          disabled: () => this.editForm.invalid,
-          onClick: (row: TableRow) => this.saveEdit(row['_source'] as ListValue),
-        },
-        {
-          id: 'cancel', icon: 'close',
-          tooltip: this.translate.instant('ADMIN.data.lists.CANCEL'),
-          hidden: (row: TableRow) => this.editingId() !== (row['_source'] as ListValue).id,
-          onClick: () => this.cancelEdit(),
-        },
-        {
-          id: 'edit', icon: 'edit',
-          tooltip: this.translate.instant('ADMIN.data.lists.EDIT'),
-          hidden: (row: TableRow) => this.editingId() === (row['_source'] as ListValue).id,
-          // « Type de contrat » : une seule modale (infos + décisions) ; ailleurs, édition en ligne.
-          onClick: (row: TableRow) => this.isContractTypeList()
-            ? this.openTypeEditModal(row['_source'] as ListValue)
-            : this.startEdit(row['_source'] as ListValue),
-        },
-        {
-          id: 'delete', icon: 'delete', variant: 'danger',
-          tooltip: this.translate.instant('ADMIN.data.lists.DELETE'),
-          hidden: (row: TableRow) => this.editingId() === (row['_source'] as ListValue).id,
-          disabled: (row: TableRow) => (row['_source'] as ListValue).isSystem,
-          onClick: (row: TableRow) => this.confirmDeleteValue(row['_source'] as ListValue),
-        },
-      ],
     };
+  });
+
+  /**
+   * Actions de ligne, regroupées dans le menu ⋮ de la colonne `_actions`. « Enregistrer » se
+   * grise d'après `editFormStatus` (signal) : le menu suit la validité du formulaire en ligne.
+   */
+  readonly rowActions = computed<TableAction[]>(() => {
+    this.translate.currentLang();
+    return [
+      {
+        id: 'save', icon: 'check', variant: 'default',
+        tooltip: this.translate.instant('ADMIN.data.lists.SAVE'),
+        hidden: (row: TableRow) => this.editingId() !== (row['_source'] as ListValue).id,
+        disabled: () => this.editFormStatus() === 'INVALID',
+        onClick: (row: TableRow) => this.saveEdit(row['_source'] as ListValue),
+      },
+      {
+        id: 'cancel', icon: 'close',
+        tooltip: this.translate.instant('ADMIN.data.lists.CANCEL'),
+        hidden: (row: TableRow) => this.editingId() !== (row['_source'] as ListValue).id,
+        onClick: () => this.cancelEdit(),
+      },
+      {
+        id: 'edit', icon: 'edit',
+        tooltip: this.translate.instant('ADMIN.data.lists.EDIT'),
+        hidden: (row: TableRow) => this.editingId() === (row['_source'] as ListValue).id,
+        // « Type de contrat » : une seule modale (infos + décisions) ; ailleurs, édition en ligne.
+        onClick: (row: TableRow) => this.isContractTypeList()
+          ? this.openTypeEditModal(row['_source'] as ListValue)
+          : this.startEdit(row['_source'] as ListValue),
+      },
+      {
+        id: 'delete', icon: 'delete', variant: 'danger',
+        tooltip: this.translate.instant('ADMIN.data.lists.DELETE'),
+        hidden: (row: TableRow) => this.editingId() === (row['_source'] as ListValue).id,
+        disabled: (row: TableRow) => (row['_source'] as ListValue).isSystem,
+        onClick: (row: TableRow) => this.confirmDeleteValue(row['_source'] as ListValue),
+      },
+    ];
   });
 
   readonly paginationConfig: PaginationConfig = {
@@ -485,6 +513,9 @@ export class ListManagerComponent implements OnInit {
     isActive:  [true],
     decisionAction: [''],
   });
+
+  /** Statut du formulaire d'édition en ligne, en signal : grise « Enregistrer » du menu ⋮. */
+  private readonly editFormStatus = toSignal(this.editForm.statusChanges, { initialValue: this.editForm.status });
 
   /** The selected list is « Décision de contrat » — its values carry an action. */
   readonly isDecisionList = computed(() => this.selectedType()?.code === DECISION_LIST_CODE);
@@ -894,19 +925,27 @@ export class ListManagerComponent implements OnInit {
           this.selectedType.set(restored);
           this.loadValues(restored.id, false);
           if (restored.code === CONTRACT_TYPE_LIST_CODE) { this.loadTypeConfigs(); this.loadDecisionChoices(); }
-        } else if (types.length) this.selectType(types[0]);
+        } else if (types.length && !this.soldeOpen()) this.selectType(types[0]);
       },
       error: () => { this.error.set(this.translate.instant('ADMIN.data.lists.ERR_LOAD_TYPES')); this.loadingTypes.set(false); },
     });
   }
 
   selectType(type: ListType): void {
+    this.soldeOpen.set(false);
     this.selectedType.set(type);
     this.modalRef?.close();
     this.editingId.set(null);
     this.searchQuery.set('');   // a search typed for one list means nothing in the next
     this.loadValues(type.id);
     if (type.code === CONTRACT_TYPE_LIST_CODE) { this.loadTypeConfigs(); this.loadDecisionChoices(); }
+  }
+
+  /** Onglet « Solde congé » : ferme l'édition en cours de la liste ouverte. */
+  openSolde(): void {
+    this.modalRef?.close();
+    this.editingId.set(null);
+    this.soldeOpen.set(true);
   }
 
   openAddForm(): void {

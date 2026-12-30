@@ -60,7 +60,9 @@ export interface TeletravailPage {
 export interface TeletravailFilter {
   /** Drapeaux de la navbar (`179,64`) — vue « global » seulement ; absent = tout le périmètre. */
   paysId?: string;
-  etat?: TeletravailEtat | null;
+  etat?: TeletravailEtat[] | null;   // multi-sélection : paramètre répété, vide = tous
+  /** Barre de recherche : nom du collaborateur ou motif, appliqué par le serveur sur toute la liste. */
+  search?: string | null;
   from?: string | null;
   to?: string | null;
   page?: number;

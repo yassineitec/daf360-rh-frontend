@@ -82,9 +82,12 @@ export interface InternListRow {
   actualEndDate: string | null; status: InternshipStatus | null;
 }
 
-/** Query of `GET /interns`. `paysId` = navbar flags (`179,64`); `archived: true` = archived ones included. */
+/**
+ * Query of `GET /interns`. `paysId` = navbar flags (`179,64`); `archived: true` = archived ones included.
+ * Type, département, encadrant : une ou plusieurs valeurs (paramètres répétés), vide = aucun filtre.
+ */
 export interface InternFilter {
-  q?: string; typeId?: number | null; departmentId?: number | null; supervisorId?: number | null;
+  q?: string; typeIds?: number[]; departmentIds?: number[]; supervisorIds?: number[];
   status?: InternshipStatus[]; from?: string | null; to?: string | null; archived?: boolean; paysId?: string;
 }
 
@@ -115,9 +118,12 @@ export interface InternshipDashboard {
   upcomingDays: number;
 }
 
-/** Query of `GET /documents`. `q` = name, first name, matricule or file name. */
+/**
+ * Query of `GET /documents`. `q` = name, first name, matricule or file name.
+ * Type, stagiaire, stage : une ou plusieurs valeurs (paramètres répétés), vide = aucun filtre.
+ */
 export interface DocumentFilter {
-  typeId?: number | null; internId?: number | null; internshipId?: number | null; q?: string; paysId?: string;
+  typeIds?: number[]; internIds?: number[]; internshipIds?: number[]; q?: string; paysId?: string;
 }
 
 /** `SupervisorOptionDto` — active employees of the caller's scope. */

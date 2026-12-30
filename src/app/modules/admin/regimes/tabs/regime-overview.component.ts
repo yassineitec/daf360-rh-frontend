@@ -5,12 +5,13 @@ import { NgClass } from '@angular/common';
 import {
   AvatarCell, BadgeCell, BadgeOptions, ButtonComponent, CardComponent, CheckboxComponent,
   DafCellDirective, DataTableComponent, FormFieldComponent, SelectComponent, SelectOption,
-  SortDirection, TableColumn, TableConfig, TableRow, PaginationComponent, ModalService, ModalRef,
+  SortDirection, TableAction, TableColumn, TableConfig, TableRow, PaginationComponent, ModalService, ModalRef,
   PermissionService, SearchToolbarComponent, MultiDatePickerComponent,
 } from '@khalilrebhiitec/daf360';
 import { dateToIso, isoToDate } from '../regime-dates';
 import { RegimeService } from '../regime.service';
 import { TableSort, rankIn, searchRows, sortByColumn, toTableSort } from '../../../../shared/table-sort.utils';
+import { RowActionsMenuComponent, rowMenuColumn } from '../../../../shared/row-actions-menu.component';
 import {
   RegimeOverviewStats, EmployeeRegimeOverview, WorkingTimeRegime,
   AssignEmployeeOverrideRequest,
@@ -28,6 +29,7 @@ type SourceFilter = 'ALL' | 'SEASONAL' | 'EMPLOYEE_OVERRIDE' | 'ROLE_ASSIGNMENT'
     NgClass, DataTableComponent, DafCellDirective,
     ButtonComponent, CardComponent, CheckboxComponent, FormFieldComponent, SelectComponent,
     PaginationComponent, SearchToolbarComponent, TranslatePipe, MultiDatePickerComponent,
+    RowActionsMenuComponent,
   ],
   templateUrl: './regime-overview.component.html',
   styleUrl: './regime-overview.component.scss',
@@ -193,6 +195,7 @@ export class RegimeOverviewComponent implements OnChanges {
       { key: 'role', label: this.translate.instant('ADMIN.regimes.overview.columns.role'), sortable: true },
       { key: 'regime', label: this.translate.instant('ADMIN.regimes.overview.columns.regime'), sortable: true },
       { key: 'source', label: this.translate.instant('ADMIN.regimes.overview.columns.source'), type: 'badge', sortable: true },
+      rowMenuColumn(),
     ];
   });
 
@@ -249,13 +252,18 @@ export class RegimeOverviewComponent implements OnChanges {
       // Rows are one client-side page; this component sorts the whole list (sortByColumn).
       manualSort:        true,
       ...(sort ? { defaultSort: sort } : {}),
-      actions: [{
+    };
+  });
+
+  /** Actions de ligne, regroupées dans le menu ⋮ de la colonne `_actions`. */
+  readonly rowActions = computed<TableAction[]>(() => {
+    this.translate.currentLang();
+    return [{
         id: 'edit', icon: 'edit',
         tooltip: this.translate.instant('ADMIN.regimes.common.edit'),
         hidden: () => !this.perms.has('ADMIN_REGIMES'),
         onClick: (row: TableRow) => this.openEmployeePanel(row['_source'] as EmployeeRegimeOverview),
-      }],
-    };
+      }];
   });
 
   ngOnChanges(changes: SimpleChanges): void {

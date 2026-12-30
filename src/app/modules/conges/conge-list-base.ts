@@ -13,6 +13,12 @@ export const PAGE_SIZE_OPTIONS = [10, 20, 50, 100];
 
 export type ViewMode = 'grid' | 'list';
 
+/** A multi-select value as a clean array — also reads a single string (older saved state). */
+export function many(v: unknown): string[] {
+  if (Array.isArray(v)) return v.filter((x): x is string => typeof x === 'string' && x !== '');
+  return typeof v === 'string' && v !== '' ? [v] : [];
+}
+
 /** The four states, in the order the KPI row shows them. */
 export const ETATS: DemandeEtat[] = ['EN_ATTENTE', 'VALIDE', 'REFUSE', 'ARCHIVE'];
 
@@ -50,8 +56,9 @@ export abstract class CongeListBase {
   /** Cards by default, as on /rh/missions and /rh/billeterie — one habit across the module. */
   readonly viewMode = signal<ViewMode>('grid');
   readonly search = signal('');
-  readonly etat = signal<DemandeEtat | null>(null);
-  readonly type = signal<string | null>(null);
+  /** Multi-sélection (2026-12-29) : états et types cochés ; vide = tous. */
+  readonly etat = signal<DemandeEtat[]>([]);
+  readonly type = signal<string[]>([]);
   readonly from = signal<string | null>(null);
   readonly to = signal<string | null>(null);
   readonly currentPage = signal(0);
@@ -78,6 +85,9 @@ export abstract class CongeListBase {
       from: this.from, to: this.to, currentPage: this.currentPage, pageSize: this.pageSize,
       sortKey: this.sortKey, sortDir: this.sortDir, ...extra,
     }, this.injector);
+    // Un état mémorisé avant la multi-sélection porte une chaîne : remis en tableau.
+    this.etat.set(many(this.etat()) as DemandeEtat[]);
+    this.type.set(many(this.type()));
   }
 
   /** The selectable leave types, for the filter dropdown. Fetched, never hardcoded. */
@@ -202,14 +212,14 @@ export abstract class CongeListBase {
       {
         name: 'etat',
         label: t('CONGES.FILTER.ETAT'),
-        type: 'select',
+        type: 'multiselect',
         placeholder: t('CONGES.FILTER.ALL'),
         options: ETATS.map((e) => ({ value: e, label: t('CONGES.ETAT.' + e) })),
       },
       {
         name: 'type',
         label: t('CONGES.FILTER.TYPE'),
-        type: 'select',
+        type: 'multiselect',
         searchable: true,
         placeholder: t('CONGES.FILTER.ALL'),
         options: this.types().map((x) => ({ value: x.value, label: x.label })),
@@ -228,11 +238,10 @@ export abstract class CongeListBase {
       resetLabel: t('CONGES.FILTER.RESET'),
       triggerLabel: t('CONGES.FILTER.TRIGGER'),
       align: 'right',
-      // The panel seeds ONCE (`ensureSeed`), and a `select` wants its internal shape —
-      // a `string[]`, not a bare string, or the control reads back empty (§10b).
+      // The panel seeds ONCE (`ensureSeed`), and a `multiselect` wants a `string[]` (§10b).
       initialValues: {
-        etat: this.etat() ? [this.etat() as string] : [],
-        type: this.type() ? [this.type() as string] : [],
+        etat: [...this.etat()],
+        type: [...this.type()],
         period: this.periodValue(),
       },
     };
@@ -260,7 +269,7 @@ export abstract class CongeListBase {
 
   readonly emptyMessage = computed(() => {
     this.translate.currentLang();
-    const filtered = !!this.search().trim() || !!this.etat() || !!this.type() || !!this.from();
+    const filtered = !!this.search().trim() || this.etat().length > 0 || this.type().length > 0 || !!this.from();
     return this.translate.instant(filtered ? 'CONGES.EMPTY_FILTERED' : this.scopeKey() + '.EMPTY');
   });
 
@@ -274,8 +283,8 @@ export abstract class CongeListBase {
   }
 
   applyFilters(result: FilterResult): void {
-    this.etat.set(this.scalar(result['etat']) as DemandeEtat | null);
-    this.type.set(this.scalar(result['type']));
+    this.etat.set(many(result['etat']) as DemandeEtat[]);
+    this.type.set(many(result['type']));
     const period = result['period'];
     if (Array.isArray(period) && period.length === 2) {
       this.from.set(this.toIso(period[0] as Date));
@@ -286,12 +295,6 @@ export abstract class CongeListBase {
     }
     this.currentPage.set(0);
     this.reload();
-  }
-
-  /** A `select` emits a scalar, a `multiselect` an array — normalise and treat '' as unset. */
-  private scalar(v: unknown): string | null {
-    const raw = Array.isArray(v) ? v[0] : v;
-    return raw == null || raw === '' ? null : String(raw);
   }
 
   /**

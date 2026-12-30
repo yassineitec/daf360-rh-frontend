@@ -31,6 +31,9 @@
                          (rowClick)="roleSelected.emit($event['_source'])"
                          (sortChange)="onSortChange($event.key, $event.dir)"
                          (resetClick)="onSortChange('', null)">
+          <ng-template dafCell="_actions" let-row>
+            <rh-row-actions [actions]="rowActions()" [row]="row" />
+          </ng-template>
           <ng-template dafCell="name" let-row>
             <span class="rl-item-name" [class.rl-active]="selectedRoleId() === row['_source'].id">{{ row['name'] }}</span>
           </ng-template>

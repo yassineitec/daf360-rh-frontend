@@ -8,9 +8,10 @@ import { HOLIDAY_CALENDAR_CONFIG_KEY, ParameterSet } from './models/admin.model'
 import { SpinnerComponent } from '../../shared/spinner.component';
 import {
   FormFieldComponent, ButtonComponent,
-  DataTableComponent, DafCellDirective, SortDirection, TableColumn, TableConfig, TableRow,
+  DataTableComponent, DafCellDirective, SortDirection, TableAction, TableColumn, TableConfig, TableRow,
   PaginationComponent, PaginationConfig, ModalService, ModalRef, SearchToolbarComponent, SelectComponent,
 } from '@khalilrebhiitec/daf360';
+import { RowActionsMenuComponent, rowMenuColumn } from '../../shared/row-actions-menu.component';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { TableSort, searchRows, sortByColumn, toTableSort } from '../../shared/table-sort.utils';
 import { rememberAdminState } from './admin-section-state';
@@ -41,7 +42,7 @@ const PARAMETER_SORT: Record<string, (p: ParameterSet) => string | number | null
   selector: 'app-parameters-admin',
   standalone: true,
   imports: [
-    SpinnerComponent, FormFieldComponent, ButtonComponent, DataTableComponent, DafCellDirective,
+    SpinnerComponent, FormFieldComponent, ButtonComponent, DataTableComponent, DafCellDirective, RowActionsMenuComponent,
     PaginationComponent, SearchToolbarComponent, SelectComponent, TranslatePipe, PageGuideComponent,
   ],
   template: `
@@ -112,6 +113,9 @@ const PARAMETER_SORT: Record<string, (p: ParameterSet) => string | number | null
       <daf-data-table #paramsTable [columns]="columns()" [rows]="rows()" [config]="tableConfig()"
         (sortChange)="onSortChange($event.key, $event.dir)"
         (resetClick)="onSortChange('', null)">
+        <ng-template dafCell="_actions" let-row>
+          <rh-row-actions [actions]="rowActions()" [row]="row" />
+        </ng-template>
         <ng-template dafCell="cle" let-row>
           <span class="key-cell">{{ row['_source'].cle }}</span>
         </ng-template>
@@ -297,6 +301,8 @@ export class ParametersAdminComponent {
       { key: 'valeur',      label: this.t.instant('ADMIN.data.parameters.VALUE'), sortable: true },
       { key: 'description', label: this.t.instant('ADMIN.data.parameters.DESCRIPTION'), sortable: true },
       { key: 'updatedAt',   label: this.t.instant('ADMIN.data.parameters.COL_UPDATED'), sortable: true },
+      // Menu ⋮ des actions de ligne (rowActions).
+      rowMenuColumn(),
     ];
   });
 
@@ -365,33 +371,38 @@ export class ParametersAdminComponent {
       // Rows are one client-side page; this component sorts the whole list (sortByColumn).
       manualSort:        true,
       ...(sort ? { defaultSort: sort } : {}),
-      actions: !this.canEdit() ? [] : [
-        {
-          id: 'save', icon: 'check',
-          tooltip: this.t.instant('ADMIN.data.parameters.SAVE'),
-          hidden: (row: TableRow) => this.editingId() !== (row['_source'] as ParameterSet).id,
-          onClick: (row: TableRow) => this.saveEdit(row['_source'] as ParameterSet),
-        },
-        {
-          id: 'cancel', icon: 'close',
-          tooltip: this.t.instant('ADMIN.data.parameters.CANCEL'),
-          hidden: (row: TableRow) => this.editingId() !== (row['_source'] as ParameterSet).id,
-          onClick: () => this.editingId.set(null),
-        },
-        {
-          id: 'edit', icon: 'edit',
-          tooltip: this.t.instant('ADMIN.data.parameters.EDIT'),
-          hidden: (row: TableRow) => this.editingId() === (row['_source'] as ParameterSet).id,
-          onClick: (row: TableRow) => this.startEdit(row['_source'] as ParameterSet),
-        },
-        {
-          id: 'delete', icon: 'delete', variant: 'danger',
-          tooltip: this.t.instant('ADMIN.data.parameters.DELETE_SHORT'),
-          hidden: (row: TableRow) => this.editingId() === (row['_source'] as ParameterSet).id,
-          onClick: (row: TableRow) => this.del(row['_source'] as ParameterSet),
-        },
-      ],
     };
+  });
+
+  /** Actions de ligne, dans le menu ⋮ de la dernière colonne (`rh-row-actions`). */
+  readonly rowActions = computed<TableAction[]>(() => {
+    this.t.currentLang();
+    return !this.canEdit() ? [] : [
+      {
+        id: 'save', icon: 'check',
+        tooltip: this.t.instant('ADMIN.data.parameters.SAVE'),
+        hidden: (row: TableRow) => this.editingId() !== (row['_source'] as ParameterSet).id,
+        onClick: (row: TableRow) => this.saveEdit(row['_source'] as ParameterSet),
+      },
+      {
+        id: 'cancel', icon: 'close',
+        tooltip: this.t.instant('ADMIN.data.parameters.CANCEL'),
+        hidden: (row: TableRow) => this.editingId() !== (row['_source'] as ParameterSet).id,
+        onClick: () => this.editingId.set(null),
+      },
+      {
+        id: 'edit', icon: 'edit',
+        tooltip: this.t.instant('ADMIN.data.parameters.EDIT'),
+        hidden: (row: TableRow) => this.editingId() === (row['_source'] as ParameterSet).id,
+        onClick: (row: TableRow) => this.startEdit(row['_source'] as ParameterSet),
+      },
+      {
+        id: 'delete', icon: 'delete', variant: 'danger',
+        tooltip: this.t.instant('ADMIN.data.parameters.DELETE_SHORT'),
+        hidden: (row: TableRow) => this.editingId() === (row['_source'] as ParameterSet).id,
+        onClick: (row: TableRow) => this.del(row['_source'] as ParameterSet),
+      },
+    ];
   });
 
   readonly paginationConfig: PaginationConfig = {

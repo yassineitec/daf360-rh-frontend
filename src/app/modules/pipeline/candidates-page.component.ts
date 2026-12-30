@@ -1,4 +1,5 @@
-import { Component, OnInit, computed, inject } from '@angular/core';
+import { Component, OnInit, computed, effect, inject, untracked } from '@angular/core';
+import { injectHeaderPays } from '../../core/header-pays';
 import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { filter, map, startWith } from 'rxjs';
@@ -76,7 +77,23 @@ export class CandidatesPageComponent implements OnInit {
     return candidatesBreadcrumbs(this.translate, this.activeTab());
   });
 
+  /**
+   * The KPI row sits above every tab: a flag change reloads it whatever the tab (only the
+   * Kanban used to, so Historique / Archivés kept the previous countries' figures).
+   */
+  private readonly pays = injectHeaderPays();
+  private shownPays: string | undefined | null = null;
+  private readonly followHeaderPays = effect(() => {
+    const pays = this.pays();
+    untracked(() => {
+      if (this.shownPays === null || pays === this.shownPays) return;
+      this.shownPays = pays;
+      this.state.reload();
+    });
+  });
+
   ngOnInit(): void {
+    this.shownPays = this.pays();
     this.state.reload();
   }
 

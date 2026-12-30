@@ -1,41 +1,23 @@
 import { Routes } from '@angular/router';
-import { permissionGuard } from '@khalilrebhiitec/daf360';
+import { absenceLegacyRoutes } from '../../shared/absence-tabs/absence-tabs';
 
 /**
- * Télétravail, inside the RH module — the same four queues as the autorisations.
+ * Télétravail, inside the RH module — ONE page, its screens are tabs of it (`?tab=`), see
+ * shared/absence-tabs. Each tab is shown only to whom holds one of its codes (the codes its
+ * former route demanded, the ones its API enforces); the parent route in app.routes carries
+ * their union.
  *
- * Each route demands the permission its API enforces. The codes are the CONGÉ codes,
- * unchanged: the timesheet gated télétravail on exactly the same set, so nobody needs a
- * grant and nobody gains a right.
- *
- * The employee's own REQUEST FORM is not here: it lives on the shell's self-service page.
+ * The employee's own REQUEST FORM is not here: it lives on the shell's self-service page,
+ * which is where an employee looks for things they do rather than things they administer.
  */
 export const TELETRAVAIL_ROUTES: Routes = [
-  { path: '', pathMatch: 'full', redirectTo: 'queue' },
   {
-    path: 'queue',
-    canActivate: [permissionGuard],
-    // Review RH-043: the queue exists to decide, and PUT /{id}/decision demands RESPONSE_LEAVE;
-    // GET_LEAVES (one's own absences) opened it to buttons that answered 403.
-    data: { permissions: ['RESPONSE_LEAVE'], scope: 'queue' },
-    loadComponent: () => import('./teletravail-list.component').then(m => m.TeletravailListComponent),
+    path: '',
+    pathMatch: 'full',
+    data: { family: 'teletravail' },
+    loadComponent: () =>
+      import('../../shared/absence-tabs/absence-page.component').then(m => m.AbsencePageComponent),
   },
-  {
-    path: 'mine',
-    canActivate: [permissionGuard],
-    data: { permissions: ['ADD_LEAVE', 'GET_LEAVES'], scope: 'mine' },
-    loadComponent: () => import('./teletravail-list.component').then(m => m.TeletravailListComponent),
-  },
-  {
-    path: 'team',
-    canActivate: [permissionGuard],
-    data: { permissions: ['GET_EMPLOYEES_LEAVES'], scope: 'team' },
-    loadComponent: () => import('./teletravail-list.component').then(m => m.TeletravailListComponent),
-  },
-  {
-    path: 'global',
-    canActivate: [permissionGuard],
-    data: { permissions: ['GET_GLOBAL_LEAVES'], scope: 'global' },
-    loadComponent: () => import('./teletravail-list.component').then(m => m.TeletravailListComponent),
-  },
+  // Former per-screen URLs (notifications, home shortcuts, guides) → the page, on that tab.
+  ...absenceLegacyRoutes('teletravail'),
 ];

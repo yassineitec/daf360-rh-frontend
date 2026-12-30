@@ -10,7 +10,7 @@ export interface ItProvisioningHistoryState {
   startRange:        Date[] | null;
   profileFilter:     string[];
   positionFilter:    string[];
-  completedByFilter: string;
+  completedByFilter: string[];
   sort:              ProvisioningSort | null;
   page:              number;
   pageSize:          number;

@@ -2,10 +2,11 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, output, un
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
   BadgeCell, DafCellDirective, DataTableComponent, StatusBadgeComponent,
-  TableColumn, TableConfig, TableRow,
+  TableAction, TableColumn, TableConfig, TableRow,
 } from '@khalilrebhiitec/daf360';
 
 import { statusBadge } from '../../../shared/status-badge.utils';
+import { RowActionsMenuComponent, rowMenuColumn } from '../../../shared/row-actions-menu.component';
 import { OnboardingListItem } from '../onboarding.model';
 import { initialsOf, isoDate, lastUpdated } from '../onboarding-display';
 import { avatarUrl } from '../../../shared/utils/avatar.utils';
@@ -32,16 +33,13 @@ export interface OnboardingSort {
  * survives a grid ↔ list round trip. Reset only emits `resetClick`, so the page's sort is
  * cleared on it too.
  *
- * The row action is a library `config.actions` entry, not a projected `_actions` column:
- * under `resizableColumns` (fixed layout) the lib sizes its own actions column, whereas a
- * `width: '1%'` cell collapses to a few pixels — and it would show up, unnamed, in the
- * column picker.
+ * L'action de ligne est dans le menu ⋮ (`rh-row-actions`) de la colonne `rowMenuColumn()`.
  */
 @Component({
   selector: 'rh-onboarding-table-section',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DataTableComponent, DafCellDirective, StatusBadgeComponent, TranslatePipe],
+  imports: [DataTableComponent, DafCellDirective, StatusBadgeComponent, TranslatePipe, RowActionsMenuComponent],
   host: { class: 'block' },
   template: `
     <daf-data-table
@@ -74,6 +72,10 @@ export interface OnboardingSort {
         </div>
       </ng-template>
 
+      <ng-template dafCell="_actions" let-row>
+        <rh-row-actions [actions]="rowActions()" [row]="row" />
+      </ng-template>
+
     </daf-data-table>
   `,
 })
@@ -104,6 +106,7 @@ export class OnboardingTableSectionComponent {
       { key: 'expectedStartDate', label: t('ONBOARDING.LIST.COL_START'), sortable: true },
       { key: 'status',            label: t('ONBOARDING.LIST.COL_STATUS'), sortable: true },
       { key: 'maj',               label: t('ONBOARDING.LIST.COL_UPDATED'), sortable: true },
+      rowMenuColumn(),
     ];
   });
 
@@ -151,11 +154,17 @@ export class OnboardingTableSectionComponent {
       sortLabel:         t('REQUESTS.TABLE.SORT_BY'),
       manualSort:        true,
       ...(sort ? { defaultSort: sort } : {}),
-      actions: [
-        { id: 'complete', icon: 'edit_note', tooltip: t('ONBOARDING.LIST.COMPLETE'),
-          onClick: (row) => this.open.emit((row['_source'] as OnboardingListItem).candidateId) },
-      ],
     };
+  });
+
+  /** Actions de ligne, dans le menu ⋮ de la colonne `_actions`. */
+  protected readonly rowActions = computed<TableAction[]>(() => {
+    this.translate.currentLang();
+    const t = (k: string) => this.translate.instant(k);
+    return [
+      { id: 'complete', icon: 'edit_note', tooltip: t('ONBOARDING.LIST.COMPLETE'),
+        onClick: (row) => this.open.emit((row['_source'] as OnboardingListItem).candidateId) },
+    ];
   });
 
   /**

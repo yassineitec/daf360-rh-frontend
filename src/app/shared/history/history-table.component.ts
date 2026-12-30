@@ -8,10 +8,11 @@ import {
 } from '@khalilrebhiitec/daf360';
 import type {
   BadgeCell, BadgeVariant, FilterField, FilterResult, SearchToolbarFilterConfig,
-  SortDirection, TableColumn, TableConfig, TableRow,
+  SortDirection, TableAction, TableColumn, TableConfig, TableRow,
 } from '@khalilrebhiitec/daf360';
 
 import { DafModalComponent } from '../daf-modal.component';
+import { RowActionsMenuComponent, rowMenuColumn } from '../row-actions-menu.component';
 import { TableSort, searchRows, sortByColumn, toTableSort } from '../table-sort.utils';
 import { saveBlob } from '../utils/file-download.utils';
 import { NotificationService } from '../../core/notification.service';
@@ -94,7 +95,7 @@ interface View {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     SearchToolbarComponent, DataTableComponent, DafCellDirective, PaginationComponent,
-    ButtonComponent, DafModalComponent,
+    ButtonComponent, DafModalComponent, RowActionsMenuComponent,
   ],
   host: { class: 'block' },
   // Styles du mode « fil » en CSS du composant (pas de classes Tailwind neuves : le CSS
@@ -188,13 +189,13 @@ interface View {
       <!-- Domaines en un clic (synchronisés avec le filtre « Domaine »). -->
       @if (categoryChips().length > 1) {
         <div class="flex flex-wrap gap-2" role="group" [attr.aria-label]="l.colCategory">
-          <button type="button" class="feed-chip" [class.feed-chip--on]="!category()"
-                  [attr.aria-pressed]="!category()" (click)="setCategory('')">
+          <button type="button" class="feed-chip" [class.feed-chip--on]="!category().length"
+                  [attr.aria-pressed]="!category().length" (click)="setCategory('')">
             {{ l.all }} <span class="feed-chip__count">{{ entries().length }}</span>
           </button>
           @for (c of categoryChips(); track c.value) {
-            <button type="button" class="feed-chip" [class.feed-chip--on]="category() === c.value"
-                    [attr.aria-pressed]="category() === c.value" (click)="setCategory(c.value)">
+            <button type="button" class="feed-chip" [class.feed-chip--on]="category().includes(c.value)"
+                    [attr.aria-pressed]="category().includes(c.value)" (click)="setCategory(c.value)">
               <span class="feed-chip__dot" [style.background]="c.color"></span>
               {{ c.label }} <span class="feed-chip__count">{{ c.count }}</span>
             </button>
@@ -357,6 +358,10 @@ interface View {
             <span class="text-on-surface-variant">—</span>
           }
         </ng-template>
+
+        <ng-template dafCell="_actions" let-row>
+          <rh-row-actions [actions]="rowActions()" [row]="row" />
+        </ng-template>
       </daf-data-table>
 
       @if (sortedViews().length > 0) {
@@ -470,8 +475,9 @@ export class HistoryTableComponent {
   private readonly notify    = inject(NotificationService);
 
   readonly search    = signal('');
-  readonly category  = signal('');
-  readonly eventType = signal('');
+  /** Domaines / événements cochés (multi-sélection) ; vide = tous. */
+  readonly category  = signal<string[]>([]);
+  readonly eventType = signal<string[]>([]);
   readonly periode   = signal<Date[] | null>(null);
 
   // ── Labels ──────────────────────────────────────────────────────────────
@@ -523,9 +529,9 @@ export class HistoryTableComponent {
   readonly filterFields = computed<FilterField[]>(() => {
     const l = this.labels();
     return [
-      { name: 'category',  label: l.colCategory, type: 'select',
+      { name: 'category',  label: l.colCategory, type: 'multiselect',
         placeholder: this.label('ALL_CATEGORIES'), options: this.categoryOptions() },
-      { name: 'eventType', label: l.colEvent, type: 'select',
+      { name: 'eventType', label: l.colEvent, type: 'multiselect',
         placeholder: this.label('ALL_EVENTS'), searchable: true, options: this.eventOptions() },
       { name: 'periode',   label: this.label('FILTER_PERIOD'), type: 'daterange' },
     ];
@@ -540,16 +546,16 @@ export class HistoryTableComponent {
       resetLabel:   this.label('RESET'),
       triggerLabel: this.label('FILTERS'),
       initialValues: {
-        category:  this.category()  ? [this.category()]  : [],
-        eventType: this.eventType() ? [this.eventType()] : [],
+        category:  this.category(),
+        eventType: this.eventType(),
         periode:   this.periode(),
       },
     };
   });
 
   onFilter(r: FilterResult): void {
-    this.category.set(this.asFilterValue(r, 'category'));
-    this.eventType.set(this.asFilterValue(r, 'eventType'));
+    this.category.set(this.asFilterValues(r, 'category'));
+    this.eventType.set(this.asFilterValues(r, 'eventType'));
     const periode = r['periode'];
     this.periode.set(Array.isArray(periode) && periode.length ? periode as Date[] : null);
     this.page.set(0);
@@ -562,11 +568,11 @@ export class HistoryTableComponent {
     this.feedShown.set(FEED_PAGE);
   }
 
-  /** A `daf-filter` select is `string[]` inside and a scalar when emitted. */
-  private asFilterValue(r: FilterResult, key: string): string {
+  /** Un multiselect de `daf-filter` rend un tableau (parfois une chaîne seule) : toujours `string[]`. */
+  private asFilterValues(r: FilterResult, key: string): string[] {
     const v = r[key];
-    if (Array.isArray(v)) return (v[0] as string) ?? '';
-    return typeof v === 'string' ? v : '';
+    if (Array.isArray(v)) return v.filter((x): x is string => typeof x === 'string' && x !== '');
+    return typeof v === 'string' && v ? [v] : [];
   }
 
   // ── Sort and pagination (client-side, over ALL filtered rows) ────────────
@@ -601,6 +607,7 @@ export class HistoryTableComponent {
       { key: 'event',    label: l.colEvent,    type: 'custom', sortable: true },
       { key: 'user',     label: l.colUser,     type: 'text', sortable: true },
       { key: 'details',  label: this.label('COL_DETAILS'), type: 'custom' },
+      rowMenuColumn(),
     ];
   });
 
@@ -624,8 +631,8 @@ export class HistoryTableComponent {
     const from = periode?.length ? toIsoDay(periode[0]) : null;
     const to   = periode?.length ? toIsoDay(periode[1] ?? periode[0]) : null;
     const kept = this.views().filter(v => {
-      if (cat && v.entry.category !== cat) return false;
-      if (ev && v.entry.eventType !== ev) return false;
+      if (cat.length && !cat.includes(v.entry.category)) return false;
+      if (ev.length && !ev.includes(v.entry.eventType)) return false;
       if (from && to) {
         const day = toIsoDay(new Date(v.entry.performedAt));
         if (day < from || day > to) return false;
@@ -681,13 +688,18 @@ export class HistoryTableComponent {
       showReset:    true,
       resetLabel:   this.label('RESET'),
       manualSort:   true,
-      actions: [{
+    };
+  });
+
+  /** Actions de ligne, regroupées dans le menu ⋮ de la colonne `_actions`. */
+  readonly rowActions = computed<TableAction[]>(() => {
+    this.labels();
+    return [{
         id:      'view',
         icon:    'visibility',
         tooltip: this.label('VIEW'),
         onClick: (row: TableRow) => this.openDetail(row),
-      }],
-    };
+      }];
   });
 
   // ── Fil d'activité (mode `feed`) ─────────────────────────────────────────
@@ -713,7 +725,7 @@ export class HistoryTableComponent {
   });
 
   setCategory(code: string): void {
-    this.category.set(code);
+    this.category.set(code ? [code] : []);
     this.feedShown.set(FEED_PAGE);
   }
 

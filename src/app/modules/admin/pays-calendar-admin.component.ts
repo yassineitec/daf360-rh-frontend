@@ -3,7 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { inHeaderPays, injectHeaderPays } from '../../core/header-pays';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
-  BadgeCell, ButtonComponent, DafCellDirective, DataTableComponent,
+  ActionMenuItem, BadgeCell, ButtonComponent, DafCellDirective, DataTableComponent,
   SearchToolbarComponent, SelectComponent, SelectOption, StatusBadgeComponent,
   TableColumn, TableConfig, TableRow,
 } from '@khalilrebhiitec/daf360';
@@ -12,7 +12,7 @@ import { rememberAdminState } from './admin-section-state';
 
 import { environment } from '../../../environments/environment';
 import { DafModalComponent } from '../../shared/daf-modal.component';
-import { TableActionComponent } from '../../shared/table-action.component';
+import { RowActionsMenuComponent, rowMenuColumn } from '../../shared/row-actions-menu.component';
 import { NotificationService } from '../../core/notification.service';
 import { PageGuideComponent } from '../../shared/guide/page-guide.component';
 import { GuideStep } from '../../shared/guide/page-guide.types';
@@ -77,7 +77,7 @@ const DAYS = [
   standalone: true,
   imports: [
     DataTableComponent, DafCellDirective, StatusBadgeComponent, ButtonComponent,
-    SearchToolbarComponent, SelectComponent, DafModalComponent, TableActionComponent, TranslatePipe,
+    SearchToolbarComponent, SelectComponent, DafModalComponent, RowActionsMenuComponent, TranslatePipe,
     PageGuideComponent,
   ],
   template: `
@@ -124,11 +124,7 @@ const DAYS = [
         </ng-template>
 
         <ng-template dafCell="_actions" let-row>
-          <div class="flex items-center justify-end gap-2">
-            <rh-table-action id="edit" icon="edit_calendar"
-                             [tooltip]="'ADMIN.paysCalendar.edit' | translate"
-                             (action)="open(row['_s'])" />
-          </div>
+          <rh-row-actions [items]="rowMenu()" (itemClick)="open(row['_s'])" />
         </ng-template>
 
       </daf-data-table>
@@ -218,10 +214,14 @@ export class PaysCalendarAdminComponent implements OnInit {
       { key: 'employees', label: t('ADMIN.paysCalendar.colEmployees'), align: 'right',
         width: '110px', sortable: true },
       { key: 'weekend', label: t('ADMIN.paysCalendar.colWeekend') },
-      // A real width, not `1%`: resizableColumns puts the table in table-layout: fixed,
-      // where a declared width is taken literally.
-      { key: '_actions', label: '', align: 'right', width: '72px' },
+      rowMenuColumn(),
     ];
+  });
+
+  /** Entrées du menu ⋮ d'une ligne — la même pour toutes : « Modifier ». */
+  readonly rowMenu = computed<ActionMenuItem[]>(() => {
+    this.translate.currentLang();
+    return [{ id: 'edit', icon: 'edit_calendar', label: this.translate.instant('ADMIN.paysCalendar.edit') }];
   });
 
   /** Toolbar search, over what each row shows (entity, head count, rest days). */

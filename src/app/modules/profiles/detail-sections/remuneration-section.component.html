@@ -173,7 +173,11 @@
         (filterApply)="historyFilters.set($event)"
         [table]="historyTable" />
       <daf-data-table #historyTable class="block min-w-0"
-        [columns]="historyColumns()" [rows]="historyView()" [config]="historyTableConfig()" />
+        [columns]="historyColumns()" [rows]="historyView()" [config]="historyTableConfig()">
+        <ng-template dafCell="_actions" let-row>
+          <rh-row-actions [actions]="historyActions()" [row]="row" />
+        </ng-template>
+      </daf-data-table>
     </div>
   </daf-section-card>
 
@@ -198,7 +202,11 @@
         }
       </daf-search-toolbar>
       <daf-data-table #bonusTable class="block min-w-0"
-        [columns]="bonusColumns()" [rows]="bonusView()" [config]="bonusTableConfig()" />
+        [columns]="bonusColumns()" [rows]="bonusView()" [config]="bonusTableConfig()">
+        <ng-template dafCell="_actions" let-row>
+          <rh-row-actions [actions]="bonusActions()" [row]="row" />
+        </ng-template>
+      </daf-data-table>
     </div>
   </daf-section-card>
 </div>

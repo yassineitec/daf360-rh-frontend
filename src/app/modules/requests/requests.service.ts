@@ -4,7 +4,7 @@ import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import {
   EmployeeRequest, GeneratedDocument, PageResponse,
-  RequestDecision, RequestFilter, RequestStatus, RequestType,
+  RequestCounts, RequestDecision, RequestFilter, RequestStatus, RequestType,
 } from './models/request.model';
 
 @Injectable({ providedIn: 'root' })
@@ -26,11 +26,37 @@ export class RequestsService {
     if (filter.status)            params = params.set('status',    filter.status);
     if (filter.typeId   != null)  params = params.set('typeId',    filter.typeId);
     if (filter.paysId   != null)  params = params.set('paysId',    filter.paysId);
-    if (filter.open)              params = params.set('open',      true);
+    params = this.panelParams(params, filter);
     if (filter.sort)              params = params.set('sort',      filter.sort);
     if (filter.page     != null)  params = params.set('page',      filter.page);
     if (filter.size     != null)  params = params.set('size',      filter.size ?? 20);
     return this.http.get<PageResponse<EmployeeRequest>>(`${this.base}/requests`, { params });
+  }
+
+  /** Cartes KPI des écrans RH : comptées par le serveur sur toutes les demandes filtrées. */
+  countRequests(filter: RequestFilter = {}): Observable<RequestCounts> {
+    let params = new HttpParams();
+    if (filter.status)            params = params.set('status',    filter.status);
+    if (filter.typeId   != null)  params = params.set('typeId',    filter.typeId);
+    if (filter.paysId   != null)  params = params.set('paysId',    filter.paysId);
+    params = this.panelParams(params, filter);
+    return this.http.get<RequestCounts>(`${this.base}/requests/counts`, { params });
+  }
+
+  private panelParams(params: HttpParams, f: RequestFilter): HttpParams {
+    if (f.open)                  params = params.set('open', true);
+    if (f.decided)               params = params.set('decided', true);
+    // Choix multiples : paramètres répétés (jamais joints par des virgules).
+    for (const s of f.statuses ?? []) params = params.append('statuses', s);
+    for (const id of f.typeIds ?? []) params = params.append('typeId', id);
+    const q = f.search?.trim();
+    if (q)                       params = params.set('search', q);
+    if (f.urgency)               params = params.set('urgency', f.urgency);
+    if (f.submittedFrom)         params = params.set('submittedFrom', f.submittedFrom);
+    if (f.submittedBefore)       params = params.set('submittedBefore', f.submittedBefore);
+    if (f.decidedFrom)           params = params.set('decidedFrom', f.decidedFrom);
+    if (f.decidedBefore)         params = params.set('decidedBefore', f.decidedBefore);
+    return params;
   }
 
   getRequest(id: number): Observable<EmployeeRequest> {

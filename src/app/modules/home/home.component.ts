@@ -23,8 +23,9 @@ import {
   AvatarCell, BadgeCell, BadgeVariant, DafCellDirective, DataTableComponent, FilterField, FilterResult,
   ModalRef, ModalService, PageComponent, PageHeaderComponent, PaginationComponent,
   SearchToolbarComponent, SearchToolbarFilterConfig, SelectComponent, SelectOption,
-  TableColumn, TableConfig, TableRow,
+  TableAction, TableColumn, TableConfig, TableRow,
 } from '@khalilrebhiitec/daf360';
+import { RowActionsMenuComponent, rowMenuColumn } from '../../shared/row-actions-menu.component';
 import { PageGuideComponent } from '../../shared/guide/page-guide.component';
 import { GuideStep } from '../../shared/guide/page-guide.types';
 import { WorkforceDetailComponent } from './components/workforce-detail/workforce-detail.component';
@@ -92,6 +93,7 @@ const GUIDE_STEPS: GuideStep[] = [
     QuickActionsSectionComponent,
     OverviewSectionComponent,
     JoinersSectionComponent,
+    RowActionsMenuComponent,
   ],
   templateUrl: './home.component.html',
 })
@@ -322,6 +324,7 @@ export class HomeComponent implements OnInit {
       { key: 'employee', label: t('HOME.MISSING_DOCS_MODAL.COL_EMPLOYEE'), type: 'avatar', sortable: true },
       { key: 'docs',     label: t('HOME.MISSING_DOCS_MODAL.COL_DOCS'),     sortable: true },
       { key: 'urgency',  label: t('HOME.MISSING_DOCS_MODAL.URGENCY'),      type: 'badge', sortable: true },
+      rowMenuColumn(),
     ];
   });
 
@@ -360,11 +363,17 @@ export class HomeComponent implements OnInit {
       manualSort: true,
       sortLabel: t('REQUESTS.TABLE.SORT_BY'),
       ...(sort ? { defaultSort: sort } : {}),
-      actions: [
-        { id: 'fix', icon: 'edit_document', tooltip: t('HOME.MISSING_DOCS_MODAL.FIX'),
-          onClick: (row) => this.onFixDocuments(profileId(row)) },
-      ],
     };
+  });
+
+  /** Action de ligne du pop-up « documents manquants » (menu ⋮) : Compléter. */
+  readonly missingDocsActions = computed<TableAction[]>(() => {
+    this.translate.currentLang();
+    const profileId = (row: TableRow) => (row['_source'] as MissingDocumentDto).profileId;
+    return [
+      { id: 'fix', icon: 'edit_document', tooltip: this.translate.instant('HOME.MISSING_DOCS_MODAL.FIX'),
+        onClick: (row) => this.onFixDocuments(profileId(row)) },
+    ];
   });
 
   // ── Computed for template ──────────────────────────────────────────────────

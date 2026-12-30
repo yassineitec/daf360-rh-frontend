@@ -72,6 +72,8 @@
       [columns]="columns()"
       [rows]="tableRows()"
       [config]="tableConfig()"
+      (sortChange)="onSortChange($event.key, $event.dir)"
+      (resetClick)="onSortChange('', null)"
       (rowClick)="act($any($event)['_source'], 'view')">
 
       <ng-template dafCell="end" let-row>

@@ -5,7 +5,7 @@ import { clearOnModuleExit } from '../../../core/module-zone';
 export interface ProfileListState {
   searchText: string;
   /** Filtres du panneau, à plat (`hireDate` en `from..to`) — voir `ProfileListComponent.filters`. */
-  filters:    Partial<Record<string, string>>;
+  filters:    Partial<Record<string, string | string[]>>;
   sort:       string | null;
   page:       number;
   pageSize:   number;

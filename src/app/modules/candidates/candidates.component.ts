@@ -95,6 +95,15 @@ const GUIDE_STEPS: GuideStep[] = [
 /** Demand filter value for "no recruitment demand" — never a real demand id. */
 const SPONTANEOUS = 'SPONTANEOUS';
 
+/**
+ * Valeur d'un filtre multi-sélection : `daf-filter` rend un tableau, parfois une chaîne ;
+ * un état mémorisé avant le passage en multi peut encore tenir une chaîne seule.
+ */
+function many(v: unknown): string[] {
+  if (Array.isArray(v)) return v.filter((x): x is string => typeof x === 'string' && x !== '');
+  return typeof v === 'string' && v !== '' ? [v] : [];
+}
+
 /** Badge variant of each global status (lifecycle phase) in the list view. */
 const GLOBAL_VARIANT: Record<string, BadgeOptions['variant']> = {
   recruiting: 'info',
@@ -199,11 +208,12 @@ export class CandidatesComponent implements OnInit {
   // ── View state (survives a view-mode switch) ───────────────────────────────
   readonly viewMode     = signal<ViewMode>('kanban');
   readonly search       = signal('');
-  readonly statusFilter = signal('');
-  /** Department id as a string ('' = all) — the filter panel's select value. */
-  readonly departmentFilter = signal('');
-  /** Demand id as a string, `SPONTANEOUS`, or '' = all. */
-  readonly demandFilter     = signal('');
+  /** Statuts cochés ([] = tous). */
+  readonly statusFilter = signal<string[]>([]);
+  /** Department ids as strings ([] = all) — the filter panel's multiselect value. */
+  readonly departmentFilter = signal<string[]>([]);
+  /** Demand ids as strings and/or `SPONTANEOUS` ([] = all). */
+  readonly demandFilter     = signal<string[]>([]);
   /** Application-date range from the panel: one day or [from, to]; null = no bound. */
   readonly createdRange     = signal<Date[] | null>(null);
   readonly currentPage  = signal(0);
@@ -344,9 +354,9 @@ export class CandidatesComponent implements OnInit {
     if (!s) return;
     this.viewMode.set(s.viewMode === 'list' && !this.canList() ? 'kanban' : s.viewMode);
     this.search.set(s.search);
-    this.statusFilter.set(STATUS_CODES.includes(s.statusFilter as CandidateStatus) ? s.statusFilter : '');
-    this.departmentFilter.set(s.departmentFilter);
-    this.demandFilter.set(s.demandFilter);
+    this.statusFilter.set(many(s.statusFilter).filter(c => STATUS_CODES.includes(c as CandidateStatus)));
+    this.departmentFilter.set(many(s.departmentFilter));
+    this.demandFilter.set(many(s.demandFilter));
     this.createdRange.set(s.createdRange);
     this.sort.set(s.sort);
     this.currentPage.set(s.page);
@@ -367,7 +377,7 @@ export class CandidatesComponent implements OnInit {
       {
         name: 'status',
         label: t('CANDIDATES.LIST.COL_STATUS'),
-        type: 'select',
+        type: 'multiselect',
         placeholder: t('CANDIDATES.FILTERS.ALL_STATUSES'),
         options: STATUS_CODES.map(code => ({
           value: code,
@@ -377,7 +387,7 @@ export class CandidatesComponent implements OnInit {
       {
         name: 'demand',
         label: t('CANDIDATES.FILTERS.DEMAND'),
-        type: 'select',
+        type: 'multiselect',
         searchable: true,
         placeholder: t('CANDIDATES.FILTERS.ALL_DEMANDS'),
         options: [
@@ -388,7 +398,7 @@ export class CandidatesComponent implements OnInit {
       {
         name: 'department',
         label: t('CANDIDATES.FILTERS.DEPARTMENT'),
-        type: 'select',
+        type: 'multiselect',
         searchable: true,
         placeholder: t('CANDIDATES.FILTERS.ALL_DEPARTMENTS'),
         options: this.departments().map(d => ({
@@ -415,9 +425,9 @@ export class CandidatesComponent implements OnInit {
       triggerLabel: t('CANDIDATES.FILTERS.TRIGGER'),
       align:        'right',
       initialValues: {
-        status:     this.statusFilter()     ? [this.statusFilter()]     : [],
-        demand:     this.demandFilter()     ? [this.demandFilter()]     : [],
-        department: this.departmentFilter() ? [this.departmentFilter()] : [],
+        status:     this.statusFilter(),
+        demand:     this.demandFilter(),
+        department: this.departmentFilter(),
         createdAt:  this.createdRange(),
       },
     };
@@ -570,9 +580,10 @@ export class CandidatesComponent implements OnInit {
       // The whole lifecycle — in recruitment, in onboarding, hired, closed — newest first.
       stage:        'LIFECYCLE',
       search:       this.search() || undefined,
-      departmentId: this.departmentFilter() ? Number(this.departmentFilter()) : undefined,
-      spontaneous:  demand === SPONTANEOUS || undefined,
-      demandId:     demand && demand !== SPONTANEOUS ? Number(demand) : undefined,
+      departmentIds: this.departmentFilter().map(Number),
+      // « Sans demande » coché avec des demandes : le serveur rend l'union des deux.
+      spontaneous:   demand.includes(SPONTANEOUS) || undefined,
+      demandIds:     demand.filter(d => d !== SPONTANEOUS).map(Number),
       createdFrom:  range?.[0] ? toIsoDay(range[0]) : undefined,
       // A single picked day is a one-day range.
       createdTo:    range?.[0] ? toIsoDay(range[1] ?? range[0]) : undefined,
@@ -603,7 +614,7 @@ export class CandidatesComponent implements OnInit {
     this.loading.set(true);
     this.svc.getCandidates({
       ...this.panelFilterQuery(),
-      status: this.statusFilter() || undefined,
+      statuses: this.statusFilter(),
       sort:   this.sort() ?? undefined,
       page:   this.currentPage(),
       size:   this.pageSize(),
@@ -645,11 +656,10 @@ export class CandidatesComponent implements OnInit {
   }
 
   applyFilters(result: FilterResult): void {
-    const str = (key: string) => typeof result[key] === 'string' ? result[key] as string : '';
     const range = result['createdAt'];
-    this.statusFilter.set(str('status'));
-    this.demandFilter.set(str('demand'));
-    this.departmentFilter.set(str('department'));
+    this.statusFilter.set(many(result['status']));
+    this.demandFilter.set(many(result['demand']));
+    this.departmentFilter.set(many(result['department']));
     this.createdRange.set(Array.isArray(range) && range.length ? range as Date[] : null);
     this.currentPage.set(0);
     this.loadCandidates();

@@ -6,21 +6,24 @@ import { DatePipe } from '@angular/common';
 import { Observable } from 'rxjs';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
-  AvatarComponent, DafCellDirective, DataTableComponent, FormFieldComponent,
+  ActionMenuItem, AvatarComponent, DafCellDirective, DataTableComponent, FormFieldComponent,
   MetricCardComponent, ModalService, PageComponent, PageHeaderComponent,
   PaginationComponent, StatusBadgeComponent, TableColumn, TableConfig, TableRow,
   BadgeVariant, SortDirection,
+  FilterField, FilterResult, SearchToolbarComponent, SearchToolbarFilterConfig,
 } from '@khalilrebhiitec/daf360';
+import { AbsenceTabsComponent, absenceBreadcrumbs, absencePageMotion } from '../../shared/absence-tabs/absence-tabs';
 
 import { NotificationService } from '../../core/notification.service';
 import { UserStore } from '../../core/user.store';
 import { LEAVE_ACCESS } from './conge-access';
-import { TableActionComponent } from '../../shared/table-action.component';
+import { RowActionsMenuComponent, rowMenuColumn } from '../../shared/row-actions-menu.component';
 import { CongeModificationsService } from './conge-modifications.service';
 import {
   CongeModificationCounts, CongeModificationPage, CongeModificationRow,
 } from './models/conge-modification.model';
 import { errorMessage } from './conge-display';
+import { many } from './conge-list-base';
 import { RequestHistoryComponent } from '../../shared/history/request-history.component';
 
 /** Which of the two approval stages this page is working. */
@@ -53,15 +56,17 @@ export type ModificationStage = 'manager' | 'hr';
   imports: [RequestHistoryComponent, 
     PageComponent, PageHeaderComponent, MetricCardComponent, PaginationComponent,
     DataTableComponent, DafCellDirective, StatusBadgeComponent, AvatarComponent,
-    FormFieldComponent, TableActionComponent, TranslatePipe, DatePipe,
+    FormFieldComponent, RowActionsMenuComponent, TranslatePipe, DatePipe, AbsenceTabsComponent,
+    SearchToolbarComponent,
   ],
   template: `
-    <daf-page [loading]="firstLoad()" [kpis]="kpiCount()">
+    <daf-page [loading]="firstLoad() && pageMotion() === 'slide'" [kpis]="kpiCount()" [breadcrumbs]="true" [motion]="pageMotion()">
 
-      <!-- No icon on the page header: platform convention. -->
+      <!-- No icon on the page header: platform convention. Title = the family, the stage is the tab. -->
       <daf-page-header
-        [title]="(stage === 'hr' ? 'CONGES.MODIF.TITLE_HR' : 'CONGES.MODIF.TITLE_MANAGER') | translate"
-        [subtitle]="(stage === 'hr' ? 'CONGES.MODIF.SUB_HR' : 'CONGES.MODIF.SUB_MANAGER') | translate" />
+        [title]="'NAV.REGULARISATIONS' | translate"
+        [subtitle]="(stage === 'hr' ? 'CONGES.MODIF.SUB_HR' : 'CONGES.MODIF.SUB_MANAGER') | translate"
+        [breadcrumbs]="breadcrumbs()" />
 
       <!-- Counted over the whole scope by its own endpoint, never over the current page.
            Each card follows its stage's code (review RH-034/035): « En attente responsable »
@@ -87,13 +92,28 @@ export type ModificationStage = 'manager' | 'hr';
         }
       </section>
 
+      <!-- Les onglets de la page, sous les KPI de l'onglet ouvert. -->
+      <rh-absence-tabs />
+
+      <!-- Recherche (collaborateur ou motif) + Filtres (type, date de la demande), côté serveur
+           comme les autres onglets. -->
+      <daf-search-toolbar
+        [placeholder]="'CONGES.SEARCH_PLACEHOLDER' | translate"
+        [value]="search()"
+        [debounce]="300"
+        (valueChange)="onSearch($event)"
+        [filterFields]="filterFields()"
+        [filterConfig]="filterConfig()"
+        (filterApply)="applyFilters($event)"
+        [table]="modifTable" />
+
       @if (error()) {
         <div class="flex items-center gap-2 rounded-xl bg-danger/10 px-4 py-3 text-sm text-danger">
           <span class="material-symbols-outlined text-[18px]">error</span>{{ error() }}
         </div>
       }
 
-      <daf-data-table [columns]="columns()" [rows]="tableRows()" [config]="tableConfig()"
+      <daf-data-table #modifTable [columns]="columns()" [rows]="tableRows()" [config]="tableConfig()"
                       (sortChange)="onSort($event)" class="block min-w-0">
 
         <!-- Who asked. -->
@@ -150,20 +170,9 @@ export type ModificationStage = 'manager' | 'hr';
                      [options]="{ variant: badgeVariant(row['_s'].etat), size: 'sm', dot: true }" />
         </ng-template>
 
+        <!-- Menu ⋮ : Consulter, Appliquer / Transmettre, Refuser. -->
         <ng-template dafCell="_actions" let-row>
-          <div class="flex items-center justify-end gap-1">
-            <rh-table-action id="view" icon="visibility"
-                             [tooltip]="'CONGES.MODIF.CONSULT' | translate"
-                             (action)="openDetail(row['_s'])" />
-            <rh-table-action id="approve" icon="check_circle"
-                             [tooltip]="(stage === 'hr' ? 'CONGES.MODIF.APPLY' : 'CONGES.MODIF.FORWARD') | translate"
-                             [disabled]="working()"
-                             (action)="confirmApprove(row['_s'])" />
-            <rh-table-action id="reject" icon="cancel"
-                             [tooltip]="'CONGES.MODIF.REJECT' | translate"
-                             [disabled]="working()"
-                             (action)="openReject(row['_s'])" />
-          </div>
+          <rh-row-actions [items]="rowMenu()" (itemClick)="onMenu(row['_s'], $event)" />
         </ng-template>
       </daf-data-table>
 
@@ -254,6 +263,10 @@ export type ModificationStage = 'manager' | 'hr';
   `,
 })
 export class CongeModificationsComponent implements OnInit {
+  /** « Congés › onglet actif » — the screens of the family are tabs of one page. */
+  readonly breadcrumbs = absenceBreadcrumbs();
+  readonly pageMotion = absencePageMotion();
+
   /**
    * Read from the route's `data.stage`, not bound as an @Input: rh-frontend calls
    * provideRouter(routes) WITHOUT withComponentInputBinding(), so a route-data binding would
@@ -295,6 +308,12 @@ export class CongeModificationsComponent implements OnInit {
   readonly sortKey = signal('createdAt');
   readonly sortDir = signal<'asc' | 'desc'>('desc');
 
+  /** Barre d'outils : recherche (collaborateur ou motif) et filtres, envoyés au serveur. */
+  readonly search = signal('');
+  readonly typeFilter = signal<string[]>([]);   // multi-sélection (2026-12-29) ; vide = tous
+  readonly fromFilter = signal<string | null>(null);
+  readonly toFilter = signal<string | null>(null);
+
   private readonly detailTpl = viewChild.required<TemplateRef<unknown>>('detailTpl');
   private readonly rejectTpl = viewChild.required<TemplateRef<unknown>>('rejectTpl');
   readonly detailRow = signal<CongeModificationRow | null>(null);
@@ -304,11 +323,14 @@ export class CongeModificationsComponent implements OnInit {
     const fromRoute = this.route.snapshot.data['stage'] as ModificationStage | undefined;
     if (fromRoute) this.stage = fromRoute;
     this.loadedPays = this.pays();
-    // Page, taille et tri gardés en changeant de page RH (une mémoire par file).
+    // Recherche, filtres, page, taille et tri gardés en changeant de page RH (une mémoire par file).
     rememberPageState(`conges.modifications.${this.stage}`, {
-      currentPage: this.currentPage, pageSize: this.pageSize,
+      search: this.search, typeFilter: this.typeFilter, fromFilter: this.fromFilter,
+      toFilter: this.toFilter, currentPage: this.currentPage, pageSize: this.pageSize,
       sortKey: this.sortKey, sortDir: this.sortDir,
     }, this.injector);
+    // Un état mémorisé avant la multi-sélection porte une chaîne : remis en tableau.
+    this.typeFilter.set(many(this.typeFilter()));
     this.refreshAll();
   }
 
@@ -341,6 +363,8 @@ export class CongeModificationsComponent implements OnInit {
     const filter = {
       page: this.currentPage(), size: this.pageSize(),
       sort: this.sortKey(), dir: this.sortDir(),
+      search: this.search().trim() || null, type: this.typeFilter(),
+      from: this.fromFilter(), to: this.toFilter(),
     };
     return this.stage === 'hr'
       ? this.svc.hrQueue({ ...filter, paysId: this.pays() }, lang)
@@ -390,8 +414,27 @@ export class CongeModificationsComponent implements OnInit {
       { key: 'delta', label: this.translate.instant('CONGES.MODIF.COL.DELTA'), width: '90px' },
       { key: 'etat', label: this.translate.instant('CONGES.COL.STATE'), width: '150px' },
       { key: 'createdAt', label: this.translate.instant('CONGES.MODIF.COL.ASKED'), sortable: true, width: '120px' },
-      { key: '_actions', label: '', width: '132px' },
+      rowMenuColumn(),
     ];
+  }
+
+  /** Entrées du menu ⋮, les mêmes sur chaque ligne (désactivées pendant une décision). */
+  readonly rowMenu = computed<ActionMenuItem[]>(() => {
+    this.translate.currentLang();
+    const t = (k: string) => this.translate.instant(k);
+    const busy = this.working();
+    return [
+      { id: 'view', label: t('CONGES.MODIF.CONSULT'), icon: 'visibility' },
+      { id: 'approve', label: t(this.stage === 'hr' ? 'CONGES.MODIF.APPLY' : 'CONGES.MODIF.FORWARD'),
+        icon: 'check_circle', disabled: busy },
+      { id: 'reject', label: t('CONGES.MODIF.REJECT'), icon: 'cancel', variant: 'danger', disabled: busy },
+    ];
+  });
+
+  onMenu(row: CongeModificationRow, item: ActionMenuItem): void {
+    if (item.id === 'view') this.openDetail(row);
+    else if (item.id === 'approve') this.confirmApprove(row);
+    else if (item.id === 'reject') this.openReject(row);
   }
 
   /** `_s` carries the typed row through the table's untyped row map — the module's convention. */
@@ -439,6 +482,71 @@ export class CongeModificationsComponent implements OnInit {
     this.pageSize.set(s);
     this.currentPage.set(0);
     this.load();
+  }
+
+  // ── Search and filters ────────────────────────────────────────────────────
+
+  onSearch(value: string): void {
+    this.search.set(value);
+    this.currentPage.set(0);
+    this.load();
+  }
+
+  filterFields(): FilterField[] {
+    this.translate.currentLang();
+    return [
+      {
+        name: 'type',
+        label: this.translate.instant('CONGES.MODIF.COL.TYPE'),
+        type: 'multiselect',
+        placeholder: this.translate.instant('CONGES.FILTER.ALL'),
+        options: ['MODIFICATION', 'ANNULATION']
+          .map(t => ({ value: t, label: this.translate.instant('CONGES.MODIF.TYPES.' + t) })),
+      },
+      // Date de la demande (colonne « Demandée le »).
+      { name: 'from', label: this.translate.instant('CONGES.FILTER.FROM'), type: 'date' },
+      { name: 'to',   label: this.translate.instant('CONGES.FILTER.TO'),   type: 'date' },
+    ];
+  }
+
+  filterConfig(): SearchToolbarFilterConfig {
+    this.translate.currentLang();
+    return {
+      title: this.translate.instant('CONGES.FILTER.TITLE'),
+      applyLabel: this.translate.instant('CONGES.FILTER.APPLY'),
+      resetLabel: this.translate.instant('CONGES.FILTER.RESET'),
+      // Le panneau naît avec les filtres restaurés (rememberPageState). Un `multiselect` attend un `string[]`.
+      initialValues: {
+        type: [...this.typeFilter()],
+        from: this.dateOf(this.fromFilter()),
+        to:   this.dateOf(this.toFilter()),
+      },
+    } as SearchToolbarFilterConfig;
+  }
+
+  applyFilters(result: FilterResult): void {
+    const one = (v: unknown) => Array.isArray(v) ? (v[0] ?? null) : (v ?? null);
+    this.typeFilter.set(many(result['type']));
+    this.fromFilter.set(this.iso(one(result['from'])));
+    this.toFilter.set(this.iso(one(result['to'])));
+    this.currentPage.set(0);
+    this.load();
+  }
+
+  /** '2026-12-10' → Date locale, construite par morceaux (pas de décalage UTC). */
+  private dateOf(iso: string | null): Date | null {
+    if (!iso) return null;
+    const [y, m, d] = iso.split('-').map(Number);
+    return y && m && d ? new Date(y, m - 1, d) : null;
+  }
+
+  /** Construite par morceaux : `toISOString()` passe en UTC et perd un jour à l'ouest de Greenwich. */
+  private iso(v: unknown): string | null {
+    if (!v) return null;
+    const d = v instanceof Date ? v : new Date(String(v));
+    if (Number.isNaN(d.getTime())) return null;
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-`
+         + String(d.getDate()).padStart(2, '0');
   }
 
   // ── Decisions ─────────────────────────────────────────────────────────────

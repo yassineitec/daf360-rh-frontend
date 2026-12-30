@@ -19,8 +19,9 @@ export class CdiConversionService {
   }
 
   /** « Historique » tab — every step of the visible requests over [from, to] (yyyy-MM-dd; none = 12 months). */
-  history(from: string | null, to: string | null): Observable<HistoryEntry[]> {
+  history(from: string | null, to: string | null, pays?: string): Observable<HistoryEntry[]> {
     const params: Record<string, string> = {};
+    if (pays) params['paysId'] = pays;   // drapeaux de la navbar (`179,64`)
     if (from) params['from'] = from;
     if (to)   params['to'] = to;
     return this.http.get<HistoryEntry[]>(`${this.base}/api/hr/cdi-conversions/history`, { params });

@@ -3,12 +3,13 @@ import {
 } from '@angular/core';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
-  ButtonComponent, CheckboxComponent, DataTableComponent, FormFieldComponent, MetricCardComponent,
+  ButtonComponent, CheckboxComponent, DafCellDirective, DataTableComponent, FormFieldComponent, MetricCardComponent,
   ModalService, MultiDatePickerComponent, SearchToolbarComponent, SectionCardComponent, SectionTitleComponent,
   SelectComponent, StatusBadgeComponent,
   type FilterField, type FilterResult, type ModalRef, type SearchToolbarFilterConfig, type SelectOption,
-  type TableColumn, type TableConfig, type TableRow,
+  type TableAction, type TableColumn, type TableConfig, type TableRow,
 } from '@khalilrebhiitec/daf360';
+import { RowActionsMenuComponent, rowMenuColumn } from '../../../shared/row-actions-menu.component';
 
 import { UserStore } from '../../../core/user.store';
 import { dateToIso, isoToDate } from '../../../shared/date-picker.utils';
@@ -66,7 +67,7 @@ const MANAGE_PERMISSION = 'PAYROLL_MANAGE_EMPLOYEE_CONFIG';
   imports: [
     ButtonComponent, CheckboxComponent, DataTableComponent, FormFieldComponent, MetricCardComponent,
     MultiDatePickerComponent, SearchToolbarComponent, SectionCardComponent, SectionTitleComponent,
-    SelectComponent, StatusBadgeComponent, TranslatePipe,
+    SelectComponent, StatusBadgeComponent, TranslatePipe, DafCellDirective, RowActionsMenuComponent,
   ],
   host: { class: 'block' },
   templateUrl: './remuneration-section.component.html',
@@ -293,6 +294,7 @@ export class RemunerationSectionComponent implements OnInit {
       { key: 'variation',     label: t('VARIATION'),      type: 'percent', sortable: true,
         format: { locale: this.locale(), signColor: true, signDisplay: true } },
       { key: 'changedByName', label: t('CHANGED_BY'),     sortable: true },
+      rowMenuColumn(),
     ];
   });
 
@@ -376,13 +378,18 @@ export class RemunerationSectionComponent implements OnInit {
     stickyHeader: true,
     maxHeight: '60vh',
     defaultSort: { key: 'effectiveDate', dir: 'desc' },
-    actions: [{
+  }));
+
+  /** Action de ligne de l'historique (menu ⋮) : Détails. */
+  readonly historyActions = computed<TableAction[]>(() => {
+    this.translate.currentLang();
+    return [{
       id: 'details',
       icon: 'visibility',
       tooltip: this.translate.instant('PROFILES.REMUNERATION_TAB.SHOW_DETAILS'),
       onClick: (row: TableRow) => this.openHistoryDetails(row),
-    }],
-  }));
+    }];
+  });
 
   readonly filterConfig = computed<SearchToolbarFilterConfig>(() => {
     this.translate.currentLang();
@@ -436,6 +443,7 @@ export class RemunerationSectionComponent implements OnInit {
       { key: 'period',     label: t('PERIOD'), sortable: true, sortAccessor: r => r['periodSort'] },
       { key: 'label',      label: t('LABEL'), sortable: true },
       { key: 'amountText', label: t('AMOUNT'), type: 'number', sortable: true, sortAccessor: r => r['amount'] },
+      rowMenuColumn(),
     ];
   });
 
@@ -483,7 +491,12 @@ export class RemunerationSectionComponent implements OnInit {
     loading: this.bonusesLoading(),
     emptyMessage: this.translate.instant('PROFILES.REMUNERATION_TAB.BONUSES_EMPTY'),
     defaultSort: { key: 'period', dir: 'desc' },
-    actions: [
+  }));
+
+  /** Actions de ligne des primes (menu ⋮) : Détails, puis Supprimer avec la permission. */
+  readonly bonusActions = computed<TableAction[]>(() => {
+    this.translate.currentLang();
+    return [
       {
         id: 'details',
         icon: 'visibility',
@@ -497,8 +510,8 @@ export class RemunerationSectionComponent implements OnInit {
         tooltip: this.translate.instant('PROFILES.REMUNERATION_TAB.DELETE_BONUS'),
         onClick: (row: TableRow) => this.confirmDeleteBonus(row['id'] as number, row['label'] as string),
       }] : []),
-    ],
-  }));
+    ];
+  });
 
   // ── Load ───────────────────────────────────────────────────────────────────
   ngOnInit(): void {

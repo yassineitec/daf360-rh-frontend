@@ -3,13 +3,13 @@ import { HttpClient } from '@angular/common/http';
 import { inHeaderPays, injectHeaderPays } from '../../core/header-pays';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
-  ButtonComponent, DafCellDirective, DataTableComponent, FormFieldComponent, RadioGroupComponent,
+  ActionMenuItem, ButtonComponent, DafCellDirective, DataTableComponent, FormFieldComponent, RadioGroupComponent,
   StatusBadgeComponent, TableColumn, TableConfig, TableRow, ToggleComponent,
 } from '@khalilrebhiitec/daf360';
 
 import { environment } from '../../../environments/environment';
 import { ModalComponent } from '../../shared/modal.component';
-import { TableActionComponent } from '../../shared/table-action.component';
+import { RowActionsMenuComponent, rowMenuColumn } from '../../shared/row-actions-menu.component';
 import { NotificationService } from '../../core/notification.service';
 import { TeletravailDurations } from '../teletravail/models/teletravail.model';
 
@@ -49,7 +49,7 @@ interface RulesRow {
   standalone: true,
   imports: [
     DataTableComponent, DafCellDirective, StatusBadgeComponent, ButtonComponent, RadioGroupComponent,
-    ModalComponent, FormFieldComponent, ToggleComponent, TableActionComponent, TranslatePipe,
+    ModalComponent, FormFieldComponent, ToggleComponent, RowActionsMenuComponent, TranslatePipe,
   ],
   template: `
     <div class="flex min-w-0 flex-col gap-4">
@@ -96,11 +96,7 @@ interface RulesRow {
         </ng-template>
 
         <ng-template dafCell="_actions" let-row>
-          <div class="flex items-center justify-end gap-2">
-            <rh-table-action id="edit" icon="edit"
-                             [tooltip]="'ADMIN.teletravailRules.edit' | translate"
-                             (action)="open(row['_s'])" />
-          </div>
+          <rh-row-actions [items]="rowMenu()" (itemClick)="open(row['_s'])" />
         </ng-template>
       </daf-data-table>
     </div>
@@ -249,9 +245,15 @@ export class TeletravailRulesAdminComponent implements OnInit {
       { key: 'month', label: t('colMonth'), width: '130px' },
       { key: 'notice', label: t('colNotice'), width: '110px' },
       { key: 'balance', label: t('colBalance'), width: '120px' },
-      { key: '_actions', label: '', width: '80px' },
+      rowMenuColumn(),
     ];
   }
+
+  /** Entrées du menu ⋮ d'une ligne — la même pour toutes : « Modifier ». */
+  readonly rowMenu = computed<ActionMenuItem[]>(() => {
+    this.translate.currentLang();
+    return [{ id: 'edit', icon: 'edit', label: this.translate.instant('ADMIN.teletravailRules.edit') }];
+  });
 
   tableRows(): TableRow[] {
     return this.rows().filter(r => inHeaderPays(this.pays(), r.paysId)).map(r => ({
