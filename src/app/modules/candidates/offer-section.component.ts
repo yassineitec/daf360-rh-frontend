@@ -1,4 +1,4 @@
-import { Component, computed, effect, inject, input, output, signal } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, input, output, signal } from '@angular/core';
 import {
   ButtonComponent,
   FormFieldComponent,
@@ -14,6 +14,7 @@ import {
   CandidateCostApprovalDto, PayrollSimulationResult, PayrollSimulationService, payrollContractOf,
 } from './payroll-simulation.service';
 import { ConfigurableListService } from '../../core/lists/configurable-list.service';
+import { UserStore } from '../../core/user.store';
 import { isoToDate, dateToIso } from '../../shared/date-picker.utils';
 
 /**
@@ -23,7 +24,7 @@ import { isoToDate, dateToIso } from '../../shared/date-picker.utils';
  *
  * <pre>
  *   Chiffrer   → simulate the employer cost, save → a DRAFT round + a pending finance decision
- *   (finance approves, in /finance/cost/approval)
+ *   (finance approves or refuses: here, or in /finance/cost/approval)
  *   Envoyer    → the approved round goes to the candidate
  *   Renégocier → a NEW round, superseding this one, back through the same gate
  * </pre>
@@ -47,6 +48,12 @@ export class OfferSectionComponent {
   private simulationSvc  = inject(PayrollSimulationService);
   private listSvc        = inject(ConfigurableListService);
   private translate      = inject(TranslateService);
+  private userStore      = inject(UserStore);
+
+  /** Every write on the offer itself — the server's exact code. */
+  readonly canHire       = computed(() => this.userStore.hasPermission('RH_HIRE_CANDIDATE'));
+  /** Approuver / Refuser the cost — the server's exact code. */
+  readonly canDecideCost = computed(() => this.userStore.hasPermission('APPROVE_HIRING_COST'));
 
   readonly candidateId   = input.required<number>();
   readonly status        = input.required<string>();
@@ -107,6 +114,7 @@ export class OfferSectionComponent {
   });
 
   constructor() {
+    inject(DestroyRef).onDestroy(() => this.resetCounterSim());
     // Reload the offer whenever the candidate changes.
     effect(() => {
       const id = this.candidateId();
@@ -145,7 +153,7 @@ export class OfferSectionComponent {
 
   private openCandidateCounter(): void {
     const o = this.offer();
-    if (o && (o.status === 'SENT' || o.status === 'EXPIRED')) {
+    if (o && this.canHire() && (o.status === 'SENT' || o.status === 'EXPIRED')) {
       this.openOfferModal('counter');
     } else {
       // Never a silent click: say why there is nothing to counter.
@@ -345,6 +353,145 @@ export class OfferSectionComponent {
     this.offerService.rejectOffer(id, this.rejectReason.trim()).subscribe({
       next: () => { this.rejectSubmitting.set(false); this.showRejectModal.set(false); this.load(id); this.changed.emit(); },
       error: err => { this.rejectSubmitting.set(false); this.actionError.set(err?.error?.detail ?? this.translate.instant('CANDIDATES.OFFER.ERR_REFUSE')); },
+    });
+  }
+
+  // ── Budget decision (APPROVE_HIRING_COST) — same rules as the finance queue ─
+  /** The approval being decided; null = modal closed. */
+  readonly deciding          = signal<CandidateCostApprovalDto | null>(null);
+  readonly decision          = signal<'approve' | 'reject'>('approve');
+  readonly decisionComment   = signal('');
+  readonly decisionError     = signal<string | null>(null);
+  readonly decisionSaving    = signal(false);
+  /** Net salary finance would accept instead, and its costing. */
+  readonly counterNet        = signal<number | null>(null);
+  readonly counterSim        = signal<PayrollSimulationResult | null>(null);
+  readonly counterSimLoading = signal(false);
+  readonly counterSimError   = signal<string | null>(null);
+  private counterTimer: ReturnType<typeof setTimeout> | null = null;
+
+  /** The current round waits for a decision the user may take. */
+  readonly canDecide = computed(() => this.canDecideCost() && this.approvalStatus() === 'PENDING');
+
+  readonly counterFieldOpts = computed<FormFieldOptions>(() => {
+    this.translate.currentLang();
+    return {
+      type: 'number', fullWidth: true,
+      label: this.translate.instant('CANDIDATES.OFFER.DECISION_COUNTER'),
+      placeholder: this.translate.instant('CANDIDATES.OFFER.DECISION_COUNTER_PH'),
+      hint: this.translate.instant('CANDIDATES.OFFER.DECISION_COUNTER_HINT'),
+    };
+  });
+  readonly decisionCommentOpts = computed<FormFieldOptions>(() => {
+    this.translate.currentLang();
+    return {
+      type: 'textarea', rows: 3, fullWidth: true, required: this.decision() === 'reject',
+      label: this.translate.instant('CANDIDATES.OFFER.DECISION_COMMENT'),
+    };
+  });
+
+  /** The request's own costing: what is being approved. */
+  readonly requestedSim = computed<Partial<PayrollSimulationResult> | null>(() => {
+    const raw = this.deciding()?.simulationSnapshot;
+    if (!raw) return null;
+    try { return JSON.parse(raw) as Partial<PayrollSimulationResult>; } catch { return null; }
+  });
+
+  openDecision(decision: 'approve' | 'reject'): void {
+    const approval = this.currentApproval();
+    if (!approval || !this.canDecide()) return;
+    this.decision.set(decision);
+    this.decisionComment.set('');
+    this.decisionError.set(null);
+    this.counterNet.set(null);
+    this.resetCounterSim();
+    this.deciding.set(approval);
+  }
+
+  closeDecision(): void {
+    this.resetCounterSim();
+    this.deciding.set(null);
+  }
+
+  onDecisionComment(v: string | number | null): void { this.decisionComment.set(v == null ? '' : String(v)); }
+
+  /** A new figure drops the previous costing at once; the new one runs after a pause in typing. */
+  onCounterChange(v: string | number | null): void {
+    const n = this.asNum(v);
+    this.counterNet.set(n != null && n > 0 ? n : null);
+    this.resetCounterSim();
+    const net = this.counterNet();
+    if (net != null) {
+      this.counterSimLoading.set(true);
+      this.counterTimer = setTimeout(() => this.runCounterSim(net), 500);
+    }
+  }
+
+  private runCounterSim(net: number): void {
+    const approval = this.deciding();
+    if (!approval) return;
+    // Typed again, or another decision opened, while the engine was answering: old figure.
+    const stale = () => this.counterNet() !== net || this.deciding()?.id !== approval.id;
+    this.simulationSvc.simulateFromNet({
+      paysId: approval.paysId, inputNet: net, contractType: approval.contractTypeCode || 'CDI',
+    }).subscribe({
+      next: res => {
+        if (stale()) return;
+        this.counterSim.set(res);
+        this.counterSimLoading.set(false);
+      },
+      error: err => {
+        if (stale()) return;
+        this.counterSimLoading.set(false);
+        this.counterSimError.set(err?.error?.detail ?? err?.error?.message
+          ?? this.translate.instant('CANDIDATES.COST_SIM.ERR_CALC'));
+      },
+    });
+  }
+
+  private resetCounterSim(): void {
+    if (this.counterTimer) clearTimeout(this.counterTimer);
+    this.counterTimer = null;
+    this.counterSim.set(null);
+    this.counterSimLoading.set(false);
+    this.counterSimError.set(null);
+  }
+
+  submitDecision(): void {
+    const approval = this.deciding();
+    if (!approval || this.decisionSaving()) return;
+    const refuse = this.decision() === 'reject';
+    const comment = this.decisionComment().trim();
+    if (refuse && !comment) {
+      this.decisionError.set(this.translate.instant('CANDIDATES.OFFER.DECISION_ERR_COMMENT'));
+      return;
+    }
+    // The counter-proposal goes to the candidate: never without its costing.
+    const net = refuse ? this.counterNet() : null;
+    const sim = this.counterSim();
+    if (net != null && !sim) {
+      this.decisionError.set(this.translate.instant(this.counterSimLoading()
+        ? 'CANDIDATES.OFFER.DECISION_ERR_SIM_WAIT' : 'CANDIDATES.OFFER.DECISION_ERR_SIM'));
+      return;
+    }
+    this.decisionSaving.set(true);
+    this.decisionError.set(null);
+    const call = refuse
+      ? this.simulationSvc.reject(approval.id, comment, net ?? undefined,
+          net != null ? JSON.stringify(sim) : undefined)
+      : this.simulationSvc.approve(approval.id, comment || undefined);
+    call.subscribe({
+      next: () => {
+        this.decisionSaving.set(false);
+        this.closeDecision();
+        this.load(this.candidateId());
+        this.changed.emit();
+      },
+      error: err => {
+        this.decisionSaving.set(false);
+        this.decisionError.set(err?.error?.detail ?? err?.error?.message
+          ?? this.translate.instant('CANDIDATES.OFFER.DECISION_ERR_SAVE'));
+      },
     });
   }
 

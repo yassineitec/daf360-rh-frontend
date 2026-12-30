@@ -6,7 +6,7 @@ import {
   ContractListDto, ContractDetailDto, ContractTransitionHistoryDto,
   LifecycleAlertDto, CreateContractRequest, TransitionRequest,
   ValidateTrialRequest, RenewCDDRequest, ConvertToCDIRequest,
-  ContractDecisionOptions, ContractDecisionRequest,
+  ContractDecisionOptions, ContractDecisionRequest, ContractProcessRequest,
 } from './contract-lifecycle.model';
 
 @Injectable({ providedIn: 'root' })
@@ -53,6 +53,21 @@ export class ContractLifecycleService {
 
   convertToCDI(contractId: number, req: ConvertToCDIRequest): Observable<ContractDetailDto> {
     return this.http.post<ContractDetailDto>(`${this.base}/api/hr/contracts/${contractId}/convert-to-cdi`, req);
+  }
+
+  /** A process step — start, signature, détachement / mission step (backend ContractProcessService). */
+  process(contractId: number, req: ContractProcessRequest): Observable<ContractDetailDto> {
+    return this.http.post<ContractDetailDto>(`${this.base}/api/hr/contracts/${contractId}/process`, req);
+  }
+
+  /** The same step with the signed contract attached (option `requiresFile`). */
+  processWithFile(contractId: number, action: ContractProcessRequest['action'], commentaire: string | null,
+                  file: File): Observable<ContractDetailDto> {
+    const body = new FormData();
+    body.append('action', action);
+    if (commentaire) body.append('commentaire', commentaire);
+    body.append('file', file, file.name);
+    return this.http.post<ContractDetailDto>(`${this.base}/api/hr/contracts/${contractId}/process`, body);
   }
 
   getContractHistory(contractId: number): Observable<ContractTransitionHistoryDto[]> {

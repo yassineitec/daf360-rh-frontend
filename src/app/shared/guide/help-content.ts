@@ -747,6 +747,7 @@ export const HELP_CONTENT: Record<string, HelpPageContent> = {
       { titleKey: 'ADMIN_REGIMES_GUIDE.CATALOG.TITLE', textKey: 'ADMIN_REGIMES_GUIDE.CATALOG.TEXT' },
       { titleKey: 'ADMIN_REGIMES_GUIDE.EDITOR.TITLE', textKey: 'ADMIN_REGIMES_GUIDE.EDITOR.TEXT' },
       { titleKey: 'ADMIN_REGIMES_GUIDE.ROLES.TITLE', textKey: 'ADMIN_REGIMES_GUIDE.ROLES.TEXT' },
+      { titleKey: 'ADMIN_REGIMES_GUIDE.LATE.TITLE', textKey: 'ADMIN_REGIMES_GUIDE.LATE.TEXT' },
       { titleKey: 'ADMIN_REGIMES_GUIDE.OVERVIEW.TITLE', textKey: 'ADMIN_REGIMES_GUIDE.OVERVIEW.TEXT' },
       { titleKey: 'ADMIN_REGIMES_GUIDE.OVERRIDE.TITLE', textKey: 'ADMIN_REGIMES_GUIDE.OVERRIDE.TEXT' },
     ],
@@ -911,23 +912,6 @@ export const HELP_CONTENT: Record<string, HelpPageContent> = {
       { titleKey: 'ADMIN_SHAREPOINT_GUIDE.KIND.TITLE', textKey: 'ADMIN_SHAREPOINT_GUIDE.KIND.TEXT' },
       { titleKey: 'ADMIN_SHAREPOINT_GUIDE.EMPLOYEES.TITLE', textKey: 'ADMIN_SHAREPOINT_GUIDE.EMPLOYEES.TEXT' },
       { titleKey: 'ADMIN_SHAREPOINT_GUIDE.DIAGNOSE.TITLE', textKey: 'ADMIN_SHAREPOINT_GUIDE.DIAGNOSE.TEXT' },
-    ],
-    videos: [],
-  },
-  // /rh/admin?tab=contract-alerts
-  'admin-contract-alerts': {
-    faq: [
-      { id: 'admin-contract-alerts-change-delay', questionKey: 'GUIDE.CENTER.FAQ.ADMIN_CONTRACT_ALERTS.CHANGE_DELAY.Q', answerKey: 'GUIDE.CENTER.FAQ.ADMIN_CONTRACT_ALERTS.CHANGE_DELAY.A' },
-      { id: 'admin-contract-alerts-recipients', questionKey: 'GUIDE.CENTER.FAQ.ADMIN_CONTRACT_ALERTS.RECIPIENTS.Q', answerKey: 'GUIDE.CENTER.FAQ.ADMIN_CONTRACT_ALERTS.RECIPIENTS.A' },
-      { id: 'admin-contract-alerts-no-recipient', questionKey: 'GUIDE.CENTER.FAQ.ADMIN_CONTRACT_ALERTS.NO_RECIPIENT.Q', answerKey: 'GUIDE.CENTER.FAQ.ADMIN_CONTRACT_ALERTS.NO_RECIPIENT.A' },
-      { id: 'admin-contract-alerts-cdi', questionKey: 'GUIDE.CENTER.FAQ.ADMIN_CONTRACT_ALERTS.CDI.Q', answerKey: 'GUIDE.CENTER.FAQ.ADMIN_CONTRACT_ALERTS.CDI.A' },
-      { id: 'admin-contract-alerts-defaults', questionKey: 'GUIDE.CENTER.FAQ.ADMIN_CONTRACT_ALERTS.DEFAULTS.Q', answerKey: 'GUIDE.CENTER.FAQ.ADMIN_CONTRACT_ALERTS.DEFAULTS.A' },
-    ],
-    docs: [
-      { titleKey: 'ADMIN_CONTRACT_ALERTS_GUIDE.TABLE.TITLE', textKey: 'ADMIN_CONTRACT_ALERTS_GUIDE.TABLE.TEXT' },
-      { titleKey: 'ADMIN_CONTRACT_ALERTS_GUIDE.EDIT.TITLE', textKey: 'ADMIN_CONTRACT_ALERTS_GUIDE.EDIT.TEXT' },
-      { titleKey: 'ADMIN_CONTRACT_ALERTS_GUIDE.STATUS.TITLE', textKey: 'ADMIN_CONTRACT_ALERTS_GUIDE.STATUS.TEXT' },
-      { titleKey: 'ADMIN_CONTRACT_ALERTS_GUIDE.RUN.TITLE', textKey: 'ADMIN_CONTRACT_ALERTS_GUIDE.RUN.TEXT' },
     ],
     videos: [],
   },

@@ -8,6 +8,7 @@ import {
   WorkforceData,
   ProfileCompletionData,
   ProbationAlertDto,
+  ContractEndAlertDto,
   MissingDocumentDto,
   MissingDocsScope,
   AnniversaireDto,
@@ -112,6 +113,8 @@ export class HomeComponent implements OnInit {
   readonly completion               = signal<ProfileCompletionData | null>(null);
   private readonly probationItems   = signal<ProbationAlertDto[]>([]);
   readonly probationTotal           = signal<number>(0);
+  readonly contractEnds             = signal<ContractEndAlertDto[]>([]);
+  readonly contractEndsTotal        = signal<number>(0);
   private readonly missingDocItems  = signal<MissingDocumentDto[]>([]);
   readonly missingDocsTotal         = signal<number>(0);
   private readonly anniversairesRaw = signal<AnniversaireDto[]>([]);
@@ -557,6 +560,8 @@ export class HomeComponent implements OnInit {
         this.completion.set(data.completion);
         this.probationItems.set(data.probation.items);
         this.probationTotal.set(data.probation.total);
+        this.contractEnds.set(data.contractEnds.items);
+        this.contractEndsTotal.set(data.contractEnds.total);
         this.missingDocItems.set(data.missingDocuments.items);
         this.missingDocsTotal.set(data.missingDocuments.total);
         this.anniversairesRaw.set(data.anniversaires);

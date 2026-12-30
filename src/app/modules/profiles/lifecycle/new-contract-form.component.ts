@@ -27,6 +27,7 @@ import {
   CreateContractRequest as CreateHistoryEntryRequest,
 } from '../contract-history/contract-history.model';
 import { isoToDate, dateToIso } from '../../../shared/date-picker.utils';
+import { HolidayPaysOption, HolidayScopeService } from '../../admin/holiday-scope.service';
 
 @Component({
   selector: 'app-new-contract-form',
@@ -68,6 +69,8 @@ import { isoToDate, dateToIso } from '../../../shared/date-picker.utils';
               [value]="toDate(dateFinPrevue)" (valueChange)="dateFinPrevue = fromDate($event)" />
           }
         </div>
+        <!-- How the contract starts (spec « Cycle de vie »), and the CDD trial rule. -->
+        <p class="hint">{{ ('PROFILES.NEW_CONTRACT.START_HINT_' + contractType) | translate }}</p>
 
         <!-- Référence -->
         <daf-form-field [options]="{ label: ('PROFILES.NEW_CONTRACT.REFERENCE' | translate), placeholder: ('PROFILES.NEW_CONTRACT.REFERENCE_PH' | translate) }"
@@ -109,10 +112,17 @@ import { isoToDate, dateToIso } from '../../../shared/date-picker.utils';
           </div>
         }
 
-        <!-- DETACHEMENT fields -->
+        <!-- DETACHEMENT fields — the host entity (B); the origin is the employee's running
+             contract, found by the backend. -->
         @if (contractType === 'DETACHEMENT') {
-          <daf-multi-date-picker [config]="{ label: ('PROFILES.NEW_CONTRACT.RETURN_EXPECTED' | translate), selectionMode: 'single' }"
-            [value]="toDate(detachementRetourPrevu)" (valueChange)="detachementRetourPrevu = fromDate($event)" />
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+            <daf-select [options]="hostOptions()"
+              [config]="{ label: ('PROFILES.NEW_CONTRACT.HOST_ENTITY' | translate), searchable: true }"
+              [selected]="detachementEntiteAccueilId != null ? ['' + detachementEntiteAccueilId] : []"
+              (selectedChange)="detachementEntiteAccueilId = $event[0] ? +$event[0] : null" />
+            <daf-multi-date-picker [config]="{ label: ('PROFILES.NEW_CONTRACT.RETURN_EXPECTED' | translate), selectionMode: 'single' }"
+              [value]="toDate(detachementRetourPrevu)" (valueChange)="detachementRetourPrevu = fromDate($event)" />
+          </div>
         }
 
         <!-- ── Dossier / historique ────────────────────────────────────────
@@ -229,6 +239,16 @@ export class NewContractFormComponent implements OnInit, AfterViewInit {
   stageEcole:            string  = '';
   stageConventionSignee: boolean = false;
   detachementRetourPrevu: string = '';
+  /** Détachement: the host entity (B). */
+  detachementEntiteAccueilId: number | null = null;
+
+  private scopeSvc = inject(HolidayScopeService);
+  private readonly hostEntities = signal<HolidayPaysOption[]>([]);
+  /** Every entity of the caller's perimeter except the employee's own (the origin). */
+  protected readonly hostOptions = computed<SelectOption[]>(() =>
+    this.hostEntities()
+      .filter(p => p.id !== this.paysId())
+      .map(p => ({ value: String(p.id), label: p.frenchLabel })));
   /** Préavis in calendar days. Null = let the backend resolve it from the grade. */
   noticePeriodDays:      number | null = null;
 
@@ -250,6 +270,7 @@ export class NewContractFormComponent implements OnInit, AfterViewInit {
   error  = signal<string | null>(null);
 
   ngOnInit(): void {
+    this.scopeSvc.scopedPays().subscribe(list => this.hostEntities.set(list));
     this.listSvc.getListValues('CONTRACT_TYPE', this.paysId())
       .pipe(catchError(() => of([] as ListValue[])))
       .subscribe(v => {
@@ -322,6 +343,9 @@ export class NewContractFormComponent implements OnInit, AfterViewInit {
     if (this.cfg[this.contractType].needsEndDate && !this.dateFinPrevue) {
       this.error.set(this.translate.instant('PROFILES.NEW_CONTRACT.ERR_END')); return;
     }
+    if (this.contractType === 'DETACHEMENT' && this.detachementEntiteAccueilId == null) {
+      this.error.set(this.translate.instant('PROFILES.NEW_CONTRACT.ERR_HOST')); return;
+    }
 
     const req: CreateContractRequest = {
       employeeProfileId:       this.profileId(),
@@ -337,6 +361,7 @@ export class NewContractFormComponent implements OnInit, AfterViewInit {
       stageEcole:              this.contractType === 'STAGE' ? (this.stageEcole || null) : null,
       stageConventionSignee:   this.contractType === 'STAGE' ? this.stageConventionSignee : null,
       detachementRetourPrevu:  this.contractType === 'DETACHEMENT' ? (this.detachementRetourPrevu || null) : null,
+      detachementEntiteAccueilId: this.contractType === 'DETACHEMENT' ? this.detachementEntiteAccueilId : null,
       // Sent as-is, including 0 ("aucun préavis dû"). Null means "not specified", which the
       // backend answers from the grade default rather than treating as zero.
       noticePeriodDays:        this.noticePeriodDays,

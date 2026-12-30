@@ -4,6 +4,10 @@
 
 import type { BadgeOptions } from '@khalilrebhiitec/daf360';
 
+/**
+ * Statuses of a contract — the backend's LifecycleStateMachine (engine codes), plus the
+ * legacy display codes kept for old rows (DRAFT, ACTIF_CONFIRME, EXPIRE…).
+ */
 export type ContractStatus =
   | 'DRAFT'
   | 'ACTIF'
@@ -13,7 +17,80 @@ export type ContractStatus =
   | 'RESILIE'
   | 'CONVERTI'
   | 'RENOUVELE'
-  | 'INACTIF';
+  | 'INACTIF'
+  // ── Engine statuses (spec « Cycle de vie », 2026-11-30) ──
+  | 'RECRUTEMENT'
+  | 'SUSPENDU'
+  | 'FIN_CONTRAT'
+  | 'RUPTURE_PE'
+  | 'RETRAITE'
+  | 'RENOUVELLEMENT_CDD'
+  | 'CONVERSION_CDI'
+  | 'CONVENTION_SIGNEE'
+  | 'STAGE_ACTIF'
+  | 'FIN_STAGE'
+  | 'SOURCING_PRESTATAIRE'
+  | 'CONTRAT_PRESTATION'
+  | 'MISSION_ACTIVE'
+  | 'FIN_MISSION'
+  | 'RESILIATION'
+  | 'ACCORD_DETACHEMENT'
+  | 'DETACHEMENT_ACTIF'
+  | 'RETOUR_ENTITE_A'
+  | 'INTEGRATION_DEFINITIVE'
+  | 'RUPTURE_ACCORD'
+  /** Never signed, never started (CANCEL_CONTRACT). */
+  | 'ANNULE';
+
+/** Statuses of a running contract — mirrors LifecycleStateMachine.RUNNING_STATUSES. */
+export const RUNNING_STATUSES: readonly string[] = [
+  'ACTIF', 'SUSPENDU', 'RENOUVELLEMENT_CDD', 'STAGE_ACTIF', 'MISSION_ACTIVE', 'DETACHEMENT_ACTIF',
+];
+
+/**
+ * A process step (backend ContractProcessAction) — what is not a deadline decision:
+ * start, signatures, détachement and mission steps.
+ */
+export type ContractProcessActionCode =
+  | 'SIGN_CONTRACT' | 'START_CONTRACT' | 'CANCEL_CONTRACT' | 'SIGN_CONVENTION' | 'START_STAGE'
+  | 'SIGN_PRESTATION' | 'START_MISSION' | 'TERMINATE_MISSION' | 'NEW_MISSION'
+  | 'SIGN_DETACHMENT_AGREEMENT' | 'START_DETACHMENT' | 'RETURN_TO_ORIGIN' | 'INTEGRATE' | 'BREAK_AGREEMENT';
+
+export interface ContractProcessOption {
+  action:          ContractProcessActionCode;
+  /** Status the contract enters. */
+  targetStatus:    string | null;
+  requiresDate:    boolean;
+  requiresComment: boolean;
+  /** Intégration définitive: employee consent + signed CDI avenant. */
+  requiresConsent: boolean;
+  /** The signed contract must be attached (CDI / CDD / CIVP not signed yet, V171). */
+  requiresFile?:   boolean;
+}
+
+export interface ContractProcessRequest {
+  action:           ContractProcessActionCode;
+  date?:            string | null;
+  commentaire?:     string | null;
+  employeeConsent?: boolean;
+  avenantSigned?:   boolean;
+}
+
+/**
+ * The main path of each nature, as drawn by the « Parcours » rail of a contract card.
+ * The last step shows the contract's actual exit once it has one (RUPTURE_PE, CONVERSION_CDI,
+ * RETOUR_ENTITE_A…); `exits` lists the statuses that end the path.
+ */
+export const PROCESS_PATHS: Record<'EMPLOYEE' | 'STAGE' | 'FREELANCE' | 'DETACHEMENT', { steps: string[]; exits: string[] }> = {
+  EMPLOYEE:    { steps: ['RECRUTEMENT', 'PERIODE_ESSAI', 'ACTIF', 'FIN_CONTRAT'],
+                 exits: ['FIN_CONTRAT', 'RUPTURE_PE', 'CONVERSION_CDI', 'RETRAITE', 'INACTIF', 'ANNULE'] },
+  STAGE:       { steps: ['RECRUTEMENT', 'CONVENTION_SIGNEE', 'STAGE_ACTIF', 'FIN_STAGE'],
+                 exits: ['FIN_STAGE', 'FIN_CONTRAT', 'INACTIF'] },
+  FREELANCE:   { steps: ['SOURCING_PRESTATAIRE', 'CONTRAT_PRESTATION', 'MISSION_ACTIVE', 'FIN_MISSION'],
+                 exits: ['FIN_MISSION', 'RESILIATION', 'INACTIF'] },
+  DETACHEMENT: { steps: ['ACCORD_DETACHEMENT', 'DETACHEMENT_ACTIF', 'RETOUR_ENTITE_A'],
+                 exits: ['RETOUR_ENTITE_A', 'INTEGRATION_DEFINITIVE', 'RUPTURE_ACCORD', 'INACTIF'] },
+};
 
 /**
  * Lifecycle nature of a contract — the backend's ContractTypeRefs.NATURES (FREELANCE), plus
@@ -55,6 +132,19 @@ export interface ContractListDto {
   dossierLocked:        boolean;
   referenceContrat:     string | null;
   createdAt:            string;
+  // ── Process (2026-11-30) ──
+  paysId?:                      number | null;
+  /** The process steps available now (start, signature, détachement…). */
+  processActions?:              ContractProcessOption[];
+  /** CDI / CDD / CIVP not started and without its signed contract: nothing starts it (V171). */
+  awaitingSignature?:           boolean;
+  /** CDD: renewals done / allowed (country setting, spec default 1). */
+  cddRenouvellementCount?:      number | null;
+  cddMaxRenewals?:              number | null;
+  detachementEntiteOrigineId?:  number | null;
+  detachementEntiteAccueilId?:  number | null;
+  detachementOrigineContractId?: number | null;
+  endReasonCode?:               string | null;
 }
 
 export interface ContractDetailDto {
@@ -103,6 +193,12 @@ export interface ContractDetailDto {
   createdBy:                  number | null;
   createdAt:                  string;
   updatedAt:                  string | null;
+  /**
+   * Answer to a CIVP → CDI conversion only: what became of the validated salary in payroll.
+   * SUBMITTED: waiting for approval; PENDING_EXISTS: another change was already waiting;
+   * NO_SALARY: no salary recorded yet; FAILED: payroll did not take it.
+   */
+  payrollSalaryStatus?: 'SUBMITTED' | 'PENDING_EXISTS' | 'NO_SALARY' | 'FAILED' | null;
 }
 
 export interface ContractTransitionHistoryDto {
@@ -244,6 +340,28 @@ export const STATUS_CONFIG: Record<ContractStatus, StatusConfig> = {
   CONVERTI:       { label: 'Converti en CDI',  variant: 'info'    },
   RENOUVELE:      { label: 'Renouvelé',        variant: 'info'    },
   INACTIF:        { label: 'Inactif',          variant: 'neutral' },
+  // Engine statuses — labels come from PROFILES.CONTRACT_STATUS.* (i18n); these are fallbacks.
+  RECRUTEMENT:            { label: 'Recrutement',              variant: 'neutral' },
+  SUSPENDU:               { label: 'Suspendu',                 variant: 'warning' },
+  FIN_CONTRAT:            { label: 'Fin de contrat',           variant: 'neutral' },
+  RUPTURE_PE:             { label: "Rupture de la période d'essai", variant: 'danger' },
+  RETRAITE:               { label: 'Retraite',                 variant: 'neutral' },
+  RENOUVELLEMENT_CDD:     { label: 'CDD renouvelé',            variant: 'info'    },
+  CONVERSION_CDI:         { label: 'Converti en CDI',          variant: 'info'    },
+  CONVENTION_SIGNEE:      { label: 'Convention signée',        variant: 'info'    },
+  STAGE_ACTIF:            { label: 'Stage actif',              variant: 'success' },
+  FIN_STAGE:              { label: 'Fin de stage',             variant: 'neutral' },
+  SOURCING_PRESTATAIRE:   { label: 'Sourcing prestataire',     variant: 'neutral' },
+  CONTRAT_PRESTATION:     { label: 'Contrat de prestation',    variant: 'info'    },
+  MISSION_ACTIVE:         { label: 'Mission active',           variant: 'success' },
+  FIN_MISSION:            { label: 'Fin de mission',           variant: 'neutral' },
+  RESILIATION:            { label: 'Résiliation',              variant: 'danger'  },
+  ACCORD_DETACHEMENT:     { label: 'Accord de détachement',    variant: 'info'    },
+  DETACHEMENT_ACTIF:      { label: 'Détachement actif',        variant: 'success' },
+  RETOUR_ENTITE_A:        { label: "Retour à l'entité d'origine", variant: 'neutral' },
+  INTEGRATION_DEFINITIVE: { label: 'Intégration définitive',   variant: 'info'    },
+  RUPTURE_ACCORD:         { label: "Rupture de l'accord",      variant: 'danger'  },
+  ANNULE:                 { label: 'Annulé',                   variant: 'neutral' },
 };
 
 export interface ContractTypeConfig {
@@ -254,7 +372,7 @@ export interface ContractTypeConfig {
 
 export const CONTRACT_TYPE_CONFIG: Record<ContractTypeCode, ContractTypeConfig> = {
   CDI:         { label: 'CDI',          needsEndDate: false, hasTrial: true  },
-  CDD:         { label: 'CDD',          needsEndDate: true,  hasTrial: false },
+  CDD:         { label: 'CDD',          needsEndDate: true,  hasTrial: true  },
   CIVP:        { label: 'CIVP',         needsEndDate: true,  hasTrial: false },
   STAGE:       { label: 'Stage',        needsEndDate: true,  hasTrial: false },
   DETACHEMENT: { label: 'Détachement',  needsEndDate: true,  hasTrial: false },

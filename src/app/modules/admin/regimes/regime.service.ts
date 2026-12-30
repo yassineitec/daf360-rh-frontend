@@ -8,6 +8,7 @@ import {
   ResolvedRegimeDto, CreateRegimeRequest, UpdateRegimeRequest,
   AssignRegimeToRoleRequest, RegimeOverviewStats, EmployeeRegimeOverview,
   AssignEmployeeOverrideRequest, EmployeeRegimeAssignment, ResolvedRegimeResult,
+  LateRule, LateRules,
 } from './regime.model';
 
 @Injectable({ providedIn: 'root' })
@@ -98,6 +99,21 @@ export class RegimeService {
     return this.http.delete<void>(
       `${this.base}/profiles/${profileId}/regime/assignments/${assignmentId}`
     );
+  }
+
+  /** Lateness levels of every regime of a country. Errors are the caller's: an empty list would read as "no rule". */
+  getLateRules(paysId: number): Observable<LateRules> {
+    return this.http.get<LateRules>(`${this.base}/late-rules?paysId=${paysId}`);
+  }
+
+  saveLateRule(rule: LateRule): Observable<LateRule> {
+    return rule.id == null
+      ? this.http.post<LateRule>(`${this.base}/late-rules`, rule)
+      : this.http.put<LateRule>(`${this.base}/late-rules/${rule.id}`, rule);
+  }
+
+  deleteLateRule(id: number): Observable<void> {
+    return this.http.delete<void>(`${this.base}/late-rules/${id}`);
   }
 
   invalidateCache(): void { this.cache.clear(); }

@@ -39,6 +39,14 @@ export class OnboardingSuccessComponent implements OnInit {
   ms365Email = signal('');
   fullName   = signal('');
   employeeId = signal('');
+  contractId     = signal(0);
+  contractStatus = signal('');
+  /** Start date of a contract that starts later (« Recrutement » until then); '' otherwise. */
+  contractStart  = signal('');
+  /** SAVED | TO_CONFIRM | FAILED — the agreed salary in payroll; '' when none was agreed. */
+  salaryStatus   = signal('');
+  /** The contract waits for its signed file: it will not start on its date. */
+  awaitingSignature = signal(false);
 
   ngOnInit(): void {
     const params = this.route.snapshot.queryParams;
@@ -47,12 +55,21 @@ export class OnboardingSuccessComponent implements OnInit {
     this.ms365Email.set(params['ms365Email'] ?? '');
     this.fullName.set(params['fullName'] ?? '');
     this.employeeId.set(String(this.userId()));
+    this.contractId.set(+(params['contractId'] ?? 0));
+    this.contractStatus.set(params['contractStatus'] ?? '');
+    this.awaitingSignature.set(params['awaitingSignature'] === '1');
+    const salary: string = params['salaryStatus'] ?? '';
+    if (['SAVED', 'TO_CONFIRM', 'FAILED'].includes(salary)) this.salaryStatus.set(salary);
+    const start: string = params['contractStart'] ?? '';
+    if (start > new Date().toLocaleDateString('sv-SE')) this.contractStart.set(start.split('-').reverse().join('/'));
   }
 
   goToProfile(): void {
     // Navigate to the newly-created employee's profile detail, not the full list.
     const id = this.profileId();
-    this.router.navigate(id ? ['/rh/profiles', id] : ['/rh/profiles']);
+    // Without a contract, straight to the Contrats tab, where RH creates it.
+    this.router.navigate(id ? ['/rh/profiles', id] : ['/rh/profiles'],
+      id && !this.contractId() ? { queryParams: { tab: 'historique' } } : {});
   }
 
   goToList(): void {

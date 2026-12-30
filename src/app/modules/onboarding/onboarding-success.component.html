@@ -18,6 +18,22 @@
       {{ 'ONBOARDING.SUCCESS.EMAIL_SENT' | translate }}
       <strong class="email-hl">{{ ms365Email() }}</strong>
     </p>
+    @if (contractId()) {
+      @if (contractStatus()) {
+        <p class="success-contract">
+          {{ 'ONBOARDING.SUCCESS.CONTRACT_CREATED' | translate:{ status: ('PROFILES.CONTRACT_STATUS.' + contractStatus() | translate) } }}
+          @if (contractStart() && !awaitingSignature()) { {{ 'ONBOARDING.SUCCESS.CONTRACT_STARTS' | translate:{ date: contractStart() } }} }
+        </p>
+      }
+      @if (awaitingSignature()) {
+        <p class="success-contract success-contract-missing">{{ 'ONBOARDING.SUCCESS.CONTRACT_UNSIGNED' | translate }}</p>
+      }
+    } @else if (profileId()) {
+      <p class="success-contract success-contract-missing">{{ 'ONBOARDING.SUCCESS.CONTRACT_MISSING' | translate }}</p>
+    }
+    @if (salaryStatus(); as s) {
+      <p class="success-contract" [class.success-contract-missing]="s !== 'SAVED'">{{ 'ONBOARDING.SUCCESS.SALARY_' + s | translate }}</p>
+    }
 
     <div class="success-actions">
       @if (canOpenProfile()) {

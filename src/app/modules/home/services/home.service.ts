@@ -89,6 +89,21 @@ export interface PreviewResponse<T> {
   total: number;
 }
 
+/** A fixed-term contract (CDD, CIVP, stage…) ending within 30 days. */
+export interface ContractEndAlertDto {
+  profileId:           number;
+  fullName:            string;
+  photoUrl:            string | null;
+  contractType:        string | null;
+  contractTypeLabelFr: string | null;
+  contractTypeLabelEn: string | null;
+  finContrat:          string;
+  joursRestants:       number;
+  department:          string | null;
+  roleName:            string | null;
+  gender:              string | null;
+}
+
 export interface ProbationAlertDto {
   profileId:       number;
   fullName:        string;
@@ -164,6 +179,7 @@ export interface HomeData {
   workforce:        WorkforceData | null;
   completion:       ProfileCompletionData | null;
   probation:        PreviewResponse<ProbationAlertDto>;
+  contractEnds:     PreviewResponse<ContractEndAlertDto>;
   missingDocuments: PreviewResponse<MissingDocumentDto>;
   anniversaires:    AnniversaireDto[];
   nouveauxEmployes: NouveauEmployeDto[];
@@ -219,6 +235,10 @@ export class HomeService {
     return this.http.get<ProfileCompletionData>(`${this.base}/dashboard/completion`, { params: paysParams(paysIds) });
   }
 
+  getFinContrat(paysIds: readonly number[] = []): Observable<PreviewResponse<ContractEndAlertDto>> {
+    return this.http.get<PreviewResponse<ContractEndAlertDto>>(`${this.base}/dashboard/fin-contrat`, { params: paysParams(paysIds) });
+  }
+
   getFinPeriodeEssai(paysIds: readonly number[] = []): Observable<PreviewResponse<ProbationAlertDto>> {
     return this.http.get<PreviewResponse<ProbationAlertDto>>(`${this.base}/dashboard/fin-periode-essai`, { params: paysParams(paysIds) });
   }
@@ -268,6 +288,7 @@ export class HomeService {
       workforce:        when(visible.list, () => this.getWorkforce(paysIds, departmentId), null as WorkforceData | null).pipe(catchError(() => { fail('workforce');    return of(null); })),
       completion:       when(visible.list, () => this.getCompletion(paysIds), null as ProfileCompletionData | null).pipe(catchError(() => { fail('completion');  return of(null); })),
       probation:        when(visible.contracts, () => this.getFinPeriodeEssai(paysIds), this.emptyPreview<ProbationAlertDto>()).pipe(catchError(() => { fail('probation');        return of(this.emptyPreview<ProbationAlertDto>()); })),
+      contractEnds:     when(visible.contracts, () => this.getFinContrat(paysIds), this.emptyPreview<ContractEndAlertDto>()).pipe(catchError(() => { fail('contractEnds');     return of(this.emptyPreview<ContractEndAlertDto>()); })),
       missingDocuments: when(visible.documents, () => this.getMissingDocs(paysIds), this.emptyPreview<MissingDocumentDto>()).pipe(catchError(() => { fail('missingDocuments');     return of(this.emptyPreview<MissingDocumentDto>()); })),
       anniversaires:    this.getAnniversaires(paysIds).pipe(catchError(() => { fail('anniversaires');      return of([] as AnniversaireDto[]); })),
       nouveauxEmployes: when(visible.list, () => this.getNouveauxEmployes(10, paysIds), [] as NouveauEmployeDto[]).pipe(catchError(() => { fail('nouveauxEmployes'); return of([] as NouveauEmployeDto[]); })),

@@ -147,6 +147,32 @@ export interface RoleRow {
   upcoming: RegimeRoleAssignmentResponse | null;
 }
 
+export type LateLevelColor = 'AMBER' | 'ORANGE' | 'RED' | 'PURPLE' | 'BLUE' | 'GREY';
+
+/** A lateness level: from this many minutes up to the minute before the next level. */
+export interface LateLevel {
+  fromMinutes: number;
+  labelFr: string;
+  labelEn: string | null;
+  color: LateLevelColor;
+  /** Counted in « Nb retards » of the pointage history. */
+  countsAsLate: boolean;
+}
+
+/** How a regime names late arrivals over a period (V173, V174). Dates are YYYY-MM-DD. */
+export interface LateRule {
+  id: number | null;
+  regimeId: number;
+  effectiveFrom: string;
+  effectiveTo: string | null;
+  levels: LateLevel[];
+  /** On save only: other regimes of the country that get the same dates and levels. */
+  applyAlsoTo?: number[];
+}
+
+/** The rules of every regime of a country, newest first, and the levels used on days none covers. */
+export interface LateRules { rules: LateRule[]; defaultLevels: LateLevel[] }
+
 export interface RegimeOverviewStats {
   totalRegimes: number;
   employeeOverrideCount: number;

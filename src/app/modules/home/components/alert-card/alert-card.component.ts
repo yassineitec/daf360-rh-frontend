@@ -1,7 +1,9 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, inject, input, output, signal } from '@angular/core';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { CardComponent } from '@khalilrebhiitec/daf360';
 import { getAvatarUrl } from '../../../../shared/utils/avatar.utils';
+import { ContractEndAlertDto } from '../../services/home.service';
 import { missingDocLabels } from '../../missing-doc-labels';
 
 export interface ProbationAlert {
@@ -24,9 +26,28 @@ export interface MissingDocAlert {
   urgency:     'HIGH' | 'MEDIUM' | 'LOW';
 }
 
+/** One line of the deadlines card, whichever half it is in. */
+interface DeadlineRow {
+  key:          string;
+  profileId:    number;
+  fullName:     string;
+  photoUrl:     string | null;
+  gender:       string | null;
+  contractType: string | null;
+  roleName:     string | null;
+  department:   string | null;
+  days:         number;
+  date:         string;
+}
+
+/** 2026-12-31 → 31/12/2026 */
+function frDate(iso: string | null): string {
+  return iso ? iso.slice(0, 10).split('-').reverse().join('/') : '';
+}
+
 /**
  * Rows shown per card. Each matches its backend preview size (DashboardService:
- * probation TOP 3, missing documents limit(5)).
+ * probation and contract ends TOP 3 each, missing documents limit(5)).
  */
 const PROBATION_LIMIT    = 3;
 const MISSING_DOCS_LIMIT = 5;
@@ -40,77 +61,114 @@ const MISSING_DOCS_LIMIT = 5;
   selector: 'rh-probation-card',
   standalone: true,
   host: { class: 'block h-full' },
-  imports: [TranslatePipe, CardComponent],
+  imports: [NgTemplateOutlet, TranslatePipe, CardComponent],
   template: `
     <daf-card [options]="{ variant: 'glass', padding: 'md', radius: 'xl', fullHeight: true, hoverable: true }">
-      <div class="flex flex-col h-full">
-
-        <div class="flex items-center justify-between mb-3">
-          <h3 class="text-[11px] font-bold text-red-700 uppercase tracking-wider">
-            {{ 'HOME.ALERT_CARD.PROBATION_TITLE' | translate }}
-          </h3>
-          @if (extra() > 0) {
-            <span class="text-[11px] font-bold bg-red-600 text-white px-2 py-0.5 rounded-full leading-none">
-              +{{ extra() }}
-            </span>
-          }
-        </div>
-
-        @if (alerts().length === 0) {
-          <div class="flex-1 flex flex-col items-center justify-center py-4 text-center">
-            <p class="text-[13px] text-outline">{{ 'HOME.ALERT_CARD.PROBATION_EMPTY' | translate }}</p>
-          </div>
-        }
-
-        @for (alert of visible(); track alert.profileId) {
-          <div class="flex items-center gap-3 py-2 -mx-2 px-2 rounded-lg cursor-pointer
-                      border-b border-outline-variant/60 last:border-0
-                      hover:bg-surface-container-low transition-colors"
-               role="button" tabindex="0"
-               [attr.aria-label]="alert.fullName"
-               (click)="viewProfile.emit(alert.profileId)"
-               (keydown.enter)="viewProfile.emit(alert.profileId)">
-            <div class="w-8 h-8 rounded-full bg-red-100 overflow-hidden shrink-0
-                        flex items-center justify-center text-[10px] font-bold text-red-600">
-              @if (!failed().has(alert.profileId)) {
-                <img [src]="getAvatarUrl(alert.profileId, alert.photoUrl, alert.gender)"
-                     [alt]="alert.fullName"
-                     class="w-full h-full object-cover"
-                     (error)="onError(alert.profileId)" />
-              } @else {
-                {{ initials(alert.fullName) }}
-              }
-            </div>
-
-            <div class="flex-1 min-w-0">
-              <p class="text-[13px] font-semibold text-on-surface truncate">{{ alert.fullName }}</p>
-              <p class="text-[11px] text-outline truncate">
-                {{ alert.roleName ?? alert.department ?? '—' }}
-                @if (alert.department && alert.roleName) { • {{ alert.department }} }
-              </p>
-            </div>
-
-            <span [class]="daysChipClass(alert.joursRestants)"
-                  class="shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-full">
-              J–{{ alert.joursRestants }}
-            </span>
-          </div>
-        }
+      <!-- One card, two halves split by a horizontal line: trials ending, then fixed-term
+           contracts ending. A row opens the employee's Contrats tab. -->
+      <div class="flex h-full flex-col">
+        <section class="flex flex-1 flex-col pb-3">
+          <ng-container [ngTemplateOutlet]="half"
+            [ngTemplateOutletContext]="{ title: 'HOME.ALERT_CARD.PROBATION_TITLE', empty: 'HOME.ALERT_CARD.PROBATION_EMPTY',
+                                         rows: probationRows(), extra: extra() }" />
+        </section>
+        <section class="flex flex-1 flex-col border-t border-outline-variant pt-3">
+          <ng-container [ngTemplateOutlet]="half"
+            [ngTemplateOutletContext]="{ title: 'HOME.ALERT_CARD.CONTRACT_END_TITLE', empty: 'HOME.ALERT_CARD.CONTRACT_END_EMPTY',
+                                         rows: contractRows(), extra: contractExtra() }" />
+        </section>
       </div>
     </daf-card>
+
+    <ng-template #half let-title="title" let-empty="empty" let-rows="rows" let-extra="extra">
+      <div class="flex items-center justify-between mb-2">
+        <h3 class="text-[11px] font-bold text-red-700 uppercase tracking-wider">{{ title | translate }}</h3>
+        @if (extra > 0) {
+          <span class="text-[11px] font-bold bg-red-600 text-white px-2 py-0.5 rounded-full leading-none">+{{ extra }}</span>
+        }
+      </div>
+
+      @for (row of $any(rows); track row.key) {
+        <div class="flex items-center gap-3 py-2 -mx-2 px-2 rounded-lg cursor-pointer
+                    border-b border-outline-variant/60 last:border-0
+                    hover:bg-surface-container-low transition-colors"
+             role="button" tabindex="0"
+             [attr.aria-label]="row.fullName"
+             (click)="viewProfile.emit(row.profileId)"
+             (keydown.enter)="viewProfile.emit(row.profileId)">
+          <div class="w-8 h-8 rounded-full bg-red-100 overflow-hidden shrink-0
+                      flex items-center justify-center text-[10px] font-bold text-red-600">
+            @if (!failed().has(row.profileId)) {
+              <img [src]="getAvatarUrl(row.profileId, row.photoUrl, row.gender)"
+                   [alt]="row.fullName"
+                   class="w-full h-full object-cover"
+                   (error)="onError(row.profileId)" />
+            } @else {
+              {{ initials(row.fullName) }}
+            }
+          </div>
+
+          <div class="flex-1 min-w-0">
+            <p class="text-[13px] font-semibold text-on-surface truncate">{{ row.fullName }}</p>
+            <p class="text-[11px] text-outline truncate">
+              @if (row.contractType) {
+                <span class="font-semibold text-on-surface-variant">{{ row.contractType }}</span> •
+              }
+              {{ row.roleName ?? row.department ?? '—' }}
+              @if (row.department && row.roleName) { • {{ row.department }} }
+            </p>
+          </div>
+
+          <div class="flex shrink-0 flex-col items-end gap-0.5">
+            <span [class]="daysChipClass(row.days)"
+                  class="text-[10px] font-bold px-2 py-0.5 rounded-full">
+              {{ 'HOME.ALERT_CARD.PROBATION_DAYS' | translate:{ days: row.days } }}
+            </span>
+            <span class="text-[10px] text-outline">{{ row.date }}</span>
+          </div>
+        </div>
+      } @empty {
+        <div class="flex-1 flex flex-col items-center justify-center py-3 text-center">
+          <p class="text-[13px] text-outline">{{ empty | translate }}</p>
+        </div>
+      }
+    </ng-template>
   `,
 })
 export class ProbationCardComponent {
   readonly alerts = input.required<ProbationAlert[]>();
   readonly total  = input.required<number>();
+  /** Fixed-term contracts ending soon — the lower half. */
+  readonly contractEnds      = input<ContractEndAlertDto[]>([]);
+  readonly contractEndsTotal = input<number>(0);
   readonly getAvatarUrl = getAvatarUrl;
 
-  /** A row was clicked — the page opens that employee's profile (/rh/profiles/:id). */
+  private readonly translate = inject(TranslateService);
+
+  /** A row was clicked — the page opens that employee's Contrats tab. */
   readonly viewProfile = output<number>();
 
-  readonly failed  = signal(new Set<number>());
-  readonly visible = computed(() => this.alerts().slice(0, PROBATION_LIMIT));
-  readonly extra   = computed(() => Math.max(0, this.total() - PROBATION_LIMIT));
+  readonly failed = signal(new Set<number>());
+  readonly extra         = computed(() => Math.max(0, this.total() - PROBATION_LIMIT));
+  readonly contractExtra = computed(() => Math.max(0, this.contractEndsTotal() - PROBATION_LIMIT));
+
+  readonly probationRows = computed<DeadlineRow[]>(() =>
+    this.alerts().slice(0, PROBATION_LIMIT).map(a => ({
+      key: String(a.profileId), profileId: a.profileId, fullName: a.fullName, photoUrl: a.photoUrl, gender: a.gender,
+      contractType: null, roleName: a.roleName, department: a.department,
+      days: a.joursRestants, date: frDate(a.finPeriodeEssai),
+    })));
+
+  readonly contractRows = computed<DeadlineRow[]>(() => {
+    const en = (this.translate.currentLang() ?? '').toString().startsWith('en');
+    return this.contractEnds().slice(0, PROBATION_LIMIT).map((c, i) => ({
+      // An employee can have two running contracts (a détachement next to the original one).
+      key: c.profileId + '-' + i, profileId: c.profileId, fullName: c.fullName, photoUrl: c.photoUrl, gender: c.gender,
+      contractType: (en ? c.contractTypeLabelEn || c.contractTypeLabelFr : c.contractTypeLabelFr || c.contractTypeLabelEn) || c.contractType,
+      roleName: c.roleName, department: c.department,
+      days: c.joursRestants, date: frDate(c.finContrat),
+    }));
+  });
 
   onError(id: number): void {
     this.failed.update(s => new Set(s).add(id));

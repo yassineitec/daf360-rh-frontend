@@ -1,0 +1,157 @@
+<div data-guide="regimes-late-rules">
+<div class="rlr-head">
+  @if (regime(); as r) {
+    <div class="rlr-title">
+      <daf-button [label]="'ADMIN.regimes.late.back' | translate" variant="secondary" [options]="{ iconStart: 'arrow_back', size: 'sm' }" (onClick)="picked.set(null)" />
+      <div>
+        <h3>{{ regimeName(r) }}</h3>
+        <p>{{ times(r) || ('ADMIN.regimes.late.noTimes' | translate) }} · {{ usage(r.id).total }}</p>
+      </div>
+    </div>
+  } @else {
+    <p class="rlr-hint">{{ 'ADMIN.regimes.late.hint' | translate }}</p>
+  }
+  @if (regime() && canEdit() && !loading() && !failed()) {
+    <daf-button [label]="'ADMIN.regimes.late.add' | translate" variant="teal" [options]="{ iconStart: 'add' }" (onClick)="openEdit(null)" />
+  }
+</div>
+
+@if (loading()) {
+  <div class="rlr-skeleton"></div>
+  <div class="rlr-skeleton"></div>
+} @else if (failed()) {
+  <div class="rlr-error">
+    {{ 'ADMIN.regimes.late.errorLoad' | translate }}
+    <daf-button [label]="'ADMIN.regimes.late.retry' | translate" variant="secondary" (onClick)="load()" />
+  </div>
+} @else if (!regime()) {
+  <div class="table-scroll">
+    <daf-data-table [columns]="regimeColumns()" [rows]="regimeRows()" [config]="regimeConfig()" (rowClick)="open($event)">
+      <ng-template dafCell="name" let-row>
+        <span class="rlr-name">
+          <strong>{{ row['name'] }}</strong>
+          @if (row['_source'].isDefault) { <daf-badge [label]="'ADMIN.regimes.catalog.badgeDefault' | translate" [options]="{ variant: 'teal', size: 'sm' }" /> }
+          @if (row['_source'].seasonalFrom) { <daf-badge [label]="'ADMIN.regimes.catalog.badgeSeasonal' | translate" [options]="{ variant: 'neutral', size: 'sm' }" /> }
+        </span>
+      </ng-template>
+      <ng-template dafCell="times" let-row>{{ row['times'] || '—' }}</ng-template>
+      <ng-template dafCell="usage" let-row>
+        <span class="rlr-usage">{{ row['_usage'].total }} <small>{{ row['_usage'].how }}</small></span>
+      </ng-template>
+      <ng-template dafCell="levels" let-row>
+        @if (!row['times']) {
+          <span class="rlr-muted">{{ 'ADMIN.regimes.late.noTimes' | translate }}</span>
+        } @else {
+          <span class="rlr-levels">
+            @for (l of row['_levels']; track l.fromMinutes; let i = $index) {
+              <span class="rlr-level"><i [style.background]="color(l)"></i><strong>{{ name(l) }}</strong> {{ range(row['_levels'], i) }}</span>
+            }
+          </span>
+          @if (!row['_own']) { <small class="rlr-muted">{{ 'ADMIN.regimes.late.noRule' | translate }}</small> }
+        }
+      </ng-template>
+    </daf-data-table>
+  </div>
+} @else {
+  @if (!times(regime()!)) { <div class="rlr-warning">{{ 'ADMIN.regimes.late.noTimesHelp' | translate }}</div> }
+  <div class="table-scroll">
+    <daf-data-table [columns]="columns()" [rows]="rows()" [config]="tableConfig()">
+      <ng-template dafCell="from" let-row>
+        {{ row['from'] }}
+        @if (row['_current']) { <span class="rlr-current">{{ 'ADMIN.regimes.late.current' | translate }}</span> }
+      </ng-template>
+      <ng-template dafCell="levels" let-row>
+        <span class="rlr-levels">
+          @for (l of row['_source'].levels; track l.fromMinutes; let i = $index) {
+            <span class="rlr-level">
+              <i [style.background]="color(l)"></i>
+              <strong>{{ name(l) }}</strong> {{ range(row['_source'].levels, i) }}
+              @if (l.countsAsLate) { <em>{{ 'ADMIN.regimes.late.counted' | translate }}</em> }
+            </span>
+          }
+        </span>
+      </ng-template>
+    </daf-data-table>
+  </div>
+
+  <div class="rlr-default">
+    <p>{{ 'ADMIN.regimes.late.defaults' | translate }}</p>
+    <span class="rlr-levels">
+      @for (l of defaults(); track l.fromMinutes; let i = $index) {
+        <span class="rlr-level">
+          <i [style.background]="color(l)"></i>
+          <strong>{{ name(l) }}</strong> {{ range(defaults(), i) }}
+          @if (l.countsAsLate) { <em>{{ 'ADMIN.regimes.late.counted' | translate }}</em> }
+        </span>
+      }
+    </span>
+  </div>
+}
+</div>
+
+<ng-template #editTpl>
+  @if (errorMsg()) { <div class="rlr-error">{{ errorMsg() }}</div> }
+  @if (inUse()) { <div class="rlr-warning">{{ 'ADMIN.regimes.late.inUse' | translate }}</div> }
+
+  <div class="rlr-dates">
+    <daf-multi-date-picker
+      [config]="{ label: ('ADMIN.regimes.late.from' | translate), selectionMode: 'single', required: true,
+                  allowPastDays: true, allowWeekends: true, fullWidth: true,
+                  placeholder: ('ADMIN.regimes.catalog.pickDate' | translate) }"
+      [value]="fromDate()"
+      (valueChange)="onFrom($event)" />
+    <div>
+      <daf-multi-date-picker
+        [config]="{ label: ('ADMIN.regimes.late.to' | translate), selectionMode: 'single', disabled: noEnd(),
+                    allowPastDays: true, allowWeekends: true, fullWidth: true,
+                    placeholder: ('ADMIN.regimes.catalog.pickDate' | translate) }"
+        [value]="toDate()"
+        (valueChange)="onTo($event)" />
+      <daf-checkbox class="rlr-no-end" [options]="{ label: ('ADMIN.regimes.late.noEnd' | translate) }"
+        [checked]="noEnd()" (checkedChange)="noEnd.set($event)" />
+    </div>
+  </div>
+
+  <p class="rlr-hint">{{ 'ADMIN.regimes.late.levelsHint' | translate }}</p>
+  @for (l of levels(); track l.key) {
+    <div class="rlr-row" [style.border-inline-start-color]="swatch(l)">
+      <daf-form-field [options]="{ label: ('ADMIN.regimes.late.fromMinutes' | translate), type: 'number', required: true, fullWidth: true }"
+        [value]="l.from" (valueChange)="patch(l.key, { from: '' + $event })" />
+      <daf-form-field [options]="{ label: ('ADMIN.regimes.late.nameFr' | translate), type: 'text', required: true, fullWidth: true }"
+        [value]="l.fr" (valueChange)="patch(l.key, { fr: '' + $event })" />
+      <daf-form-field [options]="{ label: ('ADMIN.regimes.late.nameEn' | translate), type: 'text', fullWidth: true }"
+        [value]="l.en" (valueChange)="patch(l.key, { en: '' + $event })" />
+      <daf-select [options]="colorOptions()" [selected]="[l.color]"
+        [config]="{ label: ('ADMIN.regimes.late.color' | translate), fullWidth: true }"
+        (selectedChange)="onColor(l.key, $event[0])" />
+      <daf-checkbox [options]="{ label: ('ADMIN.regimes.late.countsAsLate' | translate) }"
+        [checked]="l.late" (checkedChange)="patch(l.key, { late: $event })" />
+      <daf-button [label]="'ADMIN.regimes.common.delete' | translate" variant="secondary"
+        [options]="{ iconStart: 'delete', disabled: levels().length === 1 }" (onClick)="removeLevel(l.key)" />
+    </div>
+  }
+  <daf-button [label]="'ADMIN.regimes.late.addLevel' | translate" variant="secondary"
+    [options]="{ iconStart: 'add', disabled: full() }" (onClick)="addLevel()" />
+
+  @if (otherRegimes().length) {
+    <daf-select class="rlr-also" [options]="otherRegimes()" [selected]="alsoTo()"
+      [config]="{ label: ('ADMIN.regimes.late.alsoTo' | translate), hint: ('ADMIN.regimes.late.alsoToHint' | translate),
+                  multiple: true, searchable: true, fullWidth: true }"
+      (selectedChange)="onAlsoTo($event)" />
+  }
+
+  <div class="rlr-footer">
+    <daf-button [label]="'ADMIN.regimes.common.cancel' | translate" variant="secondary" [options]="{ disabled: saving() }" (onClick)="close()" />
+    <daf-button [label]="'ADMIN.regimes.common.save' | translate" variant="teal"
+      [options]="{ disabled: saving() || !valid(), loading: saving() }" (onClick)="save()" />
+  </div>
+</ng-template>
+
+<ng-template #removeTpl>
+  @if (errorMsg()) { <div class="rlr-error">{{ errorMsg() }}</div> }
+  <p class="rlr-hint">{{ 'ADMIN.regimes.late.removeText' | translate:{ date: day(editing()?.effectiveFrom ?? '') } }}</p>
+  <div class="rlr-footer">
+    <daf-button [label]="'ADMIN.regimes.common.cancel' | translate" variant="secondary" (onClick)="close()" />
+    <daf-button [label]="'ADMIN.regimes.common.delete' | translate" variant="danger" [options]="{ loading: saving() }" (onClick)="confirmRemove()" />
+  </div>
+</ng-template>

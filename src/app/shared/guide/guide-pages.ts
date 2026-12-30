@@ -135,8 +135,6 @@ export const GUIDE_PAGES: GuidePageDef[] = [
     permissions: [...ADMIN_TAB_ACCESS['document-templates']], helpTab: 'admin', group: 'DOCS', query: { tab: 'document-templates' } },
   { guideKey: 'admin-sharepoint', labelKey: 'ADMIN.shell.tabs.sharepoint', icon: 'folder_shared', route: 'admin',
     permissions: [...ADMIN_TAB_ACCESS['sharepoint']], helpTab: 'admin', group: 'DOCS', query: { tab: 'sharepoint' } },
-  { guideKey: 'admin-contract-alerts', labelKey: 'ADMIN.shell.tabs.contractAlerts', icon: 'event_upcoming', route: 'admin',
-    permissions: [...ADMIN_TAB_ACCESS['contract-alerts']], helpTab: 'admin', group: 'DOCS', query: { tab: 'contract-alerts' } },
   { guideKey: 'home', labelKey: 'NAV.ACCUEIL', icon: 'home', route: 'accueil', permissions: [...HOME_ACCESS.PAGE] },
   { guideKey: 'profiles', labelKey: 'NAV.PROFILES', icon: 'account_circle', route: 'profiles', permissions: [...PROFILE_ACCESS.LIST] },
   { guideKey: 'recruitment', labelKey: 'NAV.PIPELINE', icon: 'analytics', route: 'recrutement', permissions: [...CANDIDATE_ACCESS.PIPELINE] },

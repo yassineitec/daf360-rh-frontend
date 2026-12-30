@@ -282,47 +282,34 @@
                 </div>
               </div>
 
-              <!-- Step: Profil RH (active) -->
+              <!-- Step: Profil RH — in progress until the file is submitted, then done -->
               <div class="tracker-step">
-                <div class="tracker-line tracker-line-pending"></div>
-                <div class="tracker-dot tracker-dot-active">
-                  <div class="tracker-dot-inner"></div>
-                </div>
-                <div class="pt-0.5">
-                  <p class="text-[14px] font-bold text-tertiary">{{ 'ONBOARDING.FORM.TRACKER_HR_PROFILE' | translate }}</p>
-                  <p class="text-[12px] font-semibold text-success">{{ 'ONBOARDING.FORM.TRACKER_STEP_IN_PROGRESS' | translate }}</p>
-                </div>
+                <div class="tracker-line" [class]="alreadyHired() ? 'tracker-line-done' : 'tracker-line-pending'"></div>
+                @if (alreadyHired()) {
+                  <div class="tracker-dot tracker-dot-done">
+                    <span class="material-symbols-outlined text-[14px]">check</span>
+                  </div>
+                  <div class="pt-0.5">
+                    <p class="text-[14px] font-bold text-on-surface">{{ 'ONBOARDING.FORM.TRACKER_HR_PROFILE' | translate }}</p>
+                  </div>
+                } @else {
+                  <div class="tracker-dot tracker-dot-active">
+                    <div class="tracker-dot-inner"></div>
+                  </div>
+                  <div class="pt-0.5">
+                    <p class="text-[14px] font-bold text-tertiary">{{ 'ONBOARDING.FORM.TRACKER_HR_PROFILE' | translate }}</p>
+                    <p class="text-[12px] font-semibold text-success">{{ 'ONBOARDING.FORM.TRACKER_STEP_IN_PROGRESS' | translate }}</p>
+                  </div>
+                }
               </div>
 
-              <!-- Step: Validation Manager (pending) -->
-              <div class="tracker-step">
-                <div class="tracker-line tracker-line-pending"></div>
-                <div class="tracker-dot tracker-dot-pending">
-                  <span class="material-symbols-outlined text-[14px]">hourglass_empty</span>
-                </div>
-                <div class="pt-0.5">
-                  <p class="text-[14px] font-medium text-outline">{{ 'ONBOARDING.FORM.TRACKER_MANAGER_VALIDATION' | translate }}</p>
-                </div>
-              </div>
-
-              <!-- Step: Signature Contrat (pending) -->
-              <div class="tracker-step">
-                <div class="tracker-line tracker-line-pending"></div>
-                <div class="tracker-dot tracker-dot-pending">
-                  <span class="material-symbols-outlined text-[14px]">history_edu</span>
-                </div>
-                <div class="pt-0.5">
-                  <p class="text-[14px] font-medium text-outline">{{ 'ONBOARDING.FORM.TRACKER_CONTRACT_SIGNATURE' | translate }}</p>
-                </div>
-              </div>
-
-              <!-- Step: Intégration terminée (pending, no line after) -->
+              <!-- Step: Intégration terminée (no line after) — lit once the onboarding is completed -->
               <div class="tracker-step tracker-step-last">
-                <div class="tracker-dot tracker-dot-pending">
+                <div class="tracker-dot" [class]="alreadyHired() ? 'tracker-dot-done' : 'tracker-dot-pending'">
                   <span class="material-symbols-outlined text-[14px]">celebration</span>
                 </div>
                 <div class="pt-0.5">
-                  <p class="text-[14px] font-medium text-outline">{{ 'ONBOARDING.FORM.TRACKER_INTEGRATION_DONE' | translate }}</p>
+                  <p class="text-[14px]" [class]="alreadyHired() ? 'font-bold text-on-surface' : 'font-medium text-outline'">{{ 'ONBOARDING.FORM.TRACKER_INTEGRATION_DONE' | translate }}</p>
                 </div>
               </div>
             </div>
