@@ -54,12 +54,14 @@ export class RecipientTagsComponent {
       { value: 'ALL',                label: t('recipientModeAll') },
       { value: 'MANAGER',            label: t('recipientModeManager') },
       { value: 'PERMISSION',         label: t('recipientModePermission') },
+      { value: 'PERMISSION_GLOBAL',  label: t('recipientModePermissionGlobal') },
       { value: 'SUBJECT',            label: t('recipientModeSubject') },
       { value: 'MANAGER_OF_SUBJECT', label: t('recipientModeManagerOfSubject') },
     ];
   });
 
-  readonly isPermissionMode = computed(() => this.mode() === 'PERMISSION');
+  readonly isPermissionMode = computed(() =>
+    this.mode() === 'PERMISSION' || this.mode() === 'PERMISSION_GLOBAL');
 
   /**
    * SUBJECT and MANAGER_OF_SUBJECT need no second field at all: they resolve from the event,
@@ -106,7 +108,8 @@ export class RecipientTagsComponent {
   /** A PERMISSION recipient has no role, so it is labelled by its code. */
   tagLabel(r: RecipientItem): string {
     switch (r.recipientMode ?? 'ALL') {
-      case 'PERMISSION':         return r.permissionCode ?? '—';
+      case 'PERMISSION':
+      case 'PERMISSION_GLOBAL':  return r.permissionCode ?? '—';
       case 'SUBJECT':            return this.t('tagSubject');
       case 'MANAGER_OF_SUBJECT': return this.t('tagManagerOfSubject');
       default:                   return this.roleName(r) ?? '—';
@@ -124,6 +127,7 @@ export class RecipientTagsComponent {
     switch (r.recipientMode ?? 'ALL') {
       case 'MANAGER':            return this.t('tagSuffixManager');
       case 'PERMISSION':         return this.t('tagSuffixPermission');
+      case 'PERMISSION_GLOBAL':  return this.t('tagSuffixPermissionGlobal');
       case 'SUBJECT':            return this.t('tagSuffixAuto');
       case 'MANAGER_OF_SUBJECT': return this.t('tagSuffixAuto');
       default:                   return this.t('tagSuffixAll');
@@ -157,7 +161,7 @@ export class RecipientTagsComponent {
     if (this.isContextMode()) {
       this.addRecipient.emit({ mode: this.mode() });
     } else if (this.isPermissionMode()) {
-      this.addRecipient.emit({ mode: 'PERMISSION', permissionCode: this.selectedPerm()! });
+      this.addRecipient.emit({ mode: this.mode(), permissionCode: this.selectedPerm()! });
     } else {
       this.addRecipient.emit({ mode: this.mode(), roleId: this.selectedRoleId()! });
     }

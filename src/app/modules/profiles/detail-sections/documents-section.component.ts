@@ -125,7 +125,7 @@ const FOLDED_INTO: Record<string, string> = {
               <span class="material-symbols-outlined shrink-0 text-[20px]"
                     [class.text-tertiary]="doc.source === 'GENERATED'"
                     [class.text-on-surface-variant]="doc.source === 'UPLOADED'">
-                {{ doc.source === 'GENERATED' ? 'auto_awesome' : 'description' }}
+                {{ doc.source === 'GENERATED' ? 'article' : 'description' }}
               </span>
 
               <div class="flex min-w-0 flex-1 flex-col gap-0.5">
